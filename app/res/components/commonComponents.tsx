@@ -1,0 +1,866 @@
+/* eslint-disable react-native/no-inline-styles */
+import React, { useState, forwardRef, useEffect, useContext } from 'react';
+import {
+  View,
+  TextInput,
+  Text,
+  Dimensions,
+  TouchableOpacity,
+  Platform,
+  Modal,
+  StyleSheet,
+  TouchableWithoutFeedback,
+  Image,
+  FlatList,
+  SectionList,
+  ViewStyle,
+  TextStyle,
+  ImageStyle,
+  ImageSourcePropType,
+  RefreshControl,
+  ListRenderItem,
+  Keyboard,
+  KeyboardAvoidingView,
+  SafeAreaView,
+  StyleProp,
+  KeyboardTypeOptions,
+  SectionListRenderItem,
+  SectionListData,
+  DefaultSectionT,
+  FlatListProps,
+  SectionListProps,
+  ImageBackground,
+} from 'react-native';
+
+import { Controller, Control } from 'react-hook-form';
+import ImageCropPicker, {
+  Image as PickerImage,
+} from 'react-native-image-crop-picker';
+//import CountryPicker, {Country} from 'react-native-country-picker-modal';
+import { isAndroid, phoneWidth } from '../Helper';
+import FastImage, {
+  FastImageProps,
+  FastImageStaticProperties,
+  Source,
+} from 'react-native-fast-image';
+import { apptheme } from '../Theme/theme';
+import { ThemeContext } from '../Theme/ThemeContext';
+import { useNavigation } from '@react-navigation/native';
+import BackIcon from '../assets/svg/circleback.svg';
+import LinearGradient from 'react-native-linear-gradient';
+import { POPPINS_MEDIUM, POPPINS_REGULAR } from '../assets/fonts/fonts';
+import { buttonBG } from '../assets/Assets';
+import { Assets } from '@react-navigation/elements';
+const { width } = Dimensions.get('window');
+
+interface AppSafeArea {
+  children: React.ReactNode;
+  style: ViewStyle;
+}
+
+export const AppSafeArea: React.FC<AppSafeArea> = ({ children, style }) => {
+  return (
+    <SafeAreaView
+      style={[{ flex: 1, width: phoneWidth, backgroundColor: 'white' }, style]}
+    >
+      {children}
+    </SafeAreaView>
+  );
+};
+
+interface AppViewProps {
+  children?: React.ReactNode;
+  style?: ViewStyle;
+  isRow?: boolean;
+}
+
+export const AppView: React.FC<AppViewProps> = ({ children, style, isRow }) => {
+  return (
+    <View style={[{ flexDirection: isRow ? 'row' : 'column' }, style]}>
+      {children}
+    </View>
+  );
+};
+
+interface AppTextProps {
+  children: React.ReactNode;
+  style?: TextStyle;
+  onPress?: () => void;
+  numberOfLines?: number;
+}
+
+export const AppText: React.FC<AppTextProps> = ({
+  children,
+  style,
+  onPress,
+  numberOfLines,
+  ...props
+}) => {
+  const theme = useContext(ThemeContext);
+  return (
+    <Text
+      {...props}
+      onPress={onPress}
+      style={[
+        apptheme.h14,
+        {
+          color: theme.black,
+        },
+        style,
+      ]}
+      numberOfLines={numberOfLines}
+    >
+      {children}
+    </Text>
+  );
+};
+
+interface TouchableTextProps {
+  children: React.ReactNode;
+  style?: ViewStyle;
+  textStyle?: TextStyle;
+  onPress?: () => void;
+}
+
+export const TouchableText: React.FC<TouchableTextProps> = ({
+  children,
+  style,
+  onPress,
+}) => {
+  return (
+    <TouchableOpacity style={{}} onPress={onPress}>
+      <Text style={[{}, style]}>{children}</Text>
+    </TouchableOpacity>
+  );
+};
+
+interface AppIconProps {
+  source: ImageSourcePropType;
+  style?: ViewStyle;
+  iconstyle?: ImageStyle;
+  onPress?: () => void;
+}
+
+export const AppIcon: React.FC<AppIconProps> = ({
+  source,
+  style,
+  iconstyle,
+  onPress,
+  ...props
+}) => {
+  return (
+    <TouchableWithoutFeedback onPress={onPress}>
+      <Image
+        {...props}
+        source={source}
+        resizeMode={'contain'}
+        style={iconstyle}
+      />
+    </TouchableWithoutFeedback>
+  );
+};
+
+export const AppFastImage = (props: any) => {
+  const { resizeMode, source, loadingIndicatorSource } = props;
+
+  return (
+    <FastImage
+      loadingIndicatorSource={loadingIndicatorSource}
+      resizeMode={resizeMode}
+      source={source}
+      {...props}
+    />
+  );
+};
+
+export const AppImage = (props: any) => {
+  const { resizeMode, source, style } = props;
+
+  return (
+    <Image resizeMode={resizeMode} source={source} style={style} {...props} />
+  );
+};
+
+export const AppBackgroundImage = (props: any) => {
+  const { children } = props;
+  return (
+    <ImageBackground
+      source={require('../../res/assets/png/bg.png')}
+      style={{
+        flex: 1,
+        backgroundColor: 'white',
+      }}
+    >
+      {children}
+    </ImageBackground>
+  );
+};
+
+interface AppListProps {
+  refreshControl?: React.ReactElement<RefreshControl & { refreshing: boolean }>;
+  isSection?: boolean;
+  data: any[];
+  contentContainerStyle?: StyleProp<ViewStyle>;
+  bounces?: boolean;
+  ItemSeparatorComponent?: React.ComponentType<any>;
+  initialNumToRender?: number;
+  inverted?: boolean;
+  extraData?: any;
+  onEndReachedThreshold?: number;
+  renderItem: ListRenderItem<any> | SectionListRenderItem<any>;
+  sections?: readonly SectionListData<any, DefaultSectionT>[];
+}
+
+export const AppList: React.FC<AppListProps> = ({
+  refreshControl,
+  isSection,
+  data,
+  ItemSeparatorComponent,
+  inverted,
+  contentContainerStyle,
+  bounces,
+  initialNumToRender,
+  extraData,
+  onEndReachedThreshold,
+  sections,
+  renderItem,
+  ...props
+}) => {
+  const _keyExtractor = (item: any, index: number) => index.toString();
+
+  const ITEM_HEIGHT = 65;
+  const getItemLayout = (
+    sectionData: SectionListData<any, DefaultSectionT>[] | null,
+    index: number,
+  ) => {
+    return {
+      length: ITEM_HEIGHT,
+      offset: ITEM_HEIGHT * (sectionData?.length || 0),
+      index,
+    };
+  };
+
+  if (isSection) {
+    const sectionListProps: SectionListProps<any, DefaultSectionT> = {
+      ...props,
+      sections: sections || [],
+      stickySectionHeadersEnabled: false,
+      showsVerticalScrollIndicator: false,
+      showsHorizontalScrollIndicator: false,
+      keyExtractor: _keyExtractor,
+      getItemLayout,
+      renderItem: renderItem as SectionListRenderItem<any>,
+    };
+
+    return <SectionList {...sectionListProps} />;
+  }
+
+  const flatListProps: FlatListProps<any> = {
+    ...props,
+    onEndReachedThreshold: onEndReachedThreshold || 0.2,
+    data,
+    inverted,
+    scrollEnabled: bounces,
+    refreshControl,
+    bounces: bounces || true,
+    extraData,
+    contentContainerStyle,
+    showsVerticalScrollIndicator: false,
+    initialNumToRender,
+    showsHorizontalScrollIndicator: false,
+    keyExtractor: _keyExtractor,
+    renderItem: renderItem as ListRenderItem<any>,
+    ItemSeparatorComponent,
+  };
+
+  return <FlatList {...flatListProps} />;
+};
+
+interface AppInputProps {
+  style?: ViewStyle;
+  name: string;
+  label: string;
+  isPhoneNumber?: boolean;
+  control: Control<any>;
+  defaultwidth?: number;
+  rules?: object;
+  placeholder?: string;
+  maxLength?: number;
+  keyboardType?: KeyboardTypeOptions;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
+  sublefticon?: React.ReactNode;
+  secureTextEntry?: boolean;
+  defaultValue?: string;
+}
+
+export const AppInput: React.FC<AppInputProps> = ({
+  style,
+  name,
+  label,
+  isPhoneNumber,
+  control,
+  defaultwidth,
+  rules,
+  placeholder,
+  maxLength,
+  keyboardType,
+  leftIcon,
+  rightIcon,
+  sublefticon,
+  secureTextEntry,
+  defaultValue,
+  ...props
+}) => {
+  const defaultTextInputWidth = defaultwidth || width - 40;
+  const theme = useContext(ThemeContext);
+  return (
+    <View style={style}>
+      <AppView isRow style={{ alignItems: 'center' }}>
+        <AppText style={{ color: theme.color9B, marginLeft: 20 }}>
+          {label}
+        </AppText>
+        <AppView style={{ marginLeft: 10 }}>{sublefticon}</AppView>
+      </AppView>
+
+      <Controller
+        control={control}
+        name={name}
+        rules={rules}
+        render={({ field: { onChange, value }, fieldState: { error } }) => (
+          <View
+            style={[
+              styles.textInputContainer,
+              {
+                width: defaultTextInputWidth,
+                borderColor: theme.colorE0,
+              },
+            ]}
+          >
+            <AppView
+              isRow
+              style={{
+                alignItems: 'center',
+                marginLeft: 10,
+              }}
+            >
+              {leftIcon}
+              <TextInput
+                {...props}
+                cursorColor={theme.themeColor}
+                style={{
+                  ...apptheme.h16_400,
+                  color: theme.primaryBlack,
+                  marginLeft: 10,
+                  flex: 0.95,
+                  height: 48,
+                  top: isAndroid ? 2 : 0,
+                }}
+                allowFontScaling={false}
+                placeholderTextColor={theme.color9B}
+                onChangeText={onChange}
+                value={value || defaultValue}
+                secureTextEntry={secureTextEntry}
+                placeholder={placeholder}
+                maxLength={maxLength}
+                keyboardType={keyboardType}
+              />
+              {rightIcon}
+            </AppView>
+
+            {error && (
+              <Text
+                style={{
+                  color: 'red',
+                  fontSize: 12,
+                  fontFamily: POPPINS_REGULAR,
+                }}
+              >
+                {error.message}
+              </Text>
+            )}
+          </View>
+        )}
+      />
+    </View>
+  );
+};
+
+interface AppButtonProps {
+  text?: string;
+  buttonWidth?: number;
+  style?: ViewStyle;
+  onPress?: () => void;
+}
+
+export const AppButton: React.FC<AppButtonProps> = ({
+  text,
+  buttonWidth,
+  style,
+  ...props
+}) => {
+  const defaultButtonWidth = buttonWidth || width - 40;
+  const theme = useContext(ThemeContext);
+  return (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      style={[{ alignSelf: 'center' }, style]}
+      {...props}
+    >
+      <Image source={buttonBG} />
+      <AppView
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          top: 0,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <AppText style={{ ...apptheme.h16_600, color: theme.white }}>
+          {text || 'Submit'}
+        </AppText>
+      </AppView>
+    </TouchableOpacity>
+  );
+};
+
+interface AppPopUpProps {
+  visible: boolean;
+  title?: string;
+  message?: string;
+  onClose: () => void;
+  onConfirm?: () => void;
+  confirmText?: string;
+  cancelText?: string;
+}
+
+export const AppPopUp: React.FC<AppPopUpProps> = ({
+  visible,
+  title = 'Notice',
+  message = '',
+  onClose,
+  onConfirm,
+  confirmText = 'OK',
+  cancelText = 'Cancel',
+}) => {
+  return (
+    <Modal
+      animationType="fade"
+      transparent
+      visible={visible}
+      onRequestClose={onClose}
+    >
+      <View style={styles.overlay}>
+        <View style={styles.modal}>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.message}>{message}</Text>
+
+          <View style={styles.buttons}>
+            {onConfirm && (
+              <TouchableOpacity
+                style={[styles.button, styles.confirm]}
+                onPress={onConfirm}
+              >
+                <Text style={styles.buttonText}>{confirmText}</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              style={[styles.button, styles.cancel]}
+              onPress={onClose}
+            >
+              <Text style={styles.buttonText}>{cancelText}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+interface ImagePickerBottomSheetProps {
+  visible: boolean;
+  onClose: () => void;
+  onImagePicked: (result: PickerImage) => void;
+}
+
+export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
+  visible,
+  onClose,
+  onImagePicked,
+}) => {
+  const handleCamera = async () => {
+    try {
+      const result = await ImageCropPicker.openCamera({
+        mediaType: 'photo',
+      });
+      onImagePicked(result);
+    } catch (error) {
+      // Handle cancellation or error
+    }
+    onClose();
+  };
+
+  const handleGallery = async () => {
+    try {
+      const result = await ImageCropPicker.openPicker({
+        mediaType: 'photo',
+      });
+      onImagePicked(result);
+    } catch (error) {
+      // Handle cancellation or error
+    }
+    onClose();
+  };
+
+  return (
+    <Modal
+      transparent
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <TouchableOpacity
+        style={styles.overlay_picker}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableOpacity style={styles.container} activeOpacity={1}>
+          <AppText style={{ ...apptheme.h16_600 }}>Select Image</AppText>
+          <TouchableOpacity style={styles.option} onPress={handleCamera}>
+            <AppText style={styles.optionText}>📷 Camera</AppText>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.option} onPress={handleGallery}>
+            <AppText style={styles.optionText}>🖼️ Gallery</AppText>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.cancel_picker} onPress={onClose}>
+            <AppText style={styles.cancelText}>Cancel</AppText>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </TouchableOpacity>
+    </Modal>
+  );
+};
+
+// interface PhoneInputProps {
+//   onChange: (fullNumber: string, phone: string, country: Country) => void;
+// }
+
+// export const PhoneInput: React.FC<PhoneInputProps> = ({ onChange }) => {
+//   const [country, setCountry] = useState<Country>({
+//     cca2: 'US',
+//     callingCode: ['91'],
+//     name: 'India',
+//   });
+
+//   const [phone, setPhone] = useState('');
+
+//   const handleSelect = (selectedCountry: Country) => {
+//     setCountry(selectedCountry);
+//     onChange(
+//       `+${selectedCountry.callingCode[0]}${phone}`,
+//       phone,
+//       selectedCountry,
+//     );
+//   };
+
+//   const handlePhoneChange = (text: string) => {
+//     setPhone(text);
+//     onChange(`+${country.callingCode[0]}${text}`, text, country);
+//   };
+
+//   return (
+//     <View style={styles.phoneinputcontainer}>
+//       {/* <CountryPicker
+//         withFilter
+//         withFlag
+//         withCallingCode
+//         countryCode={country.cca2}
+//         onSelect={handleSelect}
+//         containerButtonStyle={styles.countryPicker}
+//       /> */}
+//       <Text style={styles.code}>+{country.callingCode[0]}</Text>
+//       <TextInput
+//         style={styles.input}
+//         keyboardType="phone-pad"
+//         placeholder="Phone number"
+//         value={phone}
+//         onChangeText={handlePhoneChange}
+//       />
+//     </View>
+//   );
+// };
+
+interface CardProps {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}
+
+export const Card: React.FC<CardProps> = ({ children, style }) => {
+  return <View style={[styles.card, style]}>{children}</View>;
+};
+
+interface HeaderProps {
+  title: string;
+  height?: number;
+  onBackPress?: () => void;
+  children?: React.ReactNode;
+  rightChildren?: React.ReactNode;
+}
+
+export const AuthHeader: React.FC<HeaderProps> = ({
+  title,
+  height,
+  onBackPress,
+  children,
+  rightChildren,
+}) => {
+  const navigation = useNavigation();
+  const onBack = () => {
+    navigation.goBack();
+  };
+
+  return (
+    <LinearGradient
+      style={{ width: phoneWidth, height: height || 'auto' }}
+      colors={['#EDE5FF', '#EDE5FF00']}
+    >
+      <SafeAreaView style={styles.header}>
+        <TouchableOpacity
+          onPress={onBackPress || onBack}
+          style={styles.headerLeft}
+        >
+          <BackIcon />
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <AppText style={{ ...apptheme.h18 }}>{title}</AppText>
+        </View>
+        <View style={styles.headerRight}>{rightChildren}</View>
+      </SafeAreaView>
+      {children}
+    </LinearGradient>
+  );
+};
+
+export const AppDivider = ({
+  height = 1,
+  width = phoneWidth - 50,
+  color = '#ccc',
+  margin = 8,
+}) => (
+  <View
+    style={{ height, width, backgroundColor: color, marginVertical: margin }}
+  />
+);
+
+export const AppChip = ({
+  label,
+  onPress,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  style: StyleProp<ViewStyle>;
+}) => (
+  <TouchableOpacity
+    onPress={onPress}
+    style={[
+      {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 16,
+        backgroundColor: '#eee',
+      },
+      style,
+    ]}
+  >
+    <AppText>{label}</AppText>
+  </TouchableOpacity>
+);
+
+export const AppEmptyState = ({
+  message = 'No data available',
+  icon,
+}: {
+  message: string;
+  icon: React.ReactNode;
+}) => (
+  <View style={{ alignItems: 'center', marginTop: 40 }}>
+    {icon}
+    <AppText style={{ color: '#999', marginTop: 10 }}>{message}</AppText>
+  </View>
+);
+
+export const AppListItem = ({
+  title,
+  subtitle,
+  icon,
+  onPress,
+}: {
+  title: string;
+  subtitle?: string;
+  icon?: React.ReactNode;
+  onPress: () => void;
+}) => (
+  <TouchableOpacity
+    onPress={onPress}
+    style={{
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: '#eee',
+    }}
+  >
+    {icon && <View style={{ marginRight: 12 }}>{icon}</View>}
+    <View>
+      <AppText style={{ fontWeight: 'bold' }}>{title}</AppText>
+      {subtitle && <AppText style={{ color: '#666' }}>{subtitle}</AppText>}
+    </View>
+  </TouchableOpacity>
+);
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    margin: 10,
+    alignItems: 'center',
+  },
+  headerLeft: {
+    //flex: 0.2,
+    padding: 5,
+  },
+  headerCenter: {
+    //flex: 2,
+    alignItems: 'center',
+    marginLeft: 20,
+  },
+  headerRight: {
+    //flex: 1,
+
+    alignItems: 'flex-end',
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+
+  textInputContainer: {
+    marginTop: 7,
+    alignSelf: 'center',
+    borderRadius: 6,
+    borderWidth: 1,
+    height: 50,
+  },
+  buttonContainer: {
+    alignSelf: 'center',
+    height: 50,
+
+    alignItems: 'center',
+    overflow: 'hidden',
+    justifyContent: 'center',
+  },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modal: {
+    width: width * 0.8,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 20,
+    elevation: 10,
+  },
+  title: {
+    marginBottom: 10,
+  },
+  message: {
+    fontSize: 15,
+    marginBottom: 20,
+    color: '#333',
+  },
+  buttons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  button: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    marginLeft: 10,
+    borderRadius: 8,
+  },
+  confirm: {
+    backgroundColor: '#007bff',
+  },
+  cancel: {
+    backgroundColor: '#6c757d',
+  },
+  buttonText: {
+    color: '#fff',
+    fontSize: 14,
+  },
+  overlay_picker: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'flex-end',
+  },
+  container: {
+    backgroundColor: '#fff',
+    paddingTop: 16,
+    paddingBottom: Platform.OS === 'ios' ? 32 : 16,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingHorizontal: 20,
+  },
+  option: {
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderColor: '#eee',
+  },
+  optionText: {},
+  cancel_picker: {
+    marginTop: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  cancelText: {
+    fontSize: 16,
+    color: '#d00',
+  },
+  phoneinputcontainer: {
+    flexDirection: 'row',
+    width: width - 50,
+    borderWidth: 1,
+    borderRadius: 10,
+    borderColor: '#ccc',
+    padding: 10,
+    alignItems: 'center',
+  },
+  countryPicker: {
+    marginRight: 8,
+  },
+  code: {
+    fontSize: 16,
+    marginRight: 6,
+  },
+  input: {
+    flex: 1,
+    fontSize: 16,
+  },
+  card: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 6,
+    elevation: 4, // Android shadow
+    marginVertical: 10,
+  },
+});

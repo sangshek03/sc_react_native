@@ -1,0 +1,246 @@
+// screens/OTPScreen.tsx
+import React, { useContext, useRef } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  StyleSheet,
+  Alert,
+  TouchableOpacity,
+} from 'react-native';
+import { useForm, Controller } from 'react-hook-form';
+import {
+  AppBackgroundImage,
+  AppButton,
+  AppText,
+  AppView,
+  AuthHeader,
+} from '../../../res/components/commonComponents';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { AuthStackParamList } from '../../../res/navigation/authNavigator';
+import { phoneWidth } from '../../../res/Helper';
+import { apptheme } from '../../../res/Theme/theme';
+import { useTranslation } from 'react-i18next';
+import { ThemeContext } from '../../../res/Theme/ThemeContext';
+import { POPPINS_MEDIUM } from '../../../res/assets/fonts/fonts';
+import { RouteNames } from '../../../res/navigation/routenames';
+import CountdownTimer from '../../../res/components/OtpTimer';
+
+type OTPScreenProps = {
+  navigation: NativeStackNavigationProp<AuthStackParamList, 'OTP'>;
+};
+
+type FormValues = {
+  digit1: string;
+  digit2: string;
+  digit3: string;
+  digit4: string;
+  digit5: string;
+  digit6: string;
+};
+
+export default function OTPScreen({ navigation }: OTPScreenProps) {
+  const { control, handleSubmit, setValue } = useForm<FormValues>({
+    defaultValues: {
+      digit1: '',
+      digit2: '',
+      digit3: '',
+      digit4: '',
+      digit5: '',
+      digit6: '',
+    },
+  });
+
+  const digit1Ref = useRef<TextInput>(null);
+  const digit2Ref = useRef<TextInput>(null);
+  const digit3Ref = useRef<TextInput>(null);
+  const digit4Ref = useRef<TextInput>(null);
+  const digit5Ref = useRef<TextInput>(null);
+  const digit6Ref = useRef<TextInput>(null);
+
+  const { t } = useTranslation();
+  const theme = useContext(ThemeContext);
+
+  const onSubmit = (data: FormValues) => {
+    const otp =
+      data.digit1 +
+      data.digit2 +
+      data.digit3 +
+      data.digit4 +
+      data.digit5 +
+      data.digit6;
+
+    if (otp.length != 6) {
+      Alert.alert('Please enter all 6 digits.');
+      return;
+    }
+    navigation.navigate(RouteNames.signupdetails);
+  };
+
+  const handleChange = (
+    name: keyof FormValues,
+    value: string,
+    nextRef: React.RefObject<TextInput | null> | null,
+    prevRef: React.RefObject<TextInput | null> | null,
+    isBackspace = false,
+  ) => {
+    setValue(name, value);
+
+    if (value.length === 1 && nextRef?.current && !isBackspace) {
+      nextRef.current.focus();
+    }
+  };
+
+  const handleKeyPress = (
+    e: any,
+    name: keyof FormValues,
+    value: string,
+    prevRef: React.RefObject<TextInput | null> | null,
+  ) => {
+    if (e.nativeEvent.key === 'Backspace' && !value && prevRef?.current) {
+      prevRef.current.focus();
+    }
+  };
+
+  return (
+    <AppBackgroundImage>
+      <AppView style={{ flex: 1 }}>
+        <AuthHeader
+          title={t('otpverification')}
+          children={
+            <AppView
+              isRow
+              style={{
+                marginTop: phoneWidth * 0.08,
+                alignItems: 'center',
+
+                marginHorizontal: 20,
+                width: '72%',
+              }}
+            >
+              <AppText
+                style={{ ...apptheme.h23_400, color: theme.primaryBlack }}
+              >
+                {t('verifyyour') + ' '}
+                <AppText style={{ ...apptheme.h23, color: theme.color8C }}>
+                  {t('phonenumber')}
+                </AppText>
+              </AppText>
+            </AppView>
+          }
+        />
+        <AppText
+          style={{
+            ...apptheme.h15_400,
+            color: theme.primaryBlack,
+            marginHorizontal: 20,
+          }}
+        >
+          {t('enterotpcodehere')}
+        </AppText>
+        <View style={styles.otpContainer}>
+          {['digit1', 'digit2', 'digit3', 'digit4', 'digit5', 'digit6'].map(
+            (field, index) => {
+              const refs = [
+                digit1Ref,
+                digit2Ref,
+                digit3Ref,
+                digit4Ref,
+                digit5Ref,
+                digit6Ref,
+              ];
+
+              const nextRef = index < refs.length - 1 ? refs[index + 1] : null;
+              const prevRef = index > 0 ? refs[index - 1] : null;
+              const inputRef = refs[index];
+
+              return (
+                <Controller
+                  key={field}
+                  control={control}
+                  name={field as keyof FormValues}
+                  rules={{ required: true, maxLength: 6 }}
+                  render={({ field: { value } }) => (
+                    <TextInput
+                      ref={inputRef}
+                      autoFocus={index === 0}
+                      style={[styles.input, { backgroundColor: theme.colorFB }]}
+                      keyboardType="numeric"
+                      maxLength={1}
+                      value={value}
+                      onChangeText={text =>
+                        handleChange(
+                          field as keyof FormValues,
+                          text,
+                          nextRef,
+                          prevRef,
+                          false,
+                        )
+                      }
+                      onKeyPress={e =>
+                        handleKeyPress(
+                          e,
+                          field as keyof FormValues,
+                          value,
+                          prevRef,
+                        )
+                      }
+                    />
+                  )}
+                />
+              );
+            },
+          )}
+        </View>
+        <CountdownTimer
+          onTimeLeftChange={(time: number) => console.log(time)}
+        />
+        <AppView
+          isRow
+          style={{ marginTop: phoneWidth * 0.06, alignSelf: 'center' }}
+        >
+          <AppText style={{ ...apptheme.h16_300, color: theme.color89 }}>
+            {t('dontreceivetheotp')}
+          </AppText>
+          <TouchableOpacity onPress={() => {}}>
+            <AppText style={{ ...apptheme.h16_500, color: theme.color89 }}>
+              {t('resend').toUpperCase()}
+            </AppText>
+          </TouchableOpacity>
+        </AppView>
+        <AppButton
+          style={{ marginTop: 40 }}
+          onPress={handleSubmit(onSubmit)}
+          text={t('verify')}
+        />
+      </AppView>
+    </AppBackgroundImage>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  title: {
+    fontSize: 20,
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  otpContainer: {
+    marginTop: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 30,
+    marginHorizontal: 20,
+  },
+  input: {
+    width: 46,
+    height: 64,
+    fontSize: 14,
+    fontFamily: POPPINS_MEDIUM,
+    borderRadius: 8,
+    alignSelf: 'center',
+    textAlign: 'center',
+  },
+});

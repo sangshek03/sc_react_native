@@ -1,0 +1,250 @@
+import { Alert, Platform } from 'react-native';
+import Utility from '../../src/utils/Utility';
+import { commonHeader } from './NetworkUtil';
+import { navigateToScreen } from '../navigation/rootNavigation';
+import axios from 'axios';
+
+type AxiosConfig = {
+  headers?: Record<string, string>;
+  params?: any;
+};
+
+interface NetworkResponse {
+  data: any;
+  message?: string;
+  code?: number;
+}
+
+interface NetworkError {
+  response?: {
+    data: {
+      message?: string;
+      code?: number;
+    };
+  };
+  message?: string;
+  code?: string;
+}
+
+export default class NetworkManager {
+  private static networkManagerInstance: NetworkManager | null = null;
+  private isInternetConnected: boolean = false;
+  private token: string | null = null;
+  private language: string = 'en';
+
+  private static axios = axios.create({
+    baseURL: 'BASE_URL', //base url enter here
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...commonHeader,
+    },
+  });
+
+  progressBarRequest = (status: boolean): void => {
+    Utility.sharedInstance.HOC.showHideProgressBar(status);
+  };
+
+  private getToken = (): string | null => {
+    return this.token;
+  };
+
+  async get(
+    url: string,
+    body?: any,
+    showProgressBar: boolean = false,
+    islogout?: boolean,
+    config: AxiosConfig = {},
+  ): Promise<any> {
+    try {
+      if (showProgressBar) {
+        this.progressBarRequest(true);
+      }
+
+      const token = this.getToken();
+      const _body = body ? body : {};
+
+      const latestConfig = NetworkManager.networkManagerInstance?.token
+        ? {
+            headers: {
+              Authorization: NetworkManager.networkManagerInstance.token,
+            },
+          }
+        : config;
+      const response = await NetworkManager.axios.get(url, latestConfig);
+      console.log('Get type', response);
+      this.progressBarRequest(false);
+      return response.data;
+    } catch (error) {
+      this.progressBarRequest(false);
+      console.log('api error', error);
+      this.handleErrors(error as NetworkError);
+    }
+  }
+
+  async post(
+    url: string,
+    body: any,
+    showProgressBar: boolean = false,
+    config: AxiosConfig = {},
+  ): Promise<any> {
+    try {
+      if (showProgressBar) {
+        this.progressBarRequest(true);
+      }
+
+      const token = this.getToken();
+      const latestConfig = {
+        headers: {
+          Authorization: NetworkManager.networkManagerInstance?.token,
+        },
+      };
+
+      const response = await NetworkManager.axios.post(url, body, latestConfig);
+      console.log('Post type', url, body, response);
+      this.progressBarRequest(false);
+      return response.data;
+    } catch (error) {
+      this.progressBarRequest(false);
+      console.log('api error', error);
+      this.handleErrors(error as NetworkError);
+    }
+  }
+
+  async put(
+    url: string,
+    body: any,
+    showProgressBar: boolean = false,
+    config: AxiosConfig = {},
+  ): Promise<any> {
+    try {
+      if (showProgressBar) {
+        this.progressBarRequest(true);
+      }
+
+      const token = this.getToken();
+      const latestConfig = NetworkManager.networkManagerInstance?.token
+        ? {
+            headers: {
+              Authorization: NetworkManager.networkManagerInstance.token,
+            },
+          }
+        : config;
+      const response = await NetworkManager.axios.put(url, body, latestConfig);
+      console.log('Post type', url, body, response);
+      this.progressBarRequest(false);
+      return response.data;
+    } catch (error) {
+      this.progressBarRequest(false);
+      console.log('api error', error);
+      this.handleErrors(error as NetworkError);
+    }
+  }
+
+  async patch(
+    url: string,
+    body: any,
+    showProgressBar: boolean,
+    config: AxiosConfig = {},
+  ): Promise<any> {
+    try {
+      if (showProgressBar) {
+        this.progressBarRequest(true);
+      }
+
+      const token = this.getToken();
+      const latestConfig = NetworkManager.networkManagerInstance?.token
+        ? {
+            headers: {
+              Authorization: NetworkManager.networkManagerInstance.token,
+            },
+          }
+        : config;
+      const response = await NetworkManager.axios.patch(
+        url,
+        body,
+        latestConfig,
+      );
+      if (response) {
+        this.progressBarRequest(false);
+        return response.data;
+      }
+    } catch (error) {
+      this.progressBarRequest(false);
+      console.log('api error', error);
+      this.handleErrors(error as NetworkError);
+    }
+  }
+
+  async delete(
+    url: string,
+    body: any,
+    showProgressBar: boolean,
+    config: AxiosConfig = {},
+  ): Promise<any> {
+    try {
+      if (showProgressBar) {
+        this.progressBarRequest(true);
+      }
+
+      const token = this.getToken();
+      const latestConfig = NetworkManager.networkManagerInstance?.token
+        ? {
+            headers: {
+              Authorization: NetworkManager.networkManagerInstance.token,
+            },
+          }
+        : config;
+      const response = await NetworkManager.axios.delete(url, latestConfig);
+      if (response) {
+        this.progressBarRequest(false);
+        return response.data;
+      }
+    } catch (error) {
+      this.progressBarRequest(false);
+      console.log('api error', error);
+      this.handleErrors(error as NetworkError);
+    }
+  }
+
+  private handleErrors(error: NetworkError): void {
+    if (error.response) {
+      const message = error.response.data.message;
+      const errorMessage = message
+        ? message
+        : 'Something Went Wrong, Please Try Again';
+
+      if (error.response.data.code === 403) {
+        // Handle 403
+      } else if (error.response.data.code === 401) {
+        // Handle 401
+      } else if (error.response.data.code === 505) {
+        // Handle 505
+      }
+
+      if (Platform.OS === 'ios') {
+        error.response.data.code === 401 || error.response.data.code === 505
+          ? null
+          : Alert.alert('', errorMessage);
+      } else {
+        error.response.data.code === 401 || error.response.data.code === 505
+          ? null
+          : Alert.alert('Something Went Wrong');
+      }
+    } else {
+      if (Platform.OS === 'android') {
+        if (error.message === 'Network Error' || error.code === 'ERR_NETWORK') {
+          navigateToScreen('ErrorScreen');
+        } else {
+          Alert.alert('Something Went Wrong');
+        }
+      } else {
+        if (error.message === 'Network Error' || error.code === 'ERR_NETWORK') {
+          navigateToScreen('ErrorScreen');
+        } else {
+          Alert.alert('Something Went Wrong');
+        }
+      }
+    }
+  }
+}
