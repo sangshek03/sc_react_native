@@ -3,7 +3,7 @@ import {
   POPPINS_MEDIUM,
   POPPINS_REGULAR,
   POPPINS_SEMIBOLD,
-} from '../assets/fonts/fonts';
+} from "../assets/fonts/fonts";
 
 export const apptheme = {
   h9: {
@@ -170,5 +170,13 @@ export const apptheme = {
   h23_400: {
     fontSize: 23,
     fontFamily: POPPINS_REGULAR,
+  },
+  h23_600: {
+    fontSize: 23,
+    fontFamily: POPPINS_SEMIBOLD,
+  },
+  h24_600: {
+    fontSize: 24,
+    fontFamily: POPPINS_SEMIBOLD,
   },
 };

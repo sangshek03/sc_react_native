@@ -1,0 +1,47 @@
+import { ImageBackground, StyleSheet, Text, View } from "react-native";
+import React from "react";
+import { AppView } from "./commonComponents";
+import { searchbarBG } from "../assets/Assets";
+import { phoneWidth } from "../Helper";
+import { apptheme } from "../Theme/theme";
+import { isAndroid } from "../Helper";
+import { TextInput } from "react-native";
+import { ThemeContext } from "../Theme/ThemeContext";
+import { useContext } from "react";
+import Search from "../assets/svg/search.svg";
+
+const HomerSearchBar = () => {
+  const theme = useContext(ThemeContext);
+  return (
+    <AppView style={{ alignSelf: "center", marginTop: 10 }}>
+      <ImageBackground
+        source={searchbarBG}
+        style={{
+          width: phoneWidth - 30,
+          height: 42,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <TextInput
+          cursorColor={theme.themeColor}
+          placeholderTextColor={theme.color89}
+          placeholder="Search here"
+          style={{
+            ...apptheme.h16_400,
+            color: theme.color89,
+            marginLeft: 12,
+            flex: 0.9,
+            top: isAndroid ? 4 : 0,
+          }}
+        />
+        <Search style={{ marginRight: 12 }} />
+      </ImageBackground>
+    </AppView>
+  );
+};
+
+export default HomerSearchBar;
+
+const styles = StyleSheet.create({});

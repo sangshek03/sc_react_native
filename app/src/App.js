@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
-import AuthNavigator from '../res/navigation/authNavigator';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import BottomTabNavigator from '../res/navigation/bottomTabNavigator';
-import Utility from './utils/Utility';
-import ParentNavigator from '../res/navigation/bottomTabNavigator';
+import React, { useState, useEffect } from "react";
+import { View, Text } from "react-native";
+import { NavigationContainer } from "@react-navigation/native";
+import AuthNavigator from "../res/navigation/authNavigator";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import BottomTabNavigator from "../res/navigation/bottomTabNavigator";
+import Utility from "./utils/Utility";
+import ParentNavigator from "../res/navigation/bottomTabNavigator";
+import { enableScreens } from "react-native-screens";
+enableScreens(false); // disable optimization to avoid RNCViewPager issues
 
 const Stack = createNativeStackNavigator();
 
@@ -19,7 +21,7 @@ const App = () => {
   }, []);
 
   Utility.sharedInstance.HOC = {
-    showHideProgressBar: status => {
+    showHideProgressBar: (status) => {
       console.log(status);
     },
   };
@@ -28,14 +30,14 @@ const App = () => {
       <NavigationContainer>
         {isLoading ? (
           <View
-            style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
+            style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
           >
-            <Text>{'Loading...'}</Text>
+            <Text>{"Loading..."}</Text>
           </View>
         ) : (
           <>
             <Stack.Navigator
-              initialRouteName={'auth'}
+              initialRouteName={"bottomTab"}
               screenOptions={{ headerShown: false }}
             >
               <Stack.Screen name="auth" component={AuthNavigator} />

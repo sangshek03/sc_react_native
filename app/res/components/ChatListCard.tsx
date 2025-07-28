@@ -1,14 +1,14 @@
-import React from 'react';
-import { Image, StyleSheet, TouchableOpacity } from 'react-native';
-import { AppImage, AppText, AppView } from './commonComponents';
-import { apptheme } from '../Theme/theme';
+import React from "react";
+import { Image, StyleSheet, TouchableOpacity } from "react-native";
+import { AppImage, AppText, AppView } from "./commonComponents";
+import { apptheme } from "../Theme/theme";
 
 interface ChatListCardProps {
   name: string;
   lastMessage: string;
   imageUrl: string;
   time: string;
-  unreadCount?: number;
+  unreadCount: number;
   onPress: () => void;
 }
 
@@ -34,7 +34,7 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
           <AppText style={styles.lastMessage} numberOfLines={1}>
             {lastMessage}
           </AppText>
-          {unreadCount && unreadCount > 0 && (
+          {unreadCount > 0 && (
             <AppView style={styles.unreadBadge}>
               <AppText style={styles.unreadText}>{unreadCount}</AppText>
             </AppView>
@@ -47,13 +47,12 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
+    flexDirection: "row",
     paddingHorizontal: 16,
     paddingVertical: 10,
-    alignItems: 'center',
-    backgroundColor: 'white',
+    alignItems: "center",
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E0E0E0',
+    borderBottomColor: "#E0E0E0",
   },
   imageContainer: {
     marginRight: 16,
@@ -65,43 +64,43 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   header: {
-    justifyContent: 'space-between',
+    justifyContent: "space-between",
     marginBottom: 2,
   },
   name: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   time: {
     fontSize: 12,
-    color: '#888',
+    color: "#888",
   },
   messageContainer: {
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   lastMessage: {
     fontSize: 14,
-    color: '#555',
+    color: "#555",
     flex: 1, // take available space
   },
   unreadBadge: {
-    backgroundColor: '#25D366', // WhatsApp green
+    backgroundColor: "#25D366", // WhatsApp green
     borderRadius: 12,
     minWidth: 24,
     height: 24,
     paddingHorizontal: 5,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     marginLeft: 10,
   },
   unreadText: {
-    color: 'white',
+    color: "white",
     fontSize: 12,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
 });
 

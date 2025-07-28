@@ -1,5 +1,5 @@
 /* eslint-disable react-native/no-inline-styles */
-import React, { useState, forwardRef, useEffect, useContext } from 'react';
+import React, { useState, forwardRef, useEffect, useContext } from "react";
 import {
   View,
   TextInput,
@@ -30,28 +30,28 @@ import {
   FlatListProps,
   SectionListProps,
   ImageBackground,
-} from 'react-native';
+} from "react-native";
 
-import { Controller, Control } from 'react-hook-form';
+import { Controller, Control } from "react-hook-form";
 import ImageCropPicker, {
   Image as PickerImage,
-} from 'react-native-image-crop-picker';
+} from "react-native-image-crop-picker";
 //import CountryPicker, {Country} from 'react-native-country-picker-modal';
-import { isAndroid, phoneWidth } from '../Helper';
+import { isAndroid, phoneWidth } from "../Helper";
 import FastImage, {
   FastImageProps,
   FastImageStaticProperties,
   Source,
-} from 'react-native-fast-image';
-import { apptheme } from '../Theme/theme';
-import { ThemeContext } from '../Theme/ThemeContext';
-import { useNavigation } from '@react-navigation/native';
-import BackIcon from '../assets/svg/circleback.svg';
-import LinearGradient from 'react-native-linear-gradient';
-import { POPPINS_MEDIUM, POPPINS_REGULAR } from '../assets/fonts/fonts';
-import { buttonBG } from '../assets/Assets';
-import { Assets } from '@react-navigation/elements';
-const { width } = Dimensions.get('window');
+} from "react-native-fast-image";
+import { apptheme } from "../Theme/theme";
+import { ThemeContext } from "../Theme/ThemeContext";
+import { useNavigation } from "@react-navigation/native";
+import BackIcon from "../assets/svg/circleback.svg";
+import LinearGradient from "react-native-linear-gradient";
+import { POPPINS_MEDIUM, POPPINS_REGULAR } from "../assets/fonts/fonts";
+import { buttonBG } from "../assets/Assets";
+import Buttonbg from "../assets/svg/buttonbg.svg";
+const { width } = Dimensions.get("window");
 
 interface AppSafeArea {
   children: React.ReactNode;
@@ -61,7 +61,7 @@ interface AppSafeArea {
 export const AppSafeArea: React.FC<AppSafeArea> = ({ children, style }) => {
   return (
     <SafeAreaView
-      style={[{ flex: 1, width: phoneWidth, backgroundColor: 'white' }, style]}
+      style={[{ flex: 1, width: phoneWidth, backgroundColor: "white" }, style]}
     >
       {children}
     </SafeAreaView>
@@ -76,7 +76,7 @@ interface AppViewProps {
 
 export const AppView: React.FC<AppViewProps> = ({ children, style, isRow }) => {
   return (
-    <View style={[{ flexDirection: isRow ? 'row' : 'column' }, style]}>
+    <View style={[{ flexDirection: isRow ? "row" : "column" }, style]}>
       {children}
     </View>
   );
@@ -153,7 +153,7 @@ export const AppIcon: React.FC<AppIconProps> = ({
       <Image
         {...props}
         source={source}
-        resizeMode={'contain'}
+        resizeMode={"contain"}
         style={iconstyle}
       />
     </TouchableWithoutFeedback>
@@ -182,13 +182,13 @@ export const AppImage = (props: any) => {
 };
 
 export const AppBackgroundImage = (props: any) => {
-  const { children } = props;
+  const { children, source } = props;
   return (
     <ImageBackground
-      source={require('../../res/assets/png/bg.png')}
+      source={source || require("../../res/assets/png/bg.png")}
       style={{
         flex: 1,
-        backgroundColor: 'white',
+        backgroundColor: "white",
       }}
     >
       {children}
@@ -231,7 +231,7 @@ export const AppList: React.FC<AppListProps> = ({
   const ITEM_HEIGHT = 65;
   const getItemLayout = (
     sectionData: SectionListData<any, DefaultSectionT>[] | null,
-    index: number,
+    index: number
   ) => {
     return {
       length: ITEM_HEIGHT,
@@ -312,11 +312,11 @@ export const AppInput: React.FC<AppInputProps> = ({
   defaultValue,
   ...props
 }) => {
-  const defaultTextInputWidth = defaultwidth || width - 40;
+  const defaultTextInputWidth = defaultwidth || width - 30;
   const theme = useContext(ThemeContext);
   return (
     <View style={style}>
-      <AppView isRow style={{ alignItems: 'center' }}>
+      <AppView isRow style={{ alignItems: "center" }}>
         <AppText style={{ color: theme.color9B, marginLeft: 20 }}>
           {label}
         </AppText>
@@ -340,7 +340,7 @@ export const AppInput: React.FC<AppInputProps> = ({
             <AppView
               isRow
               style={{
-                alignItems: 'center',
+                alignItems: "center",
                 marginLeft: 10,
               }}
             >
@@ -371,7 +371,7 @@ export const AppInput: React.FC<AppInputProps> = ({
             {error && (
               <Text
                 style={{
-                  color: 'red',
+                  color: "red",
                   fontSize: 12,
                   fontFamily: POPPINS_REGULAR,
                 }}
@@ -399,28 +399,33 @@ export const AppButton: React.FC<AppButtonProps> = ({
   style,
   ...props
 }) => {
-  const defaultButtonWidth = buttonWidth || width - 40;
+  const defaultButtonWidth = buttonWidth || width - 30;
   const theme = useContext(ThemeContext);
   return (
     <TouchableOpacity
       activeOpacity={0.8}
-      style={[{ alignSelf: 'center' }, style]}
+      style={[{ alignSelf: "center" }, style]}
       {...props}
     >
-      <Image source={buttonBG} />
+      <Buttonbg width={defaultButtonWidth} />
+      {/* <Image
+        source={buttonBG}
+        resizeMode="contain"
+        style={{ width: defaultButtonWidth }}
+      /> */}
       <AppView
         style={{
-          position: 'absolute',
+          position: "absolute",
           bottom: 0,
           left: 0,
           right: 0,
           top: 0,
-          alignItems: 'center',
-          justifyContent: 'center',
+          alignItems: "center",
+          justifyContent: "center",
         }}
       >
         <AppText style={{ ...apptheme.h16_600, color: theme.white }}>
-          {text || 'Submit'}
+          {text || "Submit"}
         </AppText>
       </AppView>
     </TouchableOpacity>
@@ -439,12 +444,12 @@ interface AppPopUpProps {
 
 export const AppPopUp: React.FC<AppPopUpProps> = ({
   visible,
-  title = 'Notice',
-  message = '',
+  title = "Notice",
+  message = "",
   onClose,
   onConfirm,
-  confirmText = 'OK',
-  cancelText = 'Cancel',
+  confirmText = "OK",
+  cancelText = "Cancel",
 }) => {
   return (
     <Modal
@@ -494,7 +499,7 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
   const handleCamera = async () => {
     try {
       const result = await ImageCropPicker.openCamera({
-        mediaType: 'photo',
+        mediaType: "photo",
       });
       onImagePicked(result);
     } catch (error) {
@@ -506,7 +511,7 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
   const handleGallery = async () => {
     try {
       const result = await ImageCropPicker.openPicker({
-        mediaType: 'photo',
+        mediaType: "photo",
       });
       onImagePicked(result);
     } catch (error) {
@@ -624,8 +629,8 @@ export const AuthHeader: React.FC<HeaderProps> = ({
 
   return (
     <LinearGradient
-      style={{ width: phoneWidth, height: height || 'auto' }}
-      colors={['#EDE5FF', '#EDE5FF00']}
+      style={{ width: phoneWidth, height: height || "auto" }}
+      colors={["#EDE5FF", "#EDE5FF00"]}
     >
       <SafeAreaView style={styles.header}>
         <TouchableOpacity
@@ -647,7 +652,7 @@ export const AuthHeader: React.FC<HeaderProps> = ({
 export const AppDivider = ({
   height = 1,
   width = phoneWidth - 50,
-  color = '#ccc',
+  color = "#ccc",
   margin = 8,
 }) => (
   <View
@@ -671,7 +676,7 @@ export const AppChip = ({
         paddingHorizontal: 12,
         paddingVertical: 6,
         borderRadius: 16,
-        backgroundColor: '#eee',
+        backgroundColor: "#eee",
       },
       style,
     ]}
@@ -681,15 +686,15 @@ export const AppChip = ({
 );
 
 export const AppEmptyState = ({
-  message = 'No data available',
+  message = "No data available",
   icon,
 }: {
   message: string;
   icon: React.ReactNode;
 }) => (
-  <View style={{ alignItems: 'center', marginTop: 40 }}>
+  <View style={{ alignItems: "center", marginTop: 40 }}>
     {icon}
-    <AppText style={{ color: '#999', marginTop: 10 }}>{message}</AppText>
+    <AppText style={{ color: "#999", marginTop: 10 }}>{message}</AppText>
   </View>
 );
 
@@ -707,27 +712,27 @@ export const AppListItem = ({
   <TouchableOpacity
     onPress={onPress}
     style={{
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       paddingVertical: 12,
       paddingHorizontal: 16,
       borderBottomWidth: 1,
-      borderBottomColor: '#eee',
+      borderBottomColor: "#eee",
     }}
   >
     {icon && <View style={{ marginRight: 12 }}>{icon}</View>}
     <View>
-      <AppText style={{ fontWeight: 'bold' }}>{title}</AppText>
-      {subtitle && <AppText style={{ color: '#666' }}>{subtitle}</AppText>}
+      <AppText style={{ fontWeight: "bold" }}>{title}</AppText>
+      {subtitle && <AppText style={{ color: "#666" }}>{subtitle}</AppText>}
     </View>
   </TouchableOpacity>
 );
 
 const styles = StyleSheet.create({
   header: {
-    flexDirection: 'row',
+    flexDirection: "row",
     margin: 10,
-    alignItems: 'center',
+    alignItems: "center",
   },
   headerLeft: {
     //flex: 0.2,
@@ -735,43 +740,43 @@ const styles = StyleSheet.create({
   },
   headerCenter: {
     //flex: 2,
-    alignItems: 'center',
+    alignItems: "center",
     marginLeft: 20,
   },
   headerRight: {
     //flex: 1,
 
-    alignItems: 'flex-end',
+    alignItems: "flex-end",
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
 
   textInputContainer: {
     marginTop: 7,
-    alignSelf: 'center',
+    alignSelf: "center",
     borderRadius: 6,
     borderWidth: 1,
     height: 50,
   },
   buttonContainer: {
-    alignSelf: 'center',
+    alignSelf: "center",
     height: 50,
 
-    alignItems: 'center',
-    overflow: 'hidden',
-    justifyContent: 'center',
+    alignItems: "center",
+    overflow: "hidden",
+    justifyContent: "center",
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "center",
+    alignItems: "center",
   },
   modal: {
     width: width * 0.8,
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 16,
     padding: 20,
     elevation: 10,
@@ -782,11 +787,11 @@ const styles = StyleSheet.create({
   message: {
     fontSize: 15,
     marginBottom: 20,
-    color: '#333',
+    color: "#333",
   },
   buttons: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexDirection: "row",
+    justifyContent: "flex-end",
   },
   button: {
     paddingVertical: 8,
@@ -795,24 +800,24 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   confirm: {
-    backgroundColor: '#007bff',
+    backgroundColor: "#007bff",
   },
   cancel: {
-    backgroundColor: '#6c757d',
+    backgroundColor: "#6c757d",
   },
   buttonText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 14,
   },
   overlay_picker: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    justifyContent: 'flex-end',
+    backgroundColor: "rgba(0,0,0,0.3)",
+    justifyContent: "flex-end",
   },
   container: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     paddingTop: 16,
-    paddingBottom: Platform.OS === 'ios' ? 32 : 16,
+    paddingBottom: Platform.OS === "ios" ? 32 : 16,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingHorizontal: 20,
@@ -820,26 +825,26 @@ const styles = StyleSheet.create({
   option: {
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderColor: '#eee',
+    borderColor: "#eee",
   },
   optionText: {},
   cancel_picker: {
     marginTop: 12,
     paddingVertical: 12,
-    alignItems: 'center',
+    alignItems: "center",
   },
   cancelText: {
     fontSize: 16,
-    color: '#d00',
+    color: "#d00",
   },
   phoneinputcontainer: {
-    flexDirection: 'row',
+    flexDirection: "row",
     width: width - 50,
     borderWidth: 1,
     borderRadius: 10,
-    borderColor: '#ccc',
+    borderColor: "#ccc",
     padding: 10,
-    alignItems: 'center',
+    alignItems: "center",
   },
   countryPicker: {
     marginRight: 8,
@@ -853,10 +858,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 12,
     padding: 16,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.1,
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 6,

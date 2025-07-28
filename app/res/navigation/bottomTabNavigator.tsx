@@ -1,16 +1,21 @@
-import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import HomeScreen from '../../src/screens/dashboard/HomeScreen';
-import MenuScreen from '../../src/screens/dashboard/MenuScreen';
-import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { RouteNames } from './routenames';
-import ChatMessages from '../../src/screens/dashboard/ChatMessages';
+import React from "react";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import HomeScreen from "../../src/screens/dashboard/HomeScreen";
+import { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { RouteNames } from "./routenames";
+import ChatMessages from "../../src/screens/dashboard/ChatMessages";
+import CustomBottomTabs from "./customBottomTab";
+import PlanScreen from "../../src/screens/dashboard/PlanScreen";
+import SettingScreen from "../../src/screens/dashboard/SettingScreen";
+import ProfileScreen from "../../src/screens/dashboard/ProfileScreen";
 const DashboardStack = createNativeStackNavigator();
 
 export type RootTabParamList = {
   Home: undefined;
-  Menu: undefined;
+  Plan: undefined;
+  Setting: undefined;
+  Profile: undefined;
 };
 
 export type TabScreenProps = BottomTabScreenProps<RootTabParamList>;
@@ -20,30 +25,17 @@ const Tab = createBottomTabNavigator<RootTabParamList>();
 const BottomTabNavigator: React.FC = () => {
   return (
     <Tab.Navigator
+      tabBar={(props) => <CustomBottomTabs {...props} />}
       screenOptions={{
-        tabBarActiveTintColor: '#007AFF',
-        tabBarInactiveTintColor: 'gray',
+        tabBarActiveTintColor: "#007AFF",
+        tabBarInactiveTintColor: "gray",
         headerShown: false,
       }}
     >
-      <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-        // options={{
-        //   tabBarIcon: ({color, size}: {color: string; size: number}) => (
-        //     <Icon name="home" color={color} size={size} />
-        //   ),
-        // }}
-      />
-      <Tab.Screen
-        name="Menu"
-        component={MenuScreen}
-        // options={{
-        //   tabBarIcon: ({color, size}: {color: string; size: number}) => (
-        //     <Icon name="menu" color={color} size={size} />
-        //   ),
-        // }}
-      />
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Plan" component={PlanScreen} />
+      <Tab.Screen name="Setting" component={SettingScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
 };

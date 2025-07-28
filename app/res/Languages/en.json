@@ -40,6 +40,8 @@
     "confirmPassword": "Confirm Password",
     "confirmPassword1required": "Confirm Password 1 is required",
     "password2required": "Password 2 is required",
-    "confirmPassword2required": "Confirm Password 2 is required"
+    "confirmPassword2required": "Confirm Password 2 is required",
+    "hiastro": "HiAstro",
+    "getstarted": "Get Started"
   }
 }

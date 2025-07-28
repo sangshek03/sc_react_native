@@ -1,0 +1,143 @@
+import React, { useState, useRef } from "react";
+import {
+  View,
+  Text,
+  FlatList,
+  TouchableOpacity,
+  StyleSheet,
+  useWindowDimensions,
+} from "react-native";
+import { phoneWidth } from "../Helper";
+import HomeScreen from "../../src/screens/dashboard/HomeScreen";
+import ChatListScreen from "../../src/screens/dashboard/ChatListScreen";
+import { POPPINS_MEDIUM, POPPINS_REGULAR } from "../assets/fonts/fonts";
+
+const CustomTabs = ({ navigation }: any) => {
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const flatListRef = useRef<FlatList>(null);
+  const { width } = useWindowDimensions();
+  const tabs = [
+    {
+      key: "all-chat",
+      title: "All Chat",
+      component: ChatListScreen,
+      navigation,
+    },
+    { key: "group", title: "Group", component: ChatListScreen, navigation },
+    { key: "feed", title: "Feed", component: ChatListScreen, navigation },
+  ];
+  const handleTabPress = (index: number) => {
+    setSelectedIndex(index);
+    flatListRef.current?.scrollToIndex({ index, animated: true });
+  };
+
+  const renderTabBar = () => (
+    <View style={styles.tabContainer}>
+      {tabs.map((tab, index) => (
+        <>
+          <TouchableOpacity
+            key={tab.key}
+            onPress={() => handleTabPress(index)}
+            style={styles.tab}
+          >
+            <Text
+              style={[
+                styles.tabText,
+                selectedIndex === index && styles.tabTextActive,
+              ]}
+            >
+              {tab.title}
+            </Text>
+            {selectedIndex === index && <View style={styles.indicator} />}
+          </TouchableOpacity>
+          <View style={styles.divider} />
+        </>
+      ))}
+    </View>
+  );
+
+  const renderPage = ({ item }: { item: (typeof tabs)[0] }) => {
+    const ScreenComponent = item.component;
+    return (
+      <View style={{ width }}>
+        <ScreenComponent navigation={item.navigation} />
+      </View>
+    );
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      {renderTabBar()}
+      <FlatList
+        ref={flatListRef}
+        data={tabs}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        renderItem={renderPage}
+        keyExtractor={(item) => item.key}
+        onMomentumScrollEnd={(e) => {
+          const newIndex = Math.round(e.nativeEvent.contentOffset.x / width);
+          setSelectedIndex(newIndex);
+        }}
+      />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  tabContainer: {
+    marginTop: 10,
+    flexDirection: "row",
+    alignSelf: "center",
+    backgroundColor: "white",
+    width: phoneWidth - 30,
+    borderRadius: 7,
+    paddingHorizontal: 4,
+    height: 40,
+    //paddingVertical: 5,
+    alignItems: "center",
+    justifyContent: "space-between",
+
+    borderWidth: 1,
+    borderColor: "#E0E0E0",
+  },
+  tab: {
+    flex: 1,
+    //marginTop: ,
+    //paddingVertical: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabText: {
+    fontSize: 14,
+    fontFamily: POPPINS_REGULAR,
+    color: "#746789",
+  },
+  tabTextActive: {
+    color: "#6C4AB6",
+    fontSize: 14,
+    fontFamily: POPPINS_MEDIUM,
+  },
+  indicator: {
+    height: 2,
+    backgroundColor: "#6C4AB6",
+    width: "60%",
+    marginTop: 6,
+    position: "absolute",
+    bottom: -9,
+    borderRadius: 1,
+  },
+  divider: {
+    width: 1,
+    height: 15,
+    backgroundColor: "#EAEAEA",
+  },
+  page: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
+
+export default CustomTabs;

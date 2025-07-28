@@ -1,11 +1,12 @@
-import React from 'react';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import LoginScreen from '../../src/screens/auth/LoginScreen';
-import Componentlist from '../../src/screens/componentlist';
-import OTPScreen from '../../src/screens/auth/OTPScreen';
-import SignUpScreen from '../../src/screens/auth/SignupScreen';
-import { RouteNames } from './routenames';
-import SignUpDetails from '../../src/screens/auth/SignupDetails';
+import React from "react";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import LoginScreen from "../../src/screens/auth/LoginScreen";
+import Componentlist from "../../src/screens/componentlist";
+import OTPScreen from "../../src/screens/auth/OTPScreen";
+import SignUpScreen from "../../src/screens/auth/SignupScreen";
+import { RouteNames } from "./routenames";
+import SignUpDetails from "../../src/screens/auth/SignupDetails";
+import OnboardingScreen from "../../src/screens/onboarding";
 
 // Define the type for the stack navigator parameters
 export type AuthStackParamList = {
@@ -15,6 +16,7 @@ export type AuthStackParamList = {
   OTP: undefined;
   bottomTab: undefined;
   SignupDetails: undefined;
+  onboarding: undefined;
 };
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
@@ -24,9 +26,10 @@ const AuthNavigator: React.FC = () => {
     <Stack.Navigator
       screenOptions={{
         headerShown: false,
-        animation: 'slide_from_right',
+        animation: "slide_from_right",
       }}
     >
+      <Stack.Screen name={RouteNames.onboarding} component={OnboardingScreen} />
       <Stack.Screen name={RouteNames.login} component={LoginScreen} />
       <Stack.Screen name={RouteNames.signup} component={SignUpScreen} />
       <Stack.Screen name={RouteNames.otp} component={OTPScreen} />
