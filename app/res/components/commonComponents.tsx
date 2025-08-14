@@ -49,8 +49,16 @@ import { useNavigation } from "@react-navigation/native";
 import BackIcon from "../assets/svg/circleback.svg";
 import LinearGradient from "react-native-linear-gradient";
 import { POPPINS_MEDIUM, POPPINS_REGULAR } from "../assets/fonts/fonts";
-import { buttonBG } from "../assets/Assets";
+import { buttonBG, dobIcon } from "../assets/Assets";
 import Buttonbg from "../assets/svg/buttonbg.svg";
+import {
+  DocumentPickerResponse,
+  pick,
+  types,
+} from "@react-native-documents/picker";
+import DatePicker from "react-native-date-picker";
+import { useTranslation } from "react-i18next";
+
 const { width } = Dimensions.get("window");
 
 interface AppSafeArea {
@@ -149,17 +157,33 @@ export const AppIcon: React.FC<AppIconProps> = ({
   ...props
 }) => {
   return (
-    <TouchableWithoutFeedback onPress={onPress}>
+    <Image
+      {...props}
+      source={source}
+      resizeMode={"contain"}
+      style={iconstyle}
+    />
+  );
+};
+
+export const AppIconTouchable: React.FC<AppIconProps> = ({
+  source,
+  style,
+  iconstyle,
+  onPress,
+  ...props
+}) => {
+  return (
+    <TouchableOpacity activeOpacity={0.5} onPress={onPress} style={style}>
       <Image
         {...props}
         source={source}
         resizeMode={"contain"}
         style={iconstyle}
       />
-    </TouchableWithoutFeedback>
+    </TouchableOpacity>
   );
 };
-
 export const AppFastImage = (props: any) => {
   const { resizeMode, source, loadingIndicatorSource } = props;
 
@@ -211,75 +235,93 @@ interface AppListProps {
   sections?: readonly SectionListData<any, DefaultSectionT>[];
 }
 
-export const AppList: React.FC<AppListProps> = ({
-  refreshControl,
-  isSection,
-  data,
-  ItemSeparatorComponent,
-  inverted,
-  contentContainerStyle,
-  bounces,
-  initialNumToRender,
-  extraData,
-  onEndReachedThreshold,
-  sections,
-  renderItem,
-  ...props
-}) => {
-  const _keyExtractor = (item: any, index: number) => index.toString();
+type AppListRef = FlatList | SectionList<any>;
 
-  const ITEM_HEIGHT = 65;
-  const getItemLayout = (
-    sectionData: SectionListData<any, DefaultSectionT>[] | null,
-    index: number
+export const AppList = React.forwardRef<AppListRef, AppListProps>(
+  (
+    {
+      refreshControl,
+      isSection,
+      data,
+      ItemSeparatorComponent,
+      inverted,
+      contentContainerStyle,
+      bounces,
+      initialNumToRender,
+      extraData,
+      onEndReachedThreshold,
+      sections,
+      renderItem,
+      ...props
+    },
+    ref
   ) => {
-    return {
-      length: ITEM_HEIGHT,
-      offset: ITEM_HEIGHT * (sectionData?.length || 0),
-      index,
-    };
-  };
+    const _keyExtractor = (item: any, index: number) => index.toString();
 
-  if (isSection) {
-    const sectionListProps: SectionListProps<any, DefaultSectionT> = {
+    const ITEM_HEIGHT = 65;
+    const getItemLayout = (
+      sectionData: SectionListData<any, DefaultSectionT>[] | null,
+      index: number
+    ) => {
+      return {
+        length: ITEM_HEIGHT,
+        offset: ITEM_HEIGHT * (sectionData?.length || 0),
+        index,
+      };
+    };
+
+    if (isSection) {
+      const sectionListProps: SectionListProps<any, DefaultSectionT> = {
+        ...props,
+        sections: sections || [],
+        stickySectionHeadersEnabled: false,
+        showsVerticalScrollIndicator: false,
+        showsHorizontalScrollIndicator: false,
+        keyExtractor: _keyExtractor,
+        getItemLayout,
+        renderItem: renderItem as SectionListRenderItem<any>,
+      };
+
+      return (
+        <SectionList
+          ref={ref as React.RefObject<SectionList<any>>}
+          {...sectionListProps}
+        />
+      );
+    }
+
+    const flatListProps: FlatListProps<any> = {
       ...props,
-      sections: sections || [],
-      stickySectionHeadersEnabled: false,
+      onEndReachedThreshold: onEndReachedThreshold || 0.2,
+      data,
+      inverted,
+      scrollEnabled: bounces,
+      refreshControl,
+      bounces: bounces || true,
+      extraData,
+      contentContainerStyle,
       showsVerticalScrollIndicator: false,
+      initialNumToRender,
       showsHorizontalScrollIndicator: false,
       keyExtractor: _keyExtractor,
-      getItemLayout,
-      renderItem: renderItem as SectionListRenderItem<any>,
+      renderItem: renderItem as ListRenderItem<any>,
+      ItemSeparatorComponent,
     };
 
-    return <SectionList {...sectionListProps} />;
+    return (
+      <FlatList ref={ref as React.RefObject<FlatList>} {...flatListProps} />
+    );
   }
+);
 
-  const flatListProps: FlatListProps<any> = {
-    ...props,
-    onEndReachedThreshold: onEndReachedThreshold || 0.2,
-    data,
-    inverted,
-    scrollEnabled: bounces,
-    refreshControl,
-    bounces: bounces || true,
-    extraData,
-    contentContainerStyle,
-    showsVerticalScrollIndicator: false,
-    initialNumToRender,
-    showsHorizontalScrollIndicator: false,
-    keyExtractor: _keyExtractor,
-    renderItem: renderItem as ListRenderItem<any>,
-    ItemSeparatorComponent,
-  };
-
-  return <FlatList {...flatListProps} />;
-};
+AppList.displayName = "AppList";
 
 interface AppInputProps {
+  isDOB?: boolean;
   style?: ViewStyle;
   name: string;
   label: string;
+  editable?: boolean;
   isPhoneNumber?: boolean;
   control: Control<any>;
   defaultwidth?: number;
@@ -292,12 +334,18 @@ interface AppInputProps {
   sublefticon?: React.ReactNode;
   secureTextEntry?: boolean;
   defaultValue?: string;
+  onPressIn?: () => void;
+  textInputContainer?: ViewStyle;
+  labelstyle?: TextStyle;
+  disabled?: boolean;
 }
 
 export const AppInput: React.FC<AppInputProps> = ({
+  isDOB,
   style,
   name,
   label,
+  editable,
   isPhoneNumber,
   control,
   defaultwidth,
@@ -310,14 +358,21 @@ export const AppInput: React.FC<AppInputProps> = ({
   sublefticon,
   secureTextEntry,
   defaultValue,
+  onPressIn,
+  textInputContainer,
+  labelstyle,
+  disabled,
   ...props
 }) => {
   const defaultTextInputWidth = defaultwidth || width - 30;
   const theme = useContext(ThemeContext);
+  const { t } = useTranslation();
   return (
     <View style={style}>
       <AppView isRow style={{ alignItems: "center" }}>
-        <AppText style={{ color: theme.color9B, marginLeft: 20 }}>
+        <AppText
+          style={{ color: theme.color9B, marginLeft: 20, ...labelstyle }}
+        >
           {label}
         </AppText>
         <AppView style={{ marginLeft: 10 }}>{sublefticon}</AppView>
@@ -328,13 +383,17 @@ export const AppInput: React.FC<AppInputProps> = ({
         name={name}
         rules={rules}
         render={({ field: { onChange, value }, fieldState: { error } }) => (
-          <View
+          <TouchableOpacity
+            disabled={disabled}
+            activeOpacity={1}
+            onPress={onPressIn}
             style={[
               styles.textInputContainer,
               {
                 width: defaultTextInputWidth,
-                borderColor: theme.colorE0,
+                borderColor: error ? "red" : theme.colorE0,
               },
+              textInputContainer,
             ]}
           >
             <AppView
@@ -345,8 +404,10 @@ export const AppInput: React.FC<AppInputProps> = ({
               }}
             >
               {leftIcon}
+
               <TextInput
                 {...props}
+                //onPressIn={onPressIn}
                 cursorColor={theme.themeColor}
                 style={{
                   ...apptheme.h16_400,
@@ -357,6 +418,7 @@ export const AppInput: React.FC<AppInputProps> = ({
                   top: isAndroid ? 2 : 0,
                 }}
                 allowFontScaling={false}
+                editable={editable}
                 placeholderTextColor={theme.color9B}
                 onChangeText={onChange}
                 value={value || defaultValue}
@@ -365,24 +427,108 @@ export const AppInput: React.FC<AppInputProps> = ({
                 maxLength={maxLength}
                 keyboardType={keyboardType}
               />
+
               {rightIcon}
             </AppView>
-
             {error && (
               <Text
                 style={{
                   color: "red",
                   fontSize: 12,
+                  paddingTop: 3,
                   fontFamily: POPPINS_REGULAR,
                 }}
               >
                 {error.message}
               </Text>
             )}
-          </View>
+          </TouchableOpacity>
         )}
       />
     </View>
+  );
+};
+
+export const DOB = (props: any) => {
+  const { label, defaultwidth, value, onConfirm } = props;
+  const theme = useContext(ThemeContext);
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState(new Date());
+  const [dob, setDob] = useState(value);
+  const defaultTextInputWidth = defaultwidth || width - 30;
+
+  return (
+    <>
+      <AppText
+        style={{
+          color: theme.color9B,
+          marginLeft: 20,
+          marginTop: phoneWidth * 0.06,
+        }}
+      >
+        {t("dateofbirth")}
+      </AppText>
+      <TouchableOpacity
+        activeOpacity={0.5}
+        onPress={() => setOpen(true)}
+        style={[
+          styles.textInputContainer,
+          {
+            width: defaultTextInputWidth,
+            borderColor: theme.colorE0,
+          },
+        ]}
+      >
+        <AppView
+          isRow
+          style={{
+            alignItems: "center",
+            marginLeft: 10,
+            flex: 1,
+          }}
+        >
+          <AppIcon source={dobIcon} iconstyle={{ width: 24, height: 24 }} />
+          <AppText
+            style={{
+              ...apptheme.h16_400,
+              color: dob ? theme.primaryBlack : theme.color9B,
+              marginLeft: 10,
+            }}
+          >
+            {dob || t("selectdateofbirth")}
+          </AppText>
+        </AppView>
+      </TouchableOpacity>
+      {dob == "" && (
+        <Text
+          style={{
+            color: "red",
+            fontSize: 12,
+            fontFamily: POPPINS_REGULAR,
+            marginLeft: 20,
+          }}
+        >
+          {t("dobrequired")}
+        </Text>
+      )}
+      <DatePicker
+        modal
+        mode="date"
+        open={open}
+        date={date}
+        maximumDate={new Date()}
+        onConfirm={(date) => {
+          setOpen(false);
+          setDob(date.toISOString().split("T")[0]);
+          setDate(date);
+          onConfirm(date.toISOString().split("T")[0]);
+        }}
+        onCancel={() => {
+          setOpen(false);
+        }}
+      />
+    </>
   );
 };
 
@@ -488,20 +634,24 @@ export const AppPopUp: React.FC<AppPopUpProps> = ({
 interface ImagePickerBottomSheetProps {
   visible: boolean;
   onClose: () => void;
-  onImagePicked: (result: PickerImage) => void;
+  type?: string;
+  onImagePicked?: (result: PickerImage) => void;
+  onImagePickedVideo?: (result: DocumentPickerResponse[]) => void;
 }
 
 export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
   visible,
   onClose,
+  type,
   onImagePicked,
+  onImagePickedVideo,
 }) => {
   const handleCamera = async () => {
     try {
       const result = await ImageCropPicker.openCamera({
         mediaType: "photo",
       });
-      onImagePicked(result);
+      onImagePicked?.(result);
     } catch (error) {
       // Handle cancellation or error
     }
@@ -513,7 +663,21 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
       const result = await ImageCropPicker.openPicker({
         mediaType: "photo",
       });
-      onImagePicked(result);
+      onImagePicked?.(result);
+    } catch (error) {
+      // Handle cancellation or error
+    }
+    onClose();
+  };
+
+  const pickImageVideo = async () => {
+    try {
+      const pickerResult = await pick({
+        allowMultiSelection: false,
+        type: [types.images],
+      });
+      console.log(pickerResult);
+      onImagePickedVideo?.(pickerResult);
     } catch (error) {
       // Handle cancellation or error
     }
@@ -533,16 +697,52 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
         onPress={onClose}
       >
         <TouchableOpacity style={styles.container} activeOpacity={1}>
-          <AppText style={{ ...apptheme.h16_600 }}>Select Image</AppText>
+          <AppText style={{ ...apptheme.h16_600 }}>Select From</AppText>
           <TouchableOpacity style={styles.option} onPress={handleCamera}>
             <AppText style={styles.optionText}>📷 Camera</AppText>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.option} onPress={handleGallery}>
+          <TouchableOpacity
+            style={styles.option}
+            onPress={type == "chat" ? pickImageVideo : handleGallery}
+          >
             <AppText style={styles.optionText}>🖼️ Gallery</AppText>
           </TouchableOpacity>
           <TouchableOpacity style={styles.cancel_picker} onPress={onClose}>
             <AppText style={styles.cancelText}>Cancel</AppText>
           </TouchableOpacity>
+        </TouchableOpacity>
+      </TouchableOpacity>
+    </Modal>
+  );
+};
+
+interface BottomSheetProps {
+  visible: boolean;
+  onClose: () => void;
+  type?: string;
+  children?: React.ReactNode;
+}
+
+export const BottomSheet: React.FC<BottomSheetProps> = ({
+  visible,
+  onClose,
+
+  children,
+}) => {
+  return (
+    <Modal
+      transparent
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <TouchableOpacity
+        style={[styles.overlay_picker, { backgroundColor: "#00000099" }]}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableOpacity style={[styles.container, {}]} activeOpacity={1}>
+          {children}
         </TouchableOpacity>
       </TouchableOpacity>
     </Modal>
@@ -754,11 +954,19 @@ const styles = StyleSheet.create({
   },
 
   textInputContainer: {
-    marginTop: 7,
+    marginTop: 5,
     alignSelf: "center",
     borderRadius: 6,
     borderWidth: 1,
     height: 50,
+    shadowColor: "#00000005",
+    shadowOffset: {
+      width: 1,
+      height: 2,
+    },
+    shadowOpacity: 1,
+    shadowRadius: 15,
+    elevation: 1,
   },
   buttonContainer: {
     alignSelf: "center",

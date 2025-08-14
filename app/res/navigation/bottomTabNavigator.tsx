@@ -9,6 +9,10 @@ import CustomBottomTabs from "./customBottomTab";
 import PlanScreen from "../../src/screens/dashboard/PlanScreen";
 import SettingScreen from "../../src/screens/dashboard/SettingScreen";
 import ProfileScreen from "../../src/screens/dashboard/ProfileScreen";
+import EditProfile from "../../src/screens/dashboard/EditProfile";
+import Group from "../../src/screens/dashboard/Group";
+import Feed from "../../src/screens/dashboard/Feed";
+import ContactScreen from "../../src/screens/dashboard/ContactScreen";
 const DashboardStack = createNativeStackNavigator();
 
 export type RootTabParamList = {
@@ -22,20 +26,29 @@ export type TabScreenProps = BottomTabScreenProps<RootTabParamList>;
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
+const ProfileStack = createNativeStackNavigator();
+
+const ProfileStackScreen = () => {
+  return (
+    <ProfileStack.Navigator screenOptions={{ headerShown: false }}>
+      <ProfileStack.Screen name="Myrofile" component={ProfileScreen} />
+      <ProfileStack.Screen name="EditProfile" component={EditProfile} />
+    </ProfileStack.Navigator>
+  );
+};
+
 const BottomTabNavigator: React.FC = () => {
   return (
     <Tab.Navigator
       tabBar={(props) => <CustomBottomTabs {...props} />}
       screenOptions={{
-        tabBarActiveTintColor: "#007AFF",
-        tabBarInactiveTintColor: "gray",
         headerShown: false,
       }}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Plan" component={PlanScreen} />
       <Tab.Screen name="Setting" component={SettingScreen} />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen name="Profile" component={ProfileStackScreen} />
     </Tab.Navigator>
   );
 };
@@ -52,9 +65,16 @@ const ParentNavigator = () => {
         component={BottomTabNavigator}
         options={{ headerShown: false }}
       />
+      <DashboardStack.Screen name="Group" component={Group} />
+      <DashboardStack.Screen name="Feed" component={Feed} />
       <DashboardStack.Screen
         name={RouteNames.chatmessages}
         component={ChatMessages}
+        options={{ headerShown: false }}
+      />
+      <DashboardStack.Screen
+        name={RouteNames.contact}
+        component={ContactScreen}
         options={{ headerShown: false }}
       />
     </DashboardStack.Navigator>

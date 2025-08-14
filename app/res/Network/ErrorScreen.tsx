@@ -1,15 +1,11 @@
 // ErrorScreen.tsx
-import React from 'react';
-import {View, Text, Button, StyleSheet} from 'react-native';
-import {useNavigation} from '@react-navigation/native';
-import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
+import React from "react";
+import { View, Text, Button, StyleSheet } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { AuthStackParamList } from "../navigation/authNavigator";
 
-type RootStackParamList = {
-  // Add your screen names here
-  [key: string]: undefined;
-};
-
-type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type NavigationProp = NativeStackNavigationProp<AuthStackParamList>;
 
 const ErrorScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
@@ -24,9 +20,9 @@ const ErrorScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {flex: 1, justifyContent: 'center', alignItems: 'center'},
-  title: {fontSize: 20, fontWeight: 'bold', marginBottom: 10},
-  message: {fontSize: 14, textAlign: 'center', marginBottom: 20},
+  container: { flex: 1, justifyContent: "center", alignItems: "center" },
+  title: { fontSize: 20, fontWeight: "bold", marginBottom: 10 },
+  message: { fontSize: 14, textAlign: "center", marginBottom: 20 },
 });
 
 export default ErrorScreen;

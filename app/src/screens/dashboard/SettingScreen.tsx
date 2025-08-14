@@ -1,14 +1,189 @@
-import { StyleSheet, Text, View } from "react-native";
-import React from "react";
-
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useContext } from "react";
+import {
+  AppSafeArea,
+  AppText,
+  AppView,
+} from "../../../res/components/commonComponents";
+import { ThemeContext } from "../../../res/Theme/ThemeContext";
+import { useTranslation } from "react-i18next";
+import { apptheme } from "../../../res/Theme/theme";
+import { Logger, phoneWidth } from "../../../res/Helper";
+import NetworkManager from "../../../res/Network/NetworkManager";
+import { LOGOUT } from "../../../res/Network/URL";
+import { removeData } from "../../utils/storage";
+import { asyncStorageKey } from "../../utils/constant";
+import { RouteNames } from "../../../res/navigation/routenames";
+import { reset } from "../../../res/navigation/rootNavigation";
+import ArrowRight from "../../../res/assets/svg/arrow-right.svg";
+import Polygon from "../../../res/assets/svg/Polygon.svg";
+import InviteFriend from "../../../res/assets/svg/invitefriend.svg";
+import PrivacyPolicy from "../../../res/assets/svg/pp.svg";
+import TermsOfService from "../../../res/assets/svg/tc.svg";
+import Logout from "../../../res/assets/svg/logout.svg";
+import Line from "../../../res/assets/svg/Line.svg";
+import Notification from "../../../res/assets/svg/notification.svg";
+import OFF from "../../../res/assets/svg/off.svg";
+import ON from "../../../res/assets/svg/on.svg";
+const menuItems = [
+  {
+    title: "Invite a Friend",
+    lefticon: <InviteFriend />,
+    icon: <Polygon />,
+  },
+  {
+    title: "Privacy Policy",
+    lefticon: <PrivacyPolicy />,
+    icon: <Polygon />,
+  },
+  {
+    title: "Terms of Service",
+    lefticon: <TermsOfService />,
+    icon: <Polygon />,
+  },
+];
 const SettingScreen = () => {
+  const theme = useContext(ThemeContext);
+  const { t } = useTranslation();
+
+  const _logout = async () => {
+    try {
+      const res = await NetworkManager.networkManagerInstance?.get(
+        LOGOUT,
+        undefined,
+        true
+      );
+      Logger.log("logout res", res);
+      if (res != undefined) {
+        removeData(asyncStorageKey.access_token);
+        removeData(asyncStorageKey.refresh_token);
+        NetworkManager.networkManagerInstance!.token = null;
+        reset(RouteNames.auth);
+      }
+    } catch (error) {
+      Logger.log("error", error);
+    }
+  };
   return (
-    <View>
-      <Text>SettingScreen</Text>
-    </View>
+    <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
+      <AppText
+        style={{
+          ...apptheme.h18,
+          color: theme.primaryBlack,
+          textAlign: "center",
+          marginTop: 20,
+        }}
+      >
+        {t("setting")}
+      </AppText>
+      <AppView
+        isRow
+        style={{ marginTop: 20, marginHorizontal: 15, alignItems: "center" }}
+      >
+        <AppView isRow style={{ alignItems: "center" }}>
+          <Notification />
+
+          <AppText
+            style={{
+              ...apptheme.h16_400,
+              marginLeft: 10,
+              color: theme.primaryBlack,
+            }}
+          >
+            {"Notification"}
+          </AppText>
+        </AppView>
+        {/* <ON /> */}
+      </AppView>
+      <Line style={{ alignSelf: "center", marginTop: 20 }} />
+      {menuItems.map((item, index) => (
+        <AppView key={index}>
+          <TouchableOpacity style={styles.menuContainer}>
+            <AppView isRow style={{ alignItems: "center" }}>
+              {item.icon}
+              <AppView
+                style={{
+                  position: "absolute",
+                  bottom: 0,
+                  left: 8,
+                  top: 9,
+                  right: 0,
+                }}
+              >
+                {item.lefticon}
+              </AppView>
+
+              <AppText
+                style={{
+                  ...apptheme.h16_400,
+                  marginLeft: 10,
+                  color: theme.primaryBlack,
+                }}
+              >
+                {t(item.title)}
+              </AppText>
+            </AppView>
+            <ArrowRight />
+          </TouchableOpacity>
+          <Line style={{ alignSelf: "center" }} />
+        </AppView>
+      ))}
+      <TouchableOpacity
+        activeOpacity={0.5}
+        onPress={() => _logout()}
+        style={{
+          ...styles.logoutContainer,
+          backgroundColor: theme.colorBFF,
+          borderColor: theme.colorF1,
+        }}
+      >
+        <Polygon style={{ marginLeft: 15 }} />
+        <AppView
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: 23,
+            top: 0,
+            right: 0,
+            alignSelf: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Logout />
+        </AppView>
+
+        <AppText
+          style={{
+            ...apptheme.h16_400,
+            color: theme.primaryBlack,
+            marginLeft: 20,
+          }}
+        >
+          {t("logout")}
+        </AppText>
+      </TouchableOpacity>
+    </AppSafeArea>
   );
 };
-
 export default SettingScreen;
 
-const styles = StyleSheet.create({});
+const styles = StyleSheet.create({
+  logoutContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+
+    position: "absolute",
+    borderWidth: 1,
+    width: phoneWidth,
+    height: 83,
+    bottom: 40,
+  },
+  menuContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginVertical: 10,
+    marginHorizontal: 15,
+    paddingVertical: 10,
+  },
+});

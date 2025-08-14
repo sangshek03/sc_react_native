@@ -9,6 +9,7 @@ import {
 import React, { useContext, useState } from "react";
 import {
   AppButton,
+  AppImage,
   AppText,
   AppView,
 } from "../../../res/components/commonComponents";
@@ -17,13 +18,15 @@ import { ThemeContext } from "../../../res/Theme/ThemeContext";
 import { phoeHeight, phoneWidth } from "../../../res/Helper";
 import { apptheme } from "../../../res/Theme/theme";
 import { introData } from "../../utils/dummyData";
-import { buttonBG } from "../../../res/assets/Assets";
+import { buttonBG, onboarding } from "../../../res/assets/Assets";
 import ThreeArrow from "../../../res/assets/svg/threearrow.svg";
 import { RouteNames } from "../../../res/navigation/routenames";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthStackParamList } from "../../../res/navigation/authNavigator";
 import Buttonbg from "../../../res/assets/svg/buttonbg.svg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 const OnboardingScreen: React.FC<
   NativeStackScreenProps<AuthStackParamList, "onboarding">
 > = ({ navigation }) => {
@@ -47,16 +50,20 @@ const OnboardingScreen: React.FC<
     <AppView
       style={{
         flex: 1,
-        justifyContent: "center",
-        width: phoneWidth,
         backgroundColor: theme.white,
       }}
     >
+      <AppImage
+        source={onboarding}
+        resizeMode="contain"
+        style={{ width: phoneWidth, height: 493 }}
+      />
       <ScrollView
-        style={{ flex: 1 }}
+        style={{}}
         contentContainerStyle={{
           justifyContent: "center",
           alignItems: "center",
+          height: "50%",
         }}
         horizontal={true}
         scrollEventThrottle={16}
@@ -81,7 +88,7 @@ const OnboardingScreen: React.FC<
                   style={{
                     ...apptheme.h23_600,
                     textAlign: "center",
-
+                    marginTop: 0,
                     color: theme.primaryBlack,
                   }}
                 >
@@ -146,7 +153,7 @@ export default OnboardingScreen;
 const styles = StyleSheet.create({
   paginationWrapper: {
     position: "absolute",
-    bottom: phoeHeight * 0.45,
+    bottom: phoeHeight * 0.22,
     left: 0,
     right: 0,
     alignSelf: "center",
@@ -155,6 +162,6 @@ const styles = StyleSheet.create({
   },
   paginationDots: {
     marginLeft: 5,
-    bottom: 20,
+    bottom: -20,
   },
 });

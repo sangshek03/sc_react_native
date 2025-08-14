@@ -1,15 +1,19 @@
 import React from "react";
 import { Image, StyleSheet, TouchableOpacity } from "react-native";
-import { AppImage, AppText, AppView } from "./commonComponents";
+import { AppFastImage, AppImage, AppText, AppView } from "./commonComponents";
 import { apptheme } from "../Theme/theme";
-
+import { ASSET_URL } from "../Network/URL";
+import { Logger, phoneWidth } from "../Helper";
+import { defaultProfileImage } from "../assets/Assets";
+import ContactIcon from "../assets/svg/contactpic.svg";
 interface ChatListCardProps {
   name: string;
   lastMessage: string;
   imageUrl: string;
-  time: string;
+  time: number;
   unreadCount: number;
   onPress: () => void;
+  messageType: string;
 }
 
 const ChatListCard: React.FC<ChatListCardProps> = ({
@@ -19,20 +23,52 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
   time,
   unreadCount,
   onPress,
+  messageType,
 }) => {
+  const message =
+    messageType == "text"
+      ? lastMessage
+      : messageType == "image"
+      ? "Photo"
+      : messageType == "video"
+      ? "Video"
+      : "";
   return (
     <TouchableOpacity onPress={onPress} style={styles.container}>
       <AppView style={styles.imageContainer}>
-        <AppImage source={{ uri: imageUrl }} style={styles.avatar} />
+        {imageUrl ? (
+          <AppFastImage
+            source={{ uri: `${ASSET_URL}/${imageUrl}` }}
+            style={styles.avatar}
+          />
+        ) : (
+          <AppView style={styles.circle}>
+            <ContactIcon />
+          </AppView>
+        )}
       </AppView>
       <AppView style={styles.textContainer}>
         <AppView isRow style={styles.header}>
-          <AppText style={{ ...apptheme.h15 }}>{name}</AppText>
-          <AppText style={styles.time}>{time}</AppText>
+          <AppText
+            style={{
+              ...apptheme.h15,
+
+              top: message ? 0 : 12,
+            }}
+          >
+            {name}
+          </AppText>
+          <AppText style={styles.time}>
+            {new Date(time * 1000).toLocaleString(undefined, {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+            })}
+          </AppText>
         </AppView>
         <AppView isRow style={styles.messageContainer}>
           <AppText style={styles.lastMessage} numberOfLines={1}>
-            {lastMessage}
+            {message}
           </AppText>
           {unreadCount > 0 && (
             <AppView style={styles.unreadBadge}>
@@ -48,19 +84,21 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
 const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
-    paddingHorizontal: 16,
+    //paddingHorizontal: 16,
     paddingVertical: 10,
     alignItems: "center",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#E0E0E0",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E8E6F1",
+    width: phoneWidth - 30,
+    alignSelf: "center",
   },
   imageContainer: {
-    marginRight: 16,
+    marginRight: 12,
   },
   avatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 46,
+    height: 46,
+    borderRadius: 100,
   },
   textContainer: {
     flex: 1,
@@ -101,6 +139,15 @@ const styles = StyleSheet.create({
     color: "white",
     fontSize: 12,
     fontWeight: "bold",
+  },
+  circle: {
+    width: 46,
+    height: 46,
+    borderRadius: 100,
+    //marginRight: 10,
+    backgroundColor: "#FFE9DE",
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
 

@@ -52,6 +52,7 @@ export const apptheme = {
   },
   h13: {
     fontSize: 13,
+    fontFamily: POPPINS_LIGHT,
     //fontWeight: "300",
   },
   h13_600: {

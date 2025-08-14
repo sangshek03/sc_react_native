@@ -23,7 +23,7 @@ const CustomBottomTabs = ({ state, descriptors, navigation }: any) => {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
+    <View style={[styles.container, { paddingBottom: insets.bottom + 10 }]}>
       {state.routes.map((route: any, index: any) => {
         const isFocused = state.index === index;
         const { options } = descriptors[route.key];

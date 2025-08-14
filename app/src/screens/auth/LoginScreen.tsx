@@ -1,5 +1,5 @@
 /* eslint-disable react-native/no-inline-styles */
-import React, { useContext, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -15,7 +15,12 @@ import {
   AppView,
   AuthHeader,
 } from "../../../res/components/commonComponents";
-import { passwordRegEx, phoneNumberRegEx } from "../../utils/constant";
+import {
+  asyncStorageKey,
+  encryptionKey,
+  passwordRegEx,
+  phoneNumberRegEx,
+} from "../../utils/constant";
 import { useForm } from "react-hook-form";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthStackParamList } from "../../../res/navigation/authNavigator";
@@ -27,8 +32,14 @@ import Password from "../../../res/assets/svg/password.svg";
 import EyeClose from "../../../res/assets/svg/eyeclose.svg";
 import EyeOpen from "../../../res/assets/svg/eyeopen.svg";
 import Info from "../../../res/assets/svg/info.svg";
-import { phoneWidth } from "../../../res/Helper";
+import { Logger, phoneWidth } from "../../../res/Helper";
 import { RouteNames } from "../../../res/navigation/routenames";
+import NetworkManager from "../../../res/Network/NetworkManager";
+import { SIGNIN } from "../../../res/Network/URL";
+import { reset } from "../../../res/navigation/rootNavigation";
+import Utility, { deleteHiAstroFolders } from "../../utils/Utility";
+import { _storeData, getData, saveData } from "../../utils/storage";
+import useStore from "../../zustand/store";
 type FormData = {
   phoneNumber: string;
   password: string;
@@ -37,19 +48,66 @@ type FormData = {
 const LoginScreen: React.FC<
   NativeStackScreenProps<AuthStackParamList, "Login">
 > = ({ navigation }) => {
-  const { control, handleSubmit, reset } = useForm<FormData>({
+  const { control, handleSubmit, setValue } = useForm<FormData>({
     defaultValues: {
-      phoneNumber: "9971907806",
-      password: "1234",
+      phoneNumber: "",
+      password: "",
     },
   });
+  const { setUser } = useStore();
   const { t } = useTranslation();
   const theme = useContext(ThemeContext);
   const [isSecureTextEntry, setIsSecureTextEntry] = useState(true);
-  const onSubmit = (data: FormData): void => {
-    console.log(data);
-    navigation.navigate(RouteNames.bottomTab);
-    reset();
+  const [storePhoneNumber, setStorePhoneNumber] = useState("");
+
+  useEffect(() => {
+    getData("phonenumber").then((res) => {
+      if (res) {
+        setStorePhoneNumber(res);
+        setValue("phoneNumber", res, { shouldValidate: false });
+      }
+    });
+  }, []);
+
+  const onSubmit = async (data: FormData): Promise<void> => {
+    const params = {
+      countryCode: "+91",
+      phoneNumber: storePhoneNumber ? storePhoneNumber : data.phoneNumber,
+      password: data.password,
+    };
+    try {
+      const res = await NetworkManager.networkManagerInstance?.post(
+        SIGNIN,
+        params,
+        true
+      );
+      Logger.log("signin res", res);
+      if (res?.code == 200) {
+        res?.data?.loginKey && res?.data?.loginKey == 2
+          ? deleteHiAstroFolders()
+          : null;
+        setUser(res?.data);
+        _storeData(
+          "text",
+          asyncStorageKey.access_token,
+          res?.data?.accessToken,
+          encryptionKey
+        );
+        _storeData(
+          "text",
+          asyncStorageKey.refresh_token,
+          res?.data?.refreshToken,
+          encryptionKey
+        );
+        saveData("phonenumber", res?.data?.phoneNumber);
+        NetworkManager.networkManagerInstance!.token = res?.data?.accessToken;
+        reset(RouteNames.bottomTab);
+      } else {
+        Utility.sharedInstance.showToast(res?.message);
+      }
+    } catch (error) {
+      Logger.log("error", error);
+    }
   };
 
   return (
@@ -92,6 +150,11 @@ const LoginScreen: React.FC<
         <AppInput
           style={{ marginTop: phoneWidth * 0.06 }}
           control={control}
+          textInputContainer={{
+            opacity: storePhoneNumber ? 0.4 : 1,
+          }}
+          disabled={storePhoneNumber ? true : false}
+          editable={storePhoneNumber ? false : true}
           leftIcon={<Mobile />}
           placeholder={t("enterphonenumber")}
           name={"phoneNumber"}
@@ -112,6 +175,7 @@ const LoginScreen: React.FC<
           maxLength={4}
           secureTextEntry={isSecureTextEntry}
           label={t("password")}
+          keyboardType="numeric"
           sublefticon={<Info />}
           rightIcon={
             <TouchableOpacity

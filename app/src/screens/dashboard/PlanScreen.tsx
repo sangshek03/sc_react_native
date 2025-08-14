@@ -3,8 +3,15 @@ import React from "react";
 
 const PlanScreen = () => {
   return (
-    <View>
-      <Text>PlanScreen</Text>
+    <View
+      style={{
+        flex: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "white",
+      }}
+    >
+      <Text>Coming Soon</Text>
     </View>
   );
 };

@@ -1,5 +1,8 @@
-import {createRef} from 'react';
-import {CommonActions, NavigationContainerRef} from '@react-navigation/native';
+import { createRef } from "react";
+import {
+  CommonActions,
+  NavigationContainerRef,
+} from "@react-navigation/native";
 
 export const navigationRef = createRef<NavigationContainerRef<any>>();
 export const routeNameRef = createRef<string>();
@@ -13,14 +16,14 @@ export const navigateToScreen = (name: string, param?: object): void => {
     CommonActions.navigate({
       name,
       params: param,
-    }),
+    })
   );
 };
 
 export const navigateToInsideScreen = (
   name: string,
   screen: string,
-  param?: object,
+  param?: object
 ): void => {
   navigationRef?.current?.dispatch(
     CommonActions.navigate({
@@ -29,20 +32,20 @@ export const navigateToInsideScreen = (
         screen,
         ...param,
       },
-    }),
+    })
   );
 };
 
 export const reset = (name: string, param?: object): void => {
   navigationRef?.current?.dispatch(
     CommonActions.reset({
-      index: 1,
+      index: 0,
       routes: [
         {
           name: name,
           params: param,
         },
       ],
-    }),
+    })
   );
 };

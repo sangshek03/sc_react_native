@@ -1,5 +1,5 @@
 // screens/OTPScreen.tsx
-import React, { useContext, useRef } from 'react';
+import React, { useContext, useRef } from "react";
 import {
   View,
   Text,
@@ -7,28 +7,24 @@ import {
   StyleSheet,
   Alert,
   TouchableOpacity,
-} from 'react-native';
-import { useForm, Controller } from 'react-hook-form';
+} from "react-native";
+import { useForm, Controller } from "react-hook-form";
 import {
   AppBackgroundImage,
   AppButton,
   AppText,
   AppView,
   AuthHeader,
-} from '../../../res/components/commonComponents';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AuthStackParamList } from '../../../res/navigation/authNavigator';
-import { phoneWidth } from '../../../res/Helper';
-import { apptheme } from '../../../res/Theme/theme';
-import { useTranslation } from 'react-i18next';
-import { ThemeContext } from '../../../res/Theme/ThemeContext';
-import { POPPINS_MEDIUM } from '../../../res/assets/fonts/fonts';
-import { RouteNames } from '../../../res/navigation/routenames';
-import CountdownTimer from '../../../res/components/OtpTimer';
-
-type OTPScreenProps = {
-  navigation: NativeStackNavigationProp<AuthStackParamList, 'OTP'>;
-};
+} from "../../../res/components/commonComponents";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { AuthStackParamList } from "../../../res/navigation/authNavigator";
+import { Logger, phoneWidth } from "../../../res/Helper";
+import { apptheme } from "../../../res/Theme/theme";
+import { useTranslation } from "react-i18next";
+import { ThemeContext } from "../../../res/Theme/ThemeContext";
+import { POPPINS_MEDIUM } from "../../../res/assets/fonts/fonts";
+import { RouteNames } from "../../../res/navigation/routenames";
+import CountdownTimer from "../../../res/components/OtpTimer";
 
 type FormValues = {
   digit1: string;
@@ -39,15 +35,16 @@ type FormValues = {
   digit6: string;
 };
 
-export default function OTPScreen({ navigation }: OTPScreenProps) {
+export default function OTPScreen({ navigation, route }: any) {
+  Logger.log("route", route);
   const { control, handleSubmit, setValue } = useForm<FormValues>({
     defaultValues: {
-      digit1: '',
-      digit2: '',
-      digit3: '',
-      digit4: '',
-      digit5: '',
-      digit6: '',
+      digit1: "",
+      digit2: "",
+      digit3: "",
+      digit4: "",
+      digit5: "",
+      digit6: "",
     },
   });
 
@@ -71,10 +68,12 @@ export default function OTPScreen({ navigation }: OTPScreenProps) {
       data.digit6;
 
     if (otp.length != 6) {
-      Alert.alert('Please enter all 6 digits.');
+      Alert.alert("Please enter all 6 digits.");
       return;
     }
-    navigation.navigate(RouteNames.signupdetails);
+    navigation.navigate(RouteNames.signupdetails, {
+      phoneNumber: route?.params?.phoneNumber,
+    });
   };
 
   const handleChange = (
@@ -82,7 +81,7 @@ export default function OTPScreen({ navigation }: OTPScreenProps) {
     value: string,
     nextRef: React.RefObject<TextInput | null> | null,
     prevRef: React.RefObject<TextInput | null> | null,
-    isBackspace = false,
+    isBackspace = false
   ) => {
     setValue(name, value);
 
@@ -95,9 +94,9 @@ export default function OTPScreen({ navigation }: OTPScreenProps) {
     e: any,
     name: keyof FormValues,
     value: string,
-    prevRef: React.RefObject<TextInput | null> | null,
+    prevRef: React.RefObject<TextInput | null> | null
   ) => {
-    if (e.nativeEvent.key === 'Backspace' && !value && prevRef?.current) {
+    if (e.nativeEvent.key === "Backspace" && !value && prevRef?.current) {
       prevRef.current.focus();
     }
   };
@@ -106,24 +105,24 @@ export default function OTPScreen({ navigation }: OTPScreenProps) {
     <AppBackgroundImage>
       <AppView style={{ flex: 1 }}>
         <AuthHeader
-          title={t('otpverification')}
+          title={t("otpverification")}
           children={
             <AppView
               isRow
               style={{
                 marginTop: phoneWidth * 0.08,
-                alignItems: 'center',
+                alignItems: "center",
 
                 marginHorizontal: 20,
-                width: '72%',
+                width: "72%",
               }}
             >
               <AppText
                 style={{ ...apptheme.h23_400, color: theme.primaryBlack }}
               >
-                {t('verifyyour') + ' '}
+                {t("verifyyour") + " "}
                 <AppText style={{ ...apptheme.h23, color: theme.color8C }}>
-                  {t('phonenumber')}
+                  {t("phonenumber")}
                 </AppText>
               </AppText>
             </AppView>
@@ -136,10 +135,10 @@ export default function OTPScreen({ navigation }: OTPScreenProps) {
             marginHorizontal: 20,
           }}
         >
-          {t('enterotpcodehere')}
+          {t("enterotpcodehere")}
         </AppText>
         <View style={styles.otpContainer}>
-          {['digit1', 'digit2', 'digit3', 'digit4', 'digit5', 'digit6'].map(
+          {["digit1", "digit2", "digit3", "digit4", "digit5", "digit6"].map(
             (field, index) => {
               const refs = [
                 digit1Ref,
@@ -168,28 +167,28 @@ export default function OTPScreen({ navigation }: OTPScreenProps) {
                       keyboardType="numeric"
                       maxLength={1}
                       value={value}
-                      onChangeText={text =>
+                      onChangeText={(text) =>
                         handleChange(
                           field as keyof FormValues,
                           text,
                           nextRef,
                           prevRef,
-                          false,
+                          false
                         )
                       }
-                      onKeyPress={e =>
+                      onKeyPress={(e) =>
                         handleKeyPress(
                           e,
                           field as keyof FormValues,
                           value,
-                          prevRef,
+                          prevRef
                         )
                       }
                     />
                   )}
                 />
               );
-            },
+            }
           )}
         </View>
         <CountdownTimer
@@ -197,21 +196,21 @@ export default function OTPScreen({ navigation }: OTPScreenProps) {
         />
         <AppView
           isRow
-          style={{ marginTop: phoneWidth * 0.06, alignSelf: 'center' }}
+          style={{ marginTop: phoneWidth * 0.06, alignSelf: "center" }}
         >
           <AppText style={{ ...apptheme.h16_300, color: theme.color89 }}>
-            {t('dontreceivetheotp')}
+            {t("dontreceivetheotp")}
           </AppText>
           <TouchableOpacity onPress={() => {}}>
             <AppText style={{ ...apptheme.h16_500, color: theme.color89 }}>
-              {t('resend').toUpperCase()}
+              {t("resend").toUpperCase()}
             </AppText>
           </TouchableOpacity>
         </AppView>
         <AppButton
           style={{ marginTop: 40 }}
           onPress={handleSubmit(onSubmit)}
-          text={t('verify')}
+          text={t("verify")}
         />
       </AppView>
     </AppBackgroundImage>
@@ -225,12 +224,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     marginBottom: 20,
-    textAlign: 'center',
+    textAlign: "center",
   },
   otpContainer: {
     marginTop: 20,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginBottom: 30,
     marginHorizontal: 20,
   },
@@ -240,7 +239,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: POPPINS_MEDIUM,
     borderRadius: 8,
-    alignSelf: 'center',
-    textAlign: 'center',
+    alignSelf: "center",
+    textAlign: "center",
   },
 });

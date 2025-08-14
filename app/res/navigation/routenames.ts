@@ -4,6 +4,10 @@ export const RouteNames = {
   signupdetails: "SignupDetails",
   otp: "OTP",
   bottomTab: "bottomTab",
+  auth: "auth",
   chatmessages: "chatmessages",
   onboarding: "onboarding",
+  editprofile: "EditProfile",
+  contact: "Contact",
+  Error: "Error",
 } as const;

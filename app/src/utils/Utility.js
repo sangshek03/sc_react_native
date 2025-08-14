@@ -1,15 +1,23 @@
-import { Platform, ToastAndroid } from 'react-native';
-import Toast from 'react-native-root-toast';
-import RNFS from 'react-native-fs';
-import { isAndroid, Logger } from '../../res/Helper';
-import { PermissionsAndroid } from 'react-native';
+import { Alert, NativeModules, Platform, ToastAndroid } from "react-native";
+import Toast from "react-native-root-toast";
+import RNFS from "react-native-fs";
+import { isAndroid, Logger } from "../../res/Helper";
+import { PermissionsAndroid } from "react-native";
+import messaging from "@react-native-firebase/messaging";
+import keys, { MASTER_KEY } from "./keys";
+import * as Keychain from "react-native-keychain";
+import CryptoJS from "crypto-js";
+import crypto from "react-native-quick-crypto";
+import { Buffer } from "buffer";
+import { ASSET_URL } from "../../res/Network/URL";
+
 export default class Utility {
   static sharedInstance =
     Utility.sharedInstance == null ? new Utility() : Utility.sharedInstance;
   HOC = undefined;
 
   showToast(message) {
-    if (Platform.OS === 'ios') {
+    if (Platform.OS === "ios") {
       let toast = Toast.show(message, {
         duration: Toast.durations.LONG,
         position: -50,
@@ -33,42 +41,42 @@ export default class Utility {
     }
   }
 
-  validateMobileNumber = fieldValue => {
+  validateMobileNumber = (fieldValue) => {
     const regEx = /^\d{7,9}$/;
     if (regEx.test(fieldValue)) {
       return true;
     } else {
-      this.showToast('Please enter valid mobile number');
+      this.showToast("Please enter valid mobile number");
       return false;
     }
   };
 
-  validatePassword = password => {
+  validatePassword = (password) => {
     const regEx =
       /^(?=.*?[A-Z])(?=.*?[a-z])(?=.*?[0-9])(?=.*?[!"#$%&'()*+,-./:;<=>?@\\[\]^_`{|}~]).{8,20}$/;
     if (regEx.test(password)) {
       return true;
     } else {
       this.showToast(
-        'Password at least contain 8 characters, a capital alphabet,a lowercase alphabte, a number & a symbol',
+        "Password at least contain 8 characters, a capital alphabet,a lowercase alphabte, a number & a symbol"
       );
       return false;
     }
   };
 
-  validateMobileNumberCode = fieldValue => {
+  validateMobileNumberCode = (fieldValue) => {
     const regEx = /^[\+]?[(]?[0-9]{3}[)]?[-\s\.]?[0-9]{3}[-\s\.]?[0-9]{4,9}$/;
 
     if (regEx.test(fieldValue)) {
       return true;
     } else {
-      this.showToast('Please enter valid mobile number');
+      this.showToast("Please enter valid mobile number");
       return false;
     }
   };
 
   validateEmptyField = (fieldValue, errorText) => {
-    if (fieldValue == '') {
+    if (fieldValue == "") {
       this.showToast(errorText);
       return false;
     }
@@ -87,12 +95,12 @@ export default class Utility {
     return true;
   };
 
-  validateNote = fieldValue => {
+  validateNote = (fieldValue) => {
     const regEx = /^[a-zA-Z ]$/;
     if (regEx.test(fieldValue)) {
       return true;
     } else {
-      this.showToast('Please enter valid note');
+      this.showToast("Please enter valid note");
       return false;
     }
   };
@@ -107,110 +115,46 @@ export default class Utility {
     }
   };
 
-  download = async item => {
+  download = async (item, chatMessage) => {
+    const { MediaStoreModule } = NativeModules;
+    Logger.log("item", item);
+    Logger.log("chatMessage", chatMessage);
     try {
-      if (!item.image) return;
+      if (!item.message) return;
 
       // Extract filename from URL
-      const url = new URL(item.image);
-      const fileName = url.pathname.split('/').pop();
-      Logger.log('fileName', fileName);
+      const url = `${ASSET_URL}${chatMessage}`;
+      const rawFileName = url.split("/").pop();
+      const safeFileName = decodeURIComponent(rawFileName);
+      const fileName = rawFileName; //"image00.jpeg";
+
+      //const fileName = url.pathname.split("/").pop();
+      Logger.log("fileName", fileName);
       if (!fileName) {
-        Utility.sharedInstance.showToast('Could not get file name');
+        Utility.sharedInstance.showToast("Could not get file name");
         return;
       }
 
-      // Determine file type based on item.type
-      let subFolder = 'other';
-      
-      if (item.type) {
-        if (item.type === 'image') {
-          subFolder = 'images';
-        } else if (item.type === 'video') {
-          subFolder = 'videos';
-        } else if (item.type === 'audio') {
-          subFolder = 'audio';
-        } else if (item.type === 'document') {
-          subFolder = 'documents';
-        }
-      }
       const sdkVersion = parseInt(Platform.Version);
+      Logger.log("sdkVersion", sdkVersion);
       // Request storage permissions for Android
       if (isAndroid) {
-        try {
-          // Check Android version
+        await requestAllPermissions();
+      }
+      // Determine file type based on item.type
+      let subFolder = "other";
 
-          if (sdkVersion >= 33) {
-            // For Android 13 (API 33) and above
-            const granted = await PermissionsAndroid.requestMultiple([
-              PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
-              PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO,
-            ]);
-            if (
-              granted['android.permission.READ_MEDIA_IMAGES'] ===
-                PermissionsAndroid.RESULTS.GRANTED &&
-              granted['android.permission.READ_MEDIA_VIDEO'] ===
-                PermissionsAndroid.RESULTS.GRANTED
-              // Check READ_MEDIA_AUDIO if requested
-            ) {
-              console.log('Media permissions granted');
-              // Proceed with downloading
-            } else {
-              console.log('Media permissions denied');
-              Utility.sharedInstance.showToast(
-                'Storage permission denied. Please grant storage permissions in app settings to download files',
-              );
-              return;
-              // Handle denied permissions
-            }
-          } else {
-            // For Android below 13
-            const granted = await PermissionsAndroid.request(
-              'android.permission.READ_EXTERNAL_STORAGE',
-              {
-                title: 'Storage Permission',
-                message: 'HiAstro needs access to your storage to save files',
-                buttonNeutral: 'Ask Me Later',
-                buttonNegative: 'Cancel',
-                buttonPositive: 'OK',
-              },
-            );
-
-            if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-              Utility.sharedInstance.showToast(
-                'Storage permission denied. Please grant storage permissions in app settings to download files',
-              );
-              return;
-            }
-
-            const grantedWrite = await PermissionsAndroid.request(
-              'android.permission.WRITE_EXTERNAL_STORAGE',
-              {
-                title: 'Storage Permission',
-                message: 'HiAstro needs access to your storage to save files',
-                buttonNeutral: 'Ask Me Later',
-                buttonNegative: 'Cancel',
-                buttonPositive: 'OK',
-              },
-            );
-
-            if (grantedWrite !== PermissionsAndroid.RESULTS.GRANTED) {
-              Utility.sharedInstance.showToast(
-                'Storage permission denied. Please grant storage permissions in app settings to download files',
-              );
-              return;
-            }
-          }
-        } catch (err) {
-          Logger.log('Permission request error:', err);
-          Utility.sharedInstance.showToast(
-            'Error requesting storage permissions. Please check app settings',
-          );
-          return;
+      if (item.messageType) {
+        if (item.messageType === "image") {
+          subFolder = "HiAstro Images";
+        } else if (item.messageType === "video") {
+          subFolder = "HiAstro Videos";
+        } else if (item.messageType === "audio") {
+          subFolder = "HiAstro Audio";
+        } else if (item.type === "document") {
+          subFolder = "HiAstro Documents";
         }
       }
-
-      // Create HiAstro folder path based on platform
       const hiAstroFolder = Platform.select({
         ios: `${RNFS.DocumentDirectoryPath}/HiAstro`,
         android:
@@ -218,10 +162,31 @@ export default class Utility {
             ? `${RNFS.ExternalDirectoryPath}/HiAstro`
             : `${RNFS.ExternalStorageDirectoryPath}/HiAstro`,
       });
+      const getBasePath = (fileType) => {
+        if (Platform.OS === "android") {
+          switch (fileType) {
+            case "image":
+              return `${RNFS.PicturesDirectoryPath}/HiAstro`;
+            case "video":
+              return `${RNFS.MoviesDirectoryPath}/HiAstro`;
+            case "audio":
+              return `${RNFS.MusicDirectoryPath}/HiAstro`;
+
+            default:
+              return `${RNFS.DownloadDirectoryPath}/HiAstro`;
+          }
+        } else {
+          return `${RNFS.DocumentDirectoryPath}/HiAstro/${fileType}`;
+        }
+      };
+      const folderPath = getBasePath(item.type);
+
+      // Create HiAstro folder path based on platform
+      //const hiAstroFolder = folderPath;
 
       // Create HiAstro folder and subfolder
       try {
-        // Create main folder
+        //Create main folder
         await RNFS.mkdir(hiAstroFolder);
 
         // Create subfolder
@@ -230,38 +195,559 @@ export default class Utility {
 
         // Download to appropriate subfolder
         const localPath = `${subFolderPath}/${fileName}`;
-        Logger.log('Downloading to:', localPath);
 
         // Download the file
+        //const localPath = `${RNFS.CachesDirectoryPath}/${fileName}`;
+
         const result = await RNFS.downloadFile({
-          fromUrl: item.image,
+          fromUrl: url,
           toFile: localPath,
         }).promise;
-
+        Logger.log("Downloading to:", localPath);
         if (result.statusCode === 200) {
+          // await MediaStoreModule.saveFileToMediaStore(
+          //   localPath,
+          //   fileName,
+          //   "image"
+          // );
+          // console.log("Saved to MediaStore");
           // On Android, we need to scan the file to make it visible
           if (isAndroid) {
             await RNFS.scanFile(localPath);
           }
-          Utility.sharedInstance.showToast(
-            `File downloaded to HiAstro/${subFolder} folder`,
-          );
+          Utility.sharedInstance.showToast("Downloaded");
           return;
         } else {
-          Utility.sharedInstance.showToast('Failed to download file');
+          Utility.sharedInstance.showToast("Failed to download");
           return;
         }
       } catch (error) {
-        Logger.log('Error creating folders or downloading:', error);
-        Utility.sharedInstance.showToast(
-          'Error creating folders or downloading file',
-        );
+        Logger.log("Error  downloading:", error);
+        Utility.sharedInstance.showToast("Error downloading");
         return;
       }
     } catch (e) {
-      Logger.log('Error in download function:', e);
-      Utility.sharedInstance.showToast('Error downloading file');
+      Logger.log("Error in download function:", e);
+      Utility.sharedInstance.showToast("Error downloading");
       return;
     }
   };
+
+  _checkPermission = async () => {
+    try {
+      const enabled = await messaging().hasPermission();
+      Logger.log("enabled", enabled);
+      if (enabled != -1 && enabled != 0) {
+        await this.getToken();
+      } else {
+        await this.requestPermission();
+        await this.requestAndroidNotificationPermission();
+      }
+    } catch (error) {
+      Logger.log("Error in _checkPermission:", error);
+    }
+  };
+
+  requestPermission = async () => {
+    const authStatus = await messaging().requestPermission();
+    const enabled =
+      authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
+      authStatus === messaging.AuthorizationStatus.PROVISIONAL;
+    if (enabled) {
+      await this.getToken();
+    } else if (authStatus === messaging.AuthorizationStatus.DENIED) {
+    }
+  };
+  requestAndroidNotificationPermission = async () => {
+    if (Platform.OS === "android" && Platform.Version >= 33) {
+      const granted = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+        {
+          title: "Notification Permission",
+          message: "This app needs permission to show you notifications.",
+          buttonPositive: "Allow",
+          buttonNegative: "Deny",
+        }
+      );
+
+      if (granted === PermissionsAndroid.RESULTS.GRANTED) {
+        console.log("Notification permission granted");
+        await this.getToken();
+      } else {
+        console.log("Notification permission denied");
+      }
+    }
+  };
+
+  getToken = async () => {
+    let deviceToken = null;
+    Logger.log("fcmtoken", keys.fcmtoken);
+    if (keys.fcmtoken == "") {
+      deviceToken = await messaging().getToken();
+      Logger.log(`Test 1 ==>${JSON.stringify(deviceToken)}`);
+      keys.fcmtoken = deviceToken;
+    } else {
+      keys.fcmtoken = deviceToken;
+    }
+  };
+}
+
+const { AllFilesPermission } = NativeModules;
+
+const requestAllPermissions = async () => {
+  try {
+    const sdkVersion = Platform.Version;
+
+    if (sdkVersion >= 33) {
+      // For Android 13 and above
+      const granted = await PermissionsAndroid.requestMultiple([
+        PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
+        PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO,
+      ]);
+
+      if (
+        granted["android.permission.READ_MEDIA_IMAGES"] !==
+          PermissionsAndroid.RESULTS.GRANTED ||
+        granted["android.permission.READ_MEDIA_VIDEO"] !==
+          PermissionsAndroid.RESULTS.GRANTED
+      ) {
+        Utility.sharedInstance.showToast(
+          "Media permission denied. Please grant media permissions in settings."
+        );
+        return false;
+      }
+
+      console.log("Media permissions granted");
+    } else {
+      // For Android 12 and below
+      const granted = await PermissionsAndroid.requestMultiple([
+        PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE,
+        PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE, // Still required on older devices
+      ]);
+
+      if (
+        granted[PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE] !==
+        PermissionsAndroid.RESULTS.GRANTED
+      ) {
+        Utility.sharedInstance.showToast(
+          "Storage permission denied. Please grant storage permissions in settings."
+        );
+        return false;
+      }
+    }
+
+    // ✅ Now check MANAGE_EXTERNAL_STORAGE (only for SDK >= 30)
+    if (sdkVersion >= 30) {
+      const hasAllAccess = await AllFilesPermission.isPermissionGranted();
+      if (!hasAllAccess) {
+        Alert.alert(
+          "All Files Access Required",
+          "To manage media folders properly, please enable 'All Files Access' permission in settings.",
+          [
+            {
+              text: "Cancel",
+              style: "cancel",
+              onPress: () => {},
+            },
+            {
+              text: "Open Settings",
+              onPress: () => AllFilesPermission.openPermissionSettings(),
+            },
+          ]
+        );
+        return false;
+      }
+    }
+
+    return true; // All required permissions granted
+  } catch (err) {
+    console.error("Permission request error:", err);
+    Utility.sharedInstance.showToast(
+      "Error requesting permissions. Please check app settings."
+    );
+    return false;
+  }
+};
+
+export const addQueryParamsToUrl = (url, params) => {
+  // If no parameters, return the URL as is
+  if (!params || Object.keys(params).length === 0) {
+    return url;
+  }
+
+  // Create an array of query string components from the params object
+  const queryString = Object.keys(params)
+    .map((key) => {
+      // Encode the key and value to ensure special characters are handled
+      return encodeURIComponent(key) + "=" + encodeURIComponent(params[key]);
+    })
+    .join("&"); // Join with '&' to form the complete query string
+
+  // Check if the URL already contains a '?' (indicating it already has query parameters)
+  if (url.includes("?")) {
+    return `${url}&${queryString}`; // Append to existing query parameters
+  } else {
+    return `${url}?${queryString}`; // Add the query string after '?' if none exists
+  }
+};
+
+const createNoMediaFile = async (folderPath) => {
+  try {
+    Logger.log("Original folderPath:", folderPath);
+
+    const parentPath = folderPath.substring(0, folderPath.lastIndexOf("/"));
+    const folderName = folderPath.substring(folderPath.lastIndexOf("/") + 1);
+    const hiddenFolderPath = `${parentPath}/.${folderName}`;
+
+    const exists = await RNFS.exists(folderPath);
+    if (!exists) {
+      Logger.log("Folder does not exist, creating hidden folder");
+      await RNFS.mkdir(hiddenFolderPath);
+    } else {
+      Logger.log("Renaming folder manually by copying");
+
+      await RNFS.mkdir(hiddenFolderPath);
+
+      const items = await RNFS.readDir(folderPath);
+      for (const item of items) {
+        const src = item.path;
+        const dest = `${hiddenFolderPath}/${item.name}`;
+
+        if (item.isFile()) {
+          await RNFS.moveFile(src, dest);
+        } else {
+          Logger.log(`Skipping directory: ${item.name}`);
+        }
+      }
+
+      await RNFS.unlink(folderPath);
+      Logger.log("✅ Folder renamed to:", hiddenFolderPath);
+    }
+
+    // .nomedia
+    const noMediaPath = `${hiddenFolderPath}/.nomedia`;
+    const noMediaExists = await RNFS.exists(noMediaPath);
+    if (!noMediaExists) {
+      await RNFS.writeFile(noMediaPath, "", "utf8");
+      Logger.log("📝 .nomedia created at:", noMediaPath);
+
+      if (Platform.OS === "android") {
+        NativeModules.MediaScanner.scanFile(noMediaPath, null);
+        Logger.log("📡 .nomedia scanned");
+      }
+    } else {
+      Logger.log(".nomedia already exists");
+    }
+  } catch (error) {
+    Logger.log("❌ Error hiding media folder:", error);
+  }
+};
+
+export const deleteHiAstroFolders = async () => {
+  if (Platform.OS !== "android") return;
+  const { NoMediaModule } = NativeModules;
+  // const foldersToHide = [
+  //   "Pictures/HiAstro/Images",
+  //   "Movies/HiAstro/Videos",
+  //   "Music/HiAstro/Audio",
+  //   "Documents/HiAstro/Docs",
+  // ];
+  // Logger.log("hideHiAstroFolders");
+  // NoMediaModule.hideMediaFolders([
+  //   "Pictures/HiAstro",
+  //   "Movies/HiAstro",
+  //   "Music/HiAstro",
+  //   "Download/HiAstro", // "Documents/" not allowed — use "Download/"
+  // ])
+  //   .then(console.log)
+  //   .catch(console.error);
+  // NativeModules.MediaScanner.scanFile(foldersToHide, null);
+  // try {
+  //   await NoMediaModule.hideMediaFolder("image"); // "image", "video", "document", "audio"
+  //   console.log("Media hidden");
+  // } catch (e) {
+  //   console.error("Hide error:", e);
+  // }
+  const basePaths = {
+    image: `${RNFS.PicturesDirectoryPath}/HiAstro`,
+    video: `${RNFS.MoviesDirectoryPath}/HiAstro`,
+    audio: `${RNFS.MusicDirectoryPath}/HiAstro`,
+    document: `${RNFS.DocumentDirectoryPath}/HiAstro`,
+  };
+  const sdkVersion = parseInt(Platform.Version);
+  const hiAstroFolder = Platform.select({
+    ios: `${RNFS.DocumentDirectoryPath}/HiAstro`,
+    android:
+      sdkVersion >= 33
+        ? `${RNFS.ExternalDirectoryPath}/HiAstro`
+        : `${RNFS.ExternalStorageDirectoryPath}/HiAstro`,
+  });
+  const exists = await RNFS.exists(hiAstroFolder);
+  if (exists) {
+    await RNFS.unlink(hiAstroFolder);
+    //await createNoMediaFile(hiAstroFolder);
+  }
+  // for (const type in basePaths) {
+  //   const path = basePaths[type];
+  //   const exists = await RNFS.exists(path);
+  //   if (exists) {
+  //     await createNoMediaFile(path);
+  //   }
+  // }
+};
+
+export const unhideHiAstroFolders = async () => {
+  if (Platform.OS !== "android") return;
+
+  const sdkVersion = parseInt(Platform.Version);
+  const hiAstroFolder = Platform.select({
+    ios: `${RNFS.DocumentDirectoryPath}/HiAstro`,
+    android:
+      sdkVersion >= 33
+        ? `${RNFS.ExternalDirectoryPath}/.HiAstro`
+        : `${RNFS.ExternalStorageDirectoryPath}/.HiAstro`,
+  });
+  unhideMediaFolder(hiAstroFolder);
+  // const noMediaPath = `${hiAstroFolder}/.nomedia`;
+  // const exists = await RNFS.exists(noMediaPath);
+  // if (exists) {
+  //   unhideMediaFolder(hiAstroFolder);
+  //   // await RNFS.unlink(noMediaPath);
+  //   // if (Platform.OS === "android") {
+  //   //   NativeModules.MediaScanner.scanFile(hiAstroFolder, null);
+  //   //   Logger.log("file scanned");
+  //   // }
+  // }
+
+  const basePaths = {
+    image: `${RNFS.PicturesDirectoryPath}/HiAstro`,
+    video: `${RNFS.MoviesDirectoryPath}/HiAstro`,
+    audio: `${RNFS.MusicDirectoryPath}/HiAstro`,
+    document: `${RNFS.DownloadDirectoryPath}/HiAstro`,
+  };
+
+  // for (const type in basePaths) {
+  //   const noMediaPath = `${basePaths[type]}/.nomedia`;
+  //   const exists = await RNFS.exists(noMediaPath);
+  //   if (exists) {
+  //     await RNFS.unlink(noMediaPath);
+  //     if (Platform.OS === "android") {
+  //       NativeModules.MediaScanner.scanFile(basePaths[type], null);
+  //       Logger.log("file scanned");
+  //     }
+  //   }
+  // }
+};
+
+const moveDirectory = async (sourceDir, destDir) => {
+  const exists = await RNFS.exists(sourceDir);
+  if (!exists) throw new Error("Source directory does not exist");
+
+  const destExists = await RNFS.exists(destDir);
+  if (!destExists) await RNFS.mkdir(destDir);
+
+  const items = await RNFS.readDir(sourceDir);
+  for (const item of items) {
+    const sourcePath = item.path;
+    const destPath = `${destDir}/${item.name}`;
+
+    if (item.isDirectory()) {
+      await moveDirectory(sourcePath, destPath);
+    } else {
+      await RNFS.moveFile(sourcePath, destPath);
+    }
+  }
+
+  // Remove the source folder after move
+  await RNFS.unlink(sourceDir);
+};
+
+const scanMediaFilesRecursively = async (dirPath) => {
+  const items = await RNFS.readDir(dirPath);
+
+  for (const item of items) {
+    if (item.isDirectory()) {
+      await scanMediaFilesRecursively(item.path); // recursive scan
+    } else {
+      NativeModules.MediaScanner.scanFile(item.path, null);
+    }
+  }
+
+  // Also scan the folder itself (important for gallery apps to reflect folder)
+  NativeModules.MediaScanner.scanFile(dirPath, null);
+};
+
+const unhideMediaFolder = async (hiddenFolderPath) => {
+  try {
+    Logger.log("Hidden folder path:", hiddenFolderPath);
+
+    const parentPath = hiddenFolderPath.substring(
+      0,
+      hiddenFolderPath.lastIndexOf("/")
+    );
+    const folderName = hiddenFolderPath.substring(
+      hiddenFolderPath.lastIndexOf("/") + 1
+    );
+
+    if (!folderName.startsWith(".")) {
+      Logger.log("❌ Not a hidden folder:", hiddenFolderPath);
+      return;
+    }
+
+    const visibleFolderPath = `${parentPath}/${folderName.substring(1)}`;
+    const exists = await RNFS.exists(hiddenFolderPath);
+    if (exists) {
+      // 🔁 1. Remove .nomedia if it exists
+      const noMediaPath = `${hiddenFolderPath}/.nomedia`;
+      const noMediaExists = await RNFS.exists(noMediaPath);
+      if (noMediaExists) {
+        await RNFS.unlink(noMediaPath);
+        Logger.log("✅ .nomedia removed");
+      }
+
+      // ✅ 2. Rename folder back
+      await RNFS.moveFile(hiddenFolderPath, visibleFolderPath);
+
+      //await moveDirectory(hiddenFolderPath, visibleFolderPath);
+      Logger.log("✅ Folder renamed back:", visibleFolderPath);
+
+      // 🔄 3. Recursively scan all media files
+      await scanMediaFilesRecursively(visibleFolderPath);
+      Logger.log("✅ Media scan complete");
+    } else {
+      Logger.log("❌ Folder does not exist");
+    }
+  } catch (error) {
+    Logger.log("❌ Error unhiding media folder:", error);
+  }
+};
+
+export function generateRandomIV() {
+  return crypto.randomBytes(16); // 16 bytes for AES IV
+}
+
+export async function saveMasterKey() {
+  Logger.log("saveMasterKey", MASTER_KEY);
+  await Keychain.setGenericPassword("masterKey", MASTER_KEY, {
+    service: "com.hiastro.masterkey",
+    accessible: Keychain.ACCESSIBLE.ALWAYS_THIS_DEVICE_ONLY,
+  });
+}
+
+export async function getMasterKey() {
+  const credentials = await Keychain.getGenericPassword({
+    service: "com.hiastro.masterkey",
+  });
+
+  if (credentials) {
+    return credentials.password; // your master key
+  }
+  throw new Error("Master key not found");
+}
+
+export function deriveAesKey(chatEncryptId) {
+  // HMAC-SHA256(masterKey, chatEncryptId)
+  Logger.log("chatEncryptId", MASTER_KEY);
+  const hmac = crypto.createHmac("sha256", Buffer.from(MASTER_KEY, "utf8"));
+  hmac.update(chatEncryptId);
+  return hmac.digest(); // Buffer length 32 (OK for AES-256)
+}
+
+export async function encryptChatMessage(message, key) {
+  Logger.log("key", key);
+  const iv = CryptoJS.lib.WordArray.random(16);
+
+  // Encrypt with AES-CBC + PKCS7 padding
+  const encrypted = CryptoJS.AES.encrypt(message, key, {
+    iv: iv,
+    mode: CryptoJS.mode.CBC,
+    padding: CryptoJS.pad.Pkcs7,
+  });
+
+  return {
+    iv: CryptoJS.enc.Base64.stringify(iv),
+    ciphertext: encrypted.ciphertext.toString(CryptoJS.enc.Base64),
+  };
+}
+
+export async function decryptChatMessage(message, key) {
+  const keyBuffer = crypto.createHash("sha256").update(key).digest(); // Always 32 bytes
+
+  const decipher = crypto.createDecipheriv(
+    "aes-256-cbc",
+    keyBuffer,
+    generateRandomIV()
+  );
+  let decrypted = decipher.update(message, "base64", "utf8");
+  decrypted += decipher.final("utf8");
+  return decrypted;
+}
+
+export async function decryptChatKey(key) {
+  Logger.log("key", key);
+  const masterKey = await getMasterKey();
+  const bytes = CryptoJS.AES.decrypt(key, masterKey);
+  return bytes.toString(CryptoJS.enc.Utf8);
+}
+
+function base64ToArrayBuffer(base64) {
+  const binaryString = global.atob(base64);
+  const len = binaryString.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunkSize = 0x8000; // Avoid call stack overflow for large buffers
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+  }
+  return global.btoa(binary);
+}
+
+export function encryptMessageWithChatKey(plainText, aesKeyBuffer) {
+  const iv = crypto.randomBytes(16);
+  const cipher = crypto.createCipheriv("aes-256-cbc", aesKeyBuffer);
+
+  let encrypted = cipher.update(plainText, "utf8", "base64");
+  encrypted += cipher.final("base64");
+
+  return {
+    iv: arrayBufferToBase64(iv), // store as base64
+    ciphertext: encrypted,
+  };
+}
+
+export function decryptMessageWithChatKey(ciphertext, ivBase64, aesKeyBuffer) {
+  const iv = new Uint8Array(base64ToArrayBuffer(ivBase64));
+
+  const decipher = crypto.createDecipheriv("aes-256-cbc", aesKeyBuffer, iv);
+  let decrypted = decipher.update(ciphertext, "base64", "utf8");
+  decrypted += decipher.final("utf8");
+
+  return decrypted;
+}
+
+export function encrypt(text, key) {
+  const iv = crypto.randomBytes(16);
+  const cipher = crypto.createCipheriv("aes-256-cbc", key, iv);
+  let encrypted = cipher.update(text, "utf8", "hex");
+  encrypted += cipher.final("hex");
+  // Return iv + encrypted data (needed for decryption)
+  return iv.toString("hex") + ":" + encrypted;
+}
+
+export function decrypt(encryptedText, key) {
+  const [ivHex, encrypted] = encryptedText.split(":");
+  const ivBuffer = Buffer.from(ivHex, "hex");
+  const decipher = crypto.createDecipheriv("aes-256-cbc", key, ivBuffer);
+  let decrypted = decipher.update(encrypted, "hex", "utf8");
+  decrypted += decipher.final("utf8");
+  console.log("decrypted", decrypted);
+  return decrypted;
 }

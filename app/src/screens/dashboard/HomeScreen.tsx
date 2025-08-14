@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   ImageBackground,
   SafeAreaView,
   TextInput,
+  TouchableOpacity,
 } from "react-native";
 import Skeleton from "react-native-reanimated-skeleton";
 import {
@@ -13,26 +14,50 @@ import {
   AppSafeArea,
   AppText,
   AppView,
+  BottomSheet,
 } from "../../../res/components/commonComponents";
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
 import useStore from "../../zustand/store";
 import ChatListScreen from "./ChatListScreen";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
 import { apptheme } from "../../../res/Theme/theme";
 import Notification from "../../../res/assets/svg/notification.svg";
-import { isAndroid, phoeHeight, phoneWidth } from "../../../res/Helper";
+import { isAndroid, Logger, phoeHeight, phoneWidth } from "../../../res/Helper";
 import { homeBG, searchbarBG } from "../../../res/assets/Assets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Search from "../../../res/assets/svg/search.svg";
 import HomerSearchBar from "../../../res/components/HomerSearchBar";
 import CustomTopTabView from "../../../res/navigation/customTabBar";
+import {
+  deleteHiAstroFolders,
+  saveMasterKey,
+  unhideHiAstroFolders,
+} from "../../utils/Utility";
+import NetworkManager from "../../../res/Network/NetworkManager";
+import { CONTACTLIST } from "../../../res/Network/URL";
+import NewMessageIcon from "../../../res/assets/svg/newmessage.svg";
+import StartContact from "../../../res/assets/svg/startcontact.svg";
+import InviteVia from "../../../res/assets/svg/invitevia.svg";
+import SheetLine from "../../../res/assets/svg/sheetLine.svg";
+import { RouteNames } from "../../../res/navigation/routenames";
 
-const HomeScreen: React.FC = () => {
-  const navigation = useNavigation();
-  const { isLoading, setLoading } = useStore();
+const HomeScreen: React.FC = ({ navigation }: any) => {
+  //const navigation = useNavigation();
+  const { isLoading, setLoading, setAllChat, allchat, user, clearAllChat } =
+    useStore();
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
+  const [bottomSheetVisible, setBottomSheetVisible] = React.useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      saveMasterKey();
+      if (user?.loginKey == 2) {
+        clearAllChat();
+      }
+    }, [])
+  );
 
   useEffect(() => {
     setTimeout(() => {
@@ -45,28 +70,76 @@ const HomeScreen: React.FC = () => {
       <ImageBackground
         source={homeBG}
         style={{
-          position: "absolute",
-          width: 270,
+          width: phoneWidth,
           height: phoeHeight,
           backgroundColor: theme.white,
           right: 0,
         }}
-      ></ImageBackground>
-      <AppView
-        isRow
-        style={{
-          marginHorizontal: 15,
-          marginTop: useSafeAreaInsets().top + 10,
-          justifyContent: "space-between",
-        }}
       >
-        <AppText style={{ ...apptheme.h24_600, color: theme.themeColor }}>
-          {t("hiastro")}
-        </AppText>
-        <Notification />
-      </AppView>
-      <HomerSearchBar />
-      <CustomTopTabView navigation={navigation} />
+        <AppView
+          isRow
+          style={{
+            marginHorizontal: 15,
+            marginTop: useSafeAreaInsets().top + 10,
+            justifyContent: "space-between",
+          }}
+        >
+          <AppText style={{ ...apptheme.h24_600, color: theme.themeColor }}>
+            {t("hiastro")}
+          </AppText>
+          <Notification />
+        </AppView>
+        <HomerSearchBar />
+        <CustomTopTabView navigation={navigation} chatData={allchat} />
+        {user && user?.loginKey == 2 ? null : (
+          <TouchableOpacity
+            style={{
+              position: "absolute",
+              bottom: 20,
+              right: 0,
+              left: 0,
+              justifyContent: "center",
+              alignItems: "center",
+            }}
+            onPress={() => setBottomSheetVisible(true)}
+          >
+            <NewMessageIcon />
+          </TouchableOpacity>
+        )}
+        <BottomSheet
+          visible={bottomSheetVisible}
+          onClose={() => setBottomSheetVisible(false)}
+          children={
+            <AppView style={{}}>
+              <SheetLine style={{ alignSelf: "center" }} />
+              <AppText style={{ ...apptheme.h18, marginTop: 20 }}>
+                {"Select Contact"}
+              </AppText>
+              <AppView
+                isRow
+                style={{
+                  marginTop: 20,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingBottom: 20,
+                }}
+              >
+                <TouchableOpacity
+                  onPress={() => {
+                    setBottomSheetVisible(false);
+                    navigation.navigate(RouteNames.contact);
+                  }}
+                >
+                  <StartContact />
+                </TouchableOpacity>
+                <TouchableOpacity style={{ marginLeft: 20 }}>
+                  <InviteVia />
+                </TouchableOpacity>
+              </AppView>
+            </AppView>
+          }
+        />
+      </ImageBackground>
     </AppView>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   View,
   Text,
@@ -8,14 +8,26 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { phoneWidth } from "../Helper";
-import HomeScreen from "../../src/screens/dashboard/HomeScreen";
 import ChatListScreen from "../../src/screens/dashboard/ChatListScreen";
 import { POPPINS_MEDIUM, POPPINS_REGULAR } from "../assets/fonts/fonts";
+import NetworkManager from "../Network/NetworkManager";
+import { Logger } from "../Helper";
+import { ROOMLIST } from "../Network/URL";
+import useStore from "../../src/zustand/store";
+import Group from "../../src/screens/dashboard/Group";
+import Feed from "../../src/screens/dashboard/Feed";
 
 const CustomTabs = ({ navigation }: any) => {
+  const [chatData, setChatData] = useState(null);
+  const { setAllChat } = useStore();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
   const { width } = useWindowDimensions();
+
+  useEffect(() => {
+    //selectedIndex == 0 && _getContactList();
+  }, [selectedIndex]);
+
   const tabs = [
     {
       key: "all-chat",
@@ -23,8 +35,8 @@ const CustomTabs = ({ navigation }: any) => {
       component: ChatListScreen,
       navigation,
     },
-    { key: "group", title: "Group", component: ChatListScreen, navigation },
-    { key: "feed", title: "Feed", component: ChatListScreen, navigation },
+    { key: "group", title: "Group", component: Group, navigation },
+    // { key: "feed", title: "Feed", component: Feed, navigation },
   ];
   const handleTabPress = (index: number) => {
     setSelectedIndex(index);
@@ -50,7 +62,7 @@ const CustomTabs = ({ navigation }: any) => {
             </Text>
             {selectedIndex === index && <View style={styles.indicator} />}
           </TouchableOpacity>
-          <View style={styles.divider} />
+          {index < tabs.length - 1 && <View style={styles.divider} />}
         </>
       ))}
     </View>
@@ -60,7 +72,7 @@ const CustomTabs = ({ navigation }: any) => {
     const ScreenComponent = item.component;
     return (
       <View style={{ width }}>
-        <ScreenComponent navigation={item.navigation} />
+        <ScreenComponent navigation={item.navigation} chatData={chatData} />
       </View>
     );
   };

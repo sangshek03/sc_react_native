@@ -1,8 +1,14 @@
-import { Alert, Platform } from 'react-native';
-import Utility from '../../src/utils/Utility';
-import { commonHeader } from './NetworkUtil';
-import { navigateToScreen } from '../navigation/rootNavigation';
-import axios from 'axios';
+import { Alert, Platform } from "react-native";
+import Utility from "../../src/utils/Utility";
+import { commonHeader } from "./NetworkUtil";
+import { navigateToScreen, reset } from "../navigation/rootNavigation";
+import axios from "axios";
+import { BASE_URL } from "./URL";
+import { Logger } from "../Helper";
+import { removeData } from "../../src/utils/storage";
+import { asyncStorageKey } from "../../src/utils/constant";
+import { RouteNames } from "../navigation/routenames";
+import keys from "../../src/utils/keys";
 
 type AxiosConfig = {
   headers?: Record<string, string>;
@@ -27,22 +33,26 @@ interface NetworkError {
 }
 
 export default class NetworkManager {
-  private static networkManagerInstance: NetworkManager | null = null;
-  private isInternetConnected: boolean = false;
-  private token: string | null = null;
-  private language: string = 'en';
+  static networkManagerInstance: NetworkManager | null = null;
+  isInternetConnected: boolean = false;
+  token: string | null = null;
+  language: string = "en";
 
-  private static axios = axios.create({
-    baseURL: 'BASE_URL', //base url enter here
+  static axios = axios.create({
+    baseURL: BASE_URL, //base url enter here
     headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
+      Accept: "application/json",
+      "Content-Type": "application/json",
       ...commonHeader,
     },
   });
 
   progressBarRequest = (status: boolean): void => {
     Utility.sharedInstance.HOC.showHideProgressBar(status);
+  };
+
+  generateAccessToken = () => {
+    Utility.sharedInstance.HOC.generateAccessToken();
   };
 
   private getToken = (): string | null => {
@@ -54,8 +64,9 @@ export default class NetworkManager {
     body?: any,
     showProgressBar: boolean = false,
     islogout?: boolean,
-    config: AxiosConfig = {},
+    config: AxiosConfig = {}
   ): Promise<any> {
+    Logger.log("showProgressBar", showProgressBar);
     try {
       if (showProgressBar) {
         this.progressBarRequest(true);
@@ -68,16 +79,17 @@ export default class NetworkManager {
         ? {
             headers: {
               Authorization: NetworkManager.networkManagerInstance.token,
+              deviceToken: keys.fcmtoken,
             },
           }
         : config;
       const response = await NetworkManager.axios.get(url, latestConfig);
-      console.log('Get type', response);
+      console.log("Get type", response);
       this.progressBarRequest(false);
       return response.data;
     } catch (error) {
       this.progressBarRequest(false);
-      console.log('api error', error);
+      console.log("api error", error);
       this.handleErrors(error as NetworkError);
     }
   }
@@ -86,8 +98,9 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean = false,
-    config: AxiosConfig = {},
+    config: AxiosConfig = {}
   ): Promise<any> {
+    Logger.log("Post", BASE_URL, url, body);
     try {
       if (showProgressBar) {
         this.progressBarRequest(true);
@@ -97,16 +110,49 @@ export default class NetworkManager {
       const latestConfig = {
         headers: {
           Authorization: NetworkManager.networkManagerInstance?.token,
+          deviceToken: keys.fcmtoken,
         },
       };
 
       const response = await NetworkManager.axios.post(url, body, latestConfig);
-      console.log('Post type', url, body, response);
+      console.log("Post type", url, body, response);
       this.progressBarRequest(false);
       return response.data;
     } catch (error) {
       this.progressBarRequest(false);
-      console.log('api error', error);
+      console.log("api error", error);
+      this.handleErrors(error as NetworkError);
+    }
+  }
+
+  async multipartPost(
+    url: string,
+    body: any,
+    showProgressBar: boolean = false,
+    config: AxiosConfig = {}
+  ): Promise<any> {
+    Logger.log("multipartPost", BASE_URL, url, body);
+    try {
+      if (showProgressBar) {
+        this.progressBarRequest(true);
+      }
+
+      const token = this.getToken();
+      const latestConfig = {
+        headers: {
+          "Content-Type": "multipart/form-data",
+          Authorization: NetworkManager.networkManagerInstance?.token,
+          deviceToken: keys.fcmtoken,
+        },
+      };
+      Logger.log("latestConfig", latestConfig);
+      const response = await NetworkManager.axios.post(url, body, latestConfig);
+      console.log("Post type", url, body, response);
+      this.progressBarRequest(false);
+      return response.data;
+    } catch (error) {
+      this.progressBarRequest(false);
+      console.log("api error", error);
       this.handleErrors(error as NetworkError);
     }
   }
@@ -115,7 +161,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean = false,
-    config: AxiosConfig = {},
+    config: AxiosConfig = {}
   ): Promise<any> {
     try {
       if (showProgressBar) {
@@ -127,16 +173,17 @@ export default class NetworkManager {
         ? {
             headers: {
               Authorization: NetworkManager.networkManagerInstance.token,
+              deviceToken: keys.fcmtoken,
             },
           }
         : config;
       const response = await NetworkManager.axios.put(url, body, latestConfig);
-      console.log('Post type', url, body, response);
+      console.log("Post type", url, body, response);
       this.progressBarRequest(false);
       return response.data;
     } catch (error) {
       this.progressBarRequest(false);
-      console.log('api error', error);
+      console.log("api error", error);
       this.handleErrors(error as NetworkError);
     }
   }
@@ -145,7 +192,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean,
-    config: AxiosConfig = {},
+    config: AxiosConfig = {}
   ): Promise<any> {
     try {
       if (showProgressBar) {
@@ -157,13 +204,14 @@ export default class NetworkManager {
         ? {
             headers: {
               Authorization: NetworkManager.networkManagerInstance.token,
+              deviceToken: keys.fcmtoken,
             },
           }
         : config;
       const response = await NetworkManager.axios.patch(
         url,
         body,
-        latestConfig,
+        latestConfig
       );
       if (response) {
         this.progressBarRequest(false);
@@ -171,7 +219,7 @@ export default class NetworkManager {
       }
     } catch (error) {
       this.progressBarRequest(false);
-      console.log('api error', error);
+      console.log("api error", error);
       this.handleErrors(error as NetworkError);
     }
   }
@@ -180,7 +228,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean,
-    config: AxiosConfig = {},
+    config: AxiosConfig = {}
   ): Promise<any> {
     try {
       if (showProgressBar) {
@@ -202,7 +250,7 @@ export default class NetworkManager {
       }
     } catch (error) {
       this.progressBarRequest(false);
-      console.log('api error', error);
+      console.log("api error", error);
       this.handleErrors(error as NetworkError);
     }
   }
@@ -212,37 +260,45 @@ export default class NetworkManager {
       const message = error.response.data.message;
       const errorMessage = message
         ? message
-        : 'Something Went Wrong, Please Try Again';
+        : "Something Went Wrong, Please Try Again";
 
-      if (error.response.data.code === 403) {
-        // Handle 403
+      if (
+        error.response.data.code === 403 ||
+        error.response.data.code === 410
+      ) {
+        // Handle
+        removeData(asyncStorageKey.access_token);
+        removeData(asyncStorageKey.refresh_token);
+        NetworkManager.networkManagerInstance!.token = null;
+        reset(RouteNames.auth);
       } else if (error.response.data.code === 401) {
         // Handle 401
+        this.generateAccessToken();
       } else if (error.response.data.code === 505) {
         // Handle 505
       }
 
-      if (Platform.OS === 'ios') {
+      if (Platform.OS === "ios") {
         error.response.data.code === 401 || error.response.data.code === 505
           ? null
-          : Alert.alert('', errorMessage);
+          : Alert.alert("", errorMessage);
       } else {
         error.response.data.code === 401 || error.response.data.code === 505
           ? null
-          : Alert.alert('Something Went Wrong');
+          : Alert.alert("", errorMessage);
       }
     } else {
-      if (Platform.OS === 'android') {
-        if (error.message === 'Network Error' || error.code === 'ERR_NETWORK') {
-          navigateToScreen('ErrorScreen');
+      if (Platform.OS === "android") {
+        if (error.message === "Network Error" || error.code === "ERR_NETWORK") {
+          navigateToScreen("ErrorScreen");
         } else {
-          Alert.alert('Something Went Wrong');
+          Alert.alert("Something Went Wrong");
         }
       } else {
-        if (error.message === 'Network Error' || error.code === 'ERR_NETWORK') {
-          navigateToScreen('ErrorScreen');
+        if (error.message === "Network Error" || error.code === "ERR_NETWORK") {
+          navigateToScreen("ErrorScreen");
         } else {
-          Alert.alert('Something Went Wrong');
+          Alert.alert("Something Went Wrong");
         }
       }
     }

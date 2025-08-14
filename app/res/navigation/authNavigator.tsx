@@ -7,6 +7,7 @@ import SignUpScreen from "../../src/screens/auth/SignupScreen";
 import { RouteNames } from "./routenames";
 import SignUpDetails from "../../src/screens/auth/SignupDetails";
 import OnboardingScreen from "../../src/screens/onboarding";
+import ErrorScreen from "../Network/ErrorScreen";
 
 // Define the type for the stack navigator parameters
 export type AuthStackParamList = {
@@ -17,6 +18,7 @@ export type AuthStackParamList = {
   bottomTab: undefined;
   SignupDetails: undefined;
   onboarding: undefined;
+  Error: undefined; // Changed from 'error' to 'Error' to match RouteNames
 };
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
@@ -24,6 +26,7 @@ const Stack = createNativeStackNavigator<AuthStackParamList>();
 const AuthNavigator: React.FC = () => {
   return (
     <Stack.Navigator
+      //initialRouteName={RouteNames.signupdetails}
       screenOptions={{
         headerShown: false,
         animation: "slide_from_right",
@@ -34,6 +37,7 @@ const AuthNavigator: React.FC = () => {
       <Stack.Screen name={RouteNames.signup} component={SignUpScreen} />
       <Stack.Screen name={RouteNames.otp} component={OTPScreen} />
       <Stack.Screen name={RouteNames.signupdetails} component={SignUpDetails} />
+      <Stack.Screen name={RouteNames.Error} component={ErrorScreen} />
     </Stack.Navigator>
   );
 };

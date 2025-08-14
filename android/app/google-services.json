@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1082251447644",
+    "project_id": "hiastro-25210",
+    "storage_bucket": "hiastro-25210.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1082251447644:android:26802fd6a708730bab4599",
+        "android_client_info": {
+          "package_name": "com.hiastro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByuE2hiJn_WPpTHcF24-DHyMk-ezZ6k5E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

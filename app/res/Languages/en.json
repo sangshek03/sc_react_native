@@ -36,12 +36,22 @@
     "evn": "Enter valid name",
     "emailisrequired": "Email is required",
     "entervalidemail": "Enter valid email",
-    "password1required": "Password 1 is required",
+    "dateofbirth": "Date of Birth",
+    "selectdateofbirth": "Select Date of Birth",
+    "dobrequired": "Date of birth is required",
+    "password1required": "Password is required",
     "confirmPassword": "Confirm Password",
-    "confirmPassword1required": "Confirm Password 1 is required",
-    "password2required": "Password 2 is required",
-    "confirmPassword2required": "Confirm Password 2 is required",
+    "confirmPasswordrequired": "Confirm Password is required",
+    "secretcode": "Secret Code",
+    "confirmSecretcode": "Confirm Secret code",
+    "secretcoderequired": "Secret Code is required",
+    "confirmSecretcoderequired": "Confirm Secret code is required",
     "hiastro": "HiAstro",
-    "getstarted": "Get Started"
+    "getstarted": "Get Started",
+    "setting": "Settings",
+    "logout": "Logout",
+    "myprofile": "My Profile",
+    "editprofile": "Edit Profile",
+    "save": "Save"
   }
 }

@@ -1,0 +1,23 @@
+export const BASE_URL = "http://13.204.67.134:3001";
+//export const BASE_URL = "https://9c08a87a2127.ngrok-free.app";
+export const ASSET_URL = "https://astro-dev01.s3.ap-south-1.amazonaws.com";
+export const SOCKET_URL = BASE_URL + "/hi_astro_tecorb25";
+export const API_VERSION = "/api/v1/";
+export const AUTH_PATH = "user/auth/";
+export const HOME_PATH = "user/home/";
+export const COMMON_PATH = "common/list/";
+export const CHECKUSER = API_VERSION + AUTH_PATH + "getUserInfo";
+export const SIGNUP = API_VERSION + AUTH_PATH + "signUp";
+export const SIGNIN = API_VERSION + AUTH_PATH + "signIn";
+export const LOGOUT = API_VERSION + AUTH_PATH + "logout";
+export const USERDETAILS = API_VERSION + AUTH_PATH + "userDetails";
+export const EDITPROFILE = API_VERSION + AUTH_PATH + "updateProfile";
+export const REGENERATE_ACCESS_TOKEN =
+  API_VERSION + AUTH_PATH + "re_generateAccessToken";
+export const PRESIGN_URL = API_VERSION + COMMON_PATH + "generatePresignedUrl";
+export const CONTACTLIST = API_VERSION + HOME_PATH + "contactList";
+export const ROOMLIST = API_VERSION + HOME_PATH + "all_room_list";
+export const CREATE_ROOM = API_VERSION + "user/chat_room/createRoom";
+export const CHAT_MESSAGES = API_VERSION + HOME_PATH + "chatList";
+export const CONTACT_LIST = API_VERSION + HOME_PATH + "contactList";
+export const FEED_LIST = API_VERSION + HOME_PATH + "feed_list";

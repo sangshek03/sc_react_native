@@ -1,14 +1,14 @@
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import React, { useContext } from 'react';
-import { AppView, AppText } from './commonComponents';
-import { phoneWidth } from '../Helper';
-import { ThemeContext } from '../Theme/ThemeContext';
-import Info from '../assets/svg/info.svg';
-import EyeClose from '../assets/svg/eyeclose.svg';
-import EyeOpen from '../assets/svg/eyeopen.svg';
-import { OtpInput } from 'react-native-otp-entry';
-import { Controller, Control } from 'react-hook-form';
-import { POPPINS_REGULAR } from '../assets/fonts/fonts';
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useContext } from "react";
+import { AppView, AppText } from "./commonComponents";
+import { phoneWidth } from "../Helper";
+import { ThemeContext } from "../Theme/ThemeContext";
+import Info from "../assets/svg/info.svg";
+import EyeClose from "../assets/svg/eyeclose.svg";
+import EyeOpen from "../assets/svg/eyeopen.svg";
+import { OtpInput } from "react-native-otp-entry";
+import { Controller, Control } from "react-hook-form";
+import { POPPINS_REGULAR } from "../assets/fonts/fonts";
 
 const PasswordOTP = ({
   control,
@@ -33,7 +33,7 @@ const PasswordOTP = ({
     <>
       <AppView
         isRow
-        style={{ alignItems: 'center', marginTop: phoneWidth * 0.06 }}
+        style={{ alignItems: "center", marginTop: phoneWidth * 0.06 }}
       >
         <AppText style={{ color: theme.color9B, marginLeft: 20 }}>
           {label}
@@ -52,8 +52,8 @@ const PasswordOTP = ({
               style={{
                 marginTop: 5,
                 marginHorizontal: 20,
-                alignItems: 'center',
-                justifyContent: 'space-between',
+                alignItems: "center",
+                justifyContent: "space-between",
               }}
             >
               <OtpInput
@@ -67,7 +67,7 @@ const PasswordOTP = ({
                 }}
                 theme={{
                   containerStyle: {
-                    width: '70%',
+                    width: "70%",
                   },
                   pinCodeTextStyle: {
                     fontFamily: POPPINS_REGULAR,
@@ -79,7 +79,7 @@ const PasswordOTP = ({
                     borderRadius: 8,
                     borderWidth: 1,
                     borderColor: theme.colorE0,
-                    shadowColor: '#000000',
+                    shadowColor: "#000000",
                     shadowOffset: {
                       width: 0,
                       height: 2,
@@ -87,7 +87,7 @@ const PasswordOTP = ({
                     shadowOpacity: 0.1,
                     shadowRadius: 10,
                     elevation: 2,
-                    backgroundColor: 'white',
+                    backgroundColor: "white",
                   },
                 }}
               />
@@ -98,8 +98,9 @@ const PasswordOTP = ({
             {error && (
               <Text
                 style={{
-                  color: 'red',
+                  color: "red",
                   fontSize: 12,
+                  paddingTop: 3,
                   fontFamily: POPPINS_REGULAR,
                   marginHorizontal: 20,
                 }}

@@ -1,12 +1,17 @@
-import { create } from 'zustand';
+import { create } from "zustand";
 
-const useStore = create(set => ({
+const useStore = create((set) => ({
   user: null, // { name: string, email: string, ... }
   isLoading: true,
-
-  setUser: user => set({ user }),
+  allchat: [],
+  setAllChat: (allchat) => set({ allchat }),
+  setUser: (user) => set({ user }),
+  feedList: [],
+  setFeedList: (feedList) => set({ feedList }),
   clearUser: () => set({ user: null }),
-  setLoading: isLoading => set({ isLoading }),
+  clearAllChat: () => set({ allchat: [] }),
+  clearFeedList: () => set({ feedList: [] }),
+  setLoading: (isLoading) => set({ isLoading }),
 }));
 
 export default useStore;
