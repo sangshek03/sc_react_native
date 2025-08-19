@@ -278,29 +278,13 @@ export default class NetworkManager {
         // Handle 505
       }
 
-      if (Platform.OS === "ios") {
-        error.response.data.code === 401 || error.response.data.code === 505
-          ? null
-          : Alert.alert("", errorMessage);
-      } else {
-        error.response.data.code === 401 || error.response.data.code === 505
-          ? null
-          : Alert.alert("", errorMessage);
-      }
+      error.response.data.code === 401 || error.response.data.code === 505
+        ? null
+        : Alert.alert("", errorMessage);
     } else {
-      if (Platform.OS === "android") {
-        if (error.message === "Network Error" || error.code === "ERR_NETWORK") {
-          navigateToScreen("ErrorScreen");
-        } else {
-          Alert.alert("Something Went Wrong");
-        }
-      } else {
-        if (error.message === "Network Error" || error.code === "ERR_NETWORK") {
-          navigateToScreen("ErrorScreen");
-        } else {
-          Alert.alert("Something Went Wrong");
-        }
-      }
+      error.message === "Network Error" || error.code === "ERR_NETWORK"
+        ? navigateToScreen(RouteNames.Error)
+        : Alert.alert("Something Went Wrong");
     }
   }
 }

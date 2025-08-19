@@ -11,8 +11,13 @@ import { ThemeContext } from "../Theme/ThemeContext";
 import ImageCropPicker from "react-native-image-crop-picker";
 
 const ChatTextInput = (props: any) => {
-  const { sendMessage, handleImagePickedVideo, handleImagePicked, onFocus } =
-    props;
+  const {
+    sendMessage,
+    handleImagePickedVideo,
+    handleImagePicked,
+    onFocus,
+    activeOpacity,
+  } = props;
   const [inputText, setInputText] = useState("");
   const [showAttachmentPicker, setShowAttachmentPicker] = useState(false);
   const theme = useContext(ThemeContext);
@@ -75,6 +80,7 @@ const ChatTextInput = (props: any) => {
       </AppView>
 
       <TouchableOpacity
+        disabled={inputText == "" ? true : false}
         style={[styles.sendButton, { backgroundColor: theme.themeColor }]}
         onPress={sendMe}
       >

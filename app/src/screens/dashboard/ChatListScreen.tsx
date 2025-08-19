@@ -21,6 +21,7 @@ import { isAndroid, Logger } from "../../../res/Helper";
 import useStore from "../../zustand/store";
 import { Alert } from "react-native";
 import Feed from "./Feed";
+import { decrypt, decryptChatMessage, deriveAesKey } from "../../utils/Utility";
 
 const chats = [
   {
@@ -54,6 +55,7 @@ const ChatListScreen = (props: any) => {
   const { setAllChat, allchat, user, setUser, clearAllChat } = useStore();
   const [refreshing, setrefreshing] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
+
   useFocusEffect(
     React.useCallback(() => {
       _getUserDetails();
@@ -98,19 +100,27 @@ const ChatListScreen = (props: any) => {
   };
 
   const _renderItem = (item: any) => {
-    Logger.log("item", item);
     const { message_details } = item?.item?.roomDetails || {};
-    const { message, lastMessageTime, messageType } = message_details || {};
+    const { message, lastMessageTime, messageType, unRead_count } =
+      message_details || {};
+    const chatKey = deriveAesKey(item?.item?.roomDetails?.chat_encryptedId);
+    const encryptedMessage = message;
+    const decryptedMessage =
+      messageType == "left"
+        ? ""
+        : message
+        ? decrypt(encryptedMessage, chatKey)
+        : "";
     const { name, image, unreadCount } =
       item?.item?.roomDetails?.participant_list[0]?.participant_details || {};
     return (
       <ChatListCard
         name={name}
-        lastMessage={message}
+        lastMessage={decryptedMessage.toString()}
         imageUrl={image}
         time={lastMessageTime}
         messageType={messageType}
-        unreadCount={unreadCount}
+        unreadCount={unRead_count}
         onPress={() =>
           navigation.navigate(RouteNames.chatmessages, {
             item: item?.item,
@@ -134,10 +144,10 @@ const ChatListScreen = (props: any) => {
           />
         }
         data={allchat}
+        //ListFooterComponent={() => <Feed />}
         contentContainerStyle={{ paddingTop: isAndroid ? 2 : 5 }}
         renderItem={_renderItem}
       />
-
       <Feed />
     </AppView>
   );

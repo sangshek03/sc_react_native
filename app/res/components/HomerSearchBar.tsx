@@ -33,7 +33,8 @@ const HomerSearchBar = () => {
             color: theme.color89,
             marginLeft: 12,
             flex: 0.9,
-            top: isAndroid ? 4 : 0,
+            height: 70,
+            //marginTop: isAndroid ? 5 : 0,
           }}
         />
         <Search style={{ marginRight: 12 }} />

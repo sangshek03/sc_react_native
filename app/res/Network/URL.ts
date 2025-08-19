@@ -1,5 +1,5 @@
 export const BASE_URL = "http://13.204.67.134:3001";
-//export const BASE_URL = "https://9c08a87a2127.ngrok-free.app";
+//export const BASE_URL = "http://192.168.1.66:3001";
 export const ASSET_URL = "https://astro-dev01.s3.ap-south-1.amazonaws.com";
 export const SOCKET_URL = BASE_URL + "/hi_astro_tecorb25";
 export const API_VERSION = "/api/v1/";
@@ -21,3 +21,6 @@ export const CREATE_ROOM = API_VERSION + "user/chat_room/createRoom";
 export const CHAT_MESSAGES = API_VERSION + HOME_PATH + "chatList";
 export const CONTACT_LIST = API_VERSION + HOME_PATH + "contactList";
 export const FEED_LIST = API_VERSION + HOME_PATH + "feed_list";
+export const CREATE_GROUP =
+  API_VERSION + "user/chat_room/createRoom_with_group";
+export const ADD_PARTICIPANT = API_VERSION + "user/chat_room/add_participants";

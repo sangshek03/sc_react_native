@@ -82,28 +82,30 @@ const LoginScreen: React.FC<
         true
       );
       Logger.log("signin res", res);
-      if (res?.code == 200) {
-        res?.data?.loginKey && res?.data?.loginKey == 2
-          ? deleteHiAstroFolders()
-          : null;
-        setUser(res?.data);
-        _storeData(
-          "text",
-          asyncStorageKey.access_token,
-          res?.data?.accessToken,
-          encryptionKey
-        );
-        _storeData(
-          "text",
-          asyncStorageKey.refresh_token,
-          res?.data?.refreshToken,
-          encryptionKey
-        );
-        saveData("phonenumber", res?.data?.phoneNumber);
-        NetworkManager.networkManagerInstance!.token = res?.data?.accessToken;
-        reset(RouteNames.bottomTab);
-      } else {
-        Utility.sharedInstance.showToast(res?.message);
+      if (res != undefined) {
+        if (res?.code == 200) {
+          res?.data?.loginKey && res?.data?.loginKey == 2
+            ? deleteHiAstroFolders()
+            : null;
+          setUser(res?.data);
+          _storeData(
+            "text",
+            asyncStorageKey.access_token,
+            res?.data?.accessToken,
+            encryptionKey
+          );
+          _storeData(
+            "text",
+            asyncStorageKey.refresh_token,
+            res?.data?.refreshToken,
+            encryptionKey
+          );
+          saveData("phonenumber", res?.data?.phoneNumber);
+          NetworkManager.networkManagerInstance!.token = res?.data?.accessToken;
+          reset(RouteNames.bottomTab);
+        } else {
+          Utility.sharedInstance.showToast(res?.message);
+        }
       }
     } catch (error) {
       Logger.log("error", error);
@@ -153,6 +155,7 @@ const LoginScreen: React.FC<
           textInputContainer={{
             opacity: storePhoneNumber ? 0.4 : 1,
           }}
+          labelstyle={{ opacity: storePhoneNumber ? 0.4 : 1 }}
           disabled={storePhoneNumber ? true : false}
           editable={storePhoneNumber ? false : true}
           leftIcon={<Mobile />}

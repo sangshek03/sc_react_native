@@ -22,7 +22,10 @@ import { Logger, phoneWidth } from "../../../res/Helper";
 import { apptheme } from "../../../res/Theme/theme";
 import { useTranslation } from "react-i18next";
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
-import { POPPINS_MEDIUM } from "../../../res/assets/fonts/fonts";
+import {
+  POPPINS_MEDIUM,
+  POPPINS_REGULAR,
+} from "../../../res/assets/fonts/fonts";
 import { RouteNames } from "../../../res/navigation/routenames";
 import CountdownTimer from "../../../res/components/OtpTimer";
 
@@ -158,33 +161,53 @@ export default function OTPScreen({ navigation, route }: any) {
                   key={field}
                   control={control}
                   name={field as keyof FormValues}
-                  rules={{ required: true, maxLength: 6 }}
-                  render={({ field: { value } }) => (
-                    <TextInput
-                      ref={inputRef}
-                      autoFocus={index === 0}
-                      style={[styles.input, { backgroundColor: theme.colorFB }]}
-                      keyboardType="numeric"
-                      maxLength={1}
-                      value={value}
-                      onChangeText={(text) =>
-                        handleChange(
-                          field as keyof FormValues,
-                          text,
-                          nextRef,
-                          prevRef,
-                          false
-                        )
-                      }
-                      onKeyPress={(e) =>
-                        handleKeyPress(
-                          e,
-                          field as keyof FormValues,
-                          value,
-                          prevRef
-                        )
-                      }
-                    />
+                  rules={{
+                    required: "Please enter otp",
+                  }}
+                  render={({ field: { value }, fieldState: { error } }) => (
+                    <>
+                      <TextInput
+                        ref={inputRef}
+                        autoFocus={index === 0}
+                        style={[
+                          styles.input,
+                          { backgroundColor: theme.colorFB },
+                        ]}
+                        keyboardType="numeric"
+                        maxLength={1}
+                        value={value}
+                        onChangeText={(text) =>
+                          handleChange(
+                            field as keyof FormValues,
+                            text,
+                            nextRef,
+                            prevRef,
+                            false
+                          )
+                        }
+                        onKeyPress={(e) =>
+                          handleKeyPress(
+                            e,
+                            field as keyof FormValues,
+                            value,
+                            prevRef
+                          )
+                        }
+                      />
+                      {error && (
+                        <Text
+                          style={{
+                            color: "red",
+                            fontSize: 12,
+                            position: "absolute",
+                            top: phoneWidth * 0.2,
+                            fontFamily: POPPINS_REGULAR,
+                          }}
+                        >
+                          {error.message}
+                        </Text>
+                      )}
+                    </>
                   )}
                 />
               );

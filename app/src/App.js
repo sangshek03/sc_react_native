@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text } from "react-native";
+import { View, Text, StatusBar } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import AuthNavigator from "../res/navigation/authNavigator";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";

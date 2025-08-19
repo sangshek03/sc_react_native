@@ -748,6 +748,5 @@ export function decrypt(encryptedText, key) {
   const decipher = crypto.createDecipheriv("aes-256-cbc", key, ivBuffer);
   let decrypted = decipher.update(encrypted, "hex", "utf8");
   decrypted += decipher.final("utf8");
-  console.log("decrypted", decrypted);
   return decrypted;
 }

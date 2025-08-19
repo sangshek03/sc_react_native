@@ -58,24 +58,28 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
           >
             {name}
           </AppText>
-          <AppText style={styles.time}>
-            {new Date(time * 1000).toLocaleString(undefined, {
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: true,
-            })}
-          </AppText>
-        </AppView>
-        <AppView isRow style={styles.messageContainer}>
-          <AppText style={styles.lastMessage} numberOfLines={1}>
-            {message}
-          </AppText>
-          {unreadCount > 0 && (
-            <AppView style={styles.unreadBadge}>
-              <AppText style={styles.unreadText}>{unreadCount}</AppText>
-            </AppView>
+          {time && (
+            <AppText style={styles.time}>
+              {new Date(time * 1000).toLocaleString(undefined, {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true,
+              })}
+            </AppText>
           )}
         </AppView>
+        {messageType == "left" ? null : (
+          <AppView isRow style={styles.messageContainer}>
+            <AppText style={styles.lastMessage} numberOfLines={1}>
+              {message}
+            </AppText>
+            {unreadCount > 0 && (
+              <AppView style={styles.unreadBadge}>
+                <AppText style={styles.unreadText}>{unreadCount}</AppText>
+              </AppView>
+            )}
+          </AppView>
+        )}
       </AppView>
     </TouchableOpacity>
   );

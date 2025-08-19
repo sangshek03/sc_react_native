@@ -1863,6 +1863,8 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
+  - react-native-netinfo (11.4.1):
+    - React-Core
   - react-native-quick-base64 (2.2.1):
     - React-Core
   - react-native-quick-crypto (0.7.17):
@@ -2987,6 +2989,7 @@ DEPENDENCIES:
   - "react-native-document-picker (from `../node_modules/@react-native-documents/picker`)"
   - react-native-get-random-values (from `../node_modules/react-native-get-random-values`)
   - react-native-keyboard-controller (from `../node_modules/react-native-keyboard-controller`)
+  - "react-native-netinfo (from `../node_modules/@react-native-community/netinfo`)"
   - react-native-quick-base64 (from `../node_modules/react-native-quick-base64`)
   - react-native-quick-crypto (from `../node_modules/react-native-quick-crypto`)
   - react-native-safe-area-context (from `../node_modules/react-native-safe-area-context`)
@@ -3157,6 +3160,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-get-random-values"
   react-native-keyboard-controller:
     :path: "../node_modules/react-native-keyboard-controller"
+  react-native-netinfo:
+    :path: "../node_modules/@react-native-community/netinfo"
   react-native-quick-base64:
     :path: "../node_modules/react-native-quick-base64"
   react-native-quick-crypto:
@@ -3318,6 +3323,7 @@ SPEC CHECKSUMS:
   react-native-document-picker: 106937b5c0130a6e510ad3f9044c1cd0ee698353
   react-native-get-random-values: d16467cf726c618e9c7a8c3c39c31faa2244bbba
   react-native-keyboard-controller: 135293785904d151bae4da1d17498a3763e67397
+  react-native-netinfo: cec9c4e86083cb5b6aba0e0711f563e2fbbff187
   react-native-quick-base64: 7b7f689c9b7b4d40916bf5d27e211db1040abac5
   react-native-quick-crypto: 47e847b16ce5d9e6db97b637a63a4b90cbf8c379
   react-native-safe-area-context: 1253cc163c459494057aaae3e8c02fcdad674f0d

@@ -63,6 +63,10 @@ import {
 import NetworkManager from "../../../res/Network/NetworkManager";
 import useStore from "../../zustand/store";
 import { useChatUpload } from "../../../res/hooks/useChatUpload";
+import useNetworkStatus from "../../../res/hooks/useNetworkStatus";
+
+let messagesList: any[] = [];
+
 interface Message {
   senderId: string;
   message: string;
@@ -71,6 +75,7 @@ interface Message {
   senderDetails?: any;
   createdAt?: string;
   isSendByUser?: boolean;
+  localId?: string;
 }
 
 type ChatListItem =
@@ -89,7 +94,7 @@ const dummyMessages: Message[] = [
 
 const ChatMessages = (props: any) => {
   Logger.log("route", props?.route?.params);
-  const { name, image, onlineStatus } =
+  const { name, image, onlineStatus, groupName } =
     props?.route?.params?.participantDetails;
   const roomId = props?.route?.params?.item?._id;
   const [chatKey, setChatKey] = useState<any>();
@@ -102,13 +107,76 @@ const ChatMessages = (props: any) => {
   const flatListRef = useRef<FlatList>(null);
   const socketRef = useRef<Socket | null>(null);
   const [isSocketConnected, setIsSocketConnected] = useState(false);
+  const isConnected = useNetworkStatus();
+  Logger.log("isConnected", isConnected);
+  const pendingMessagesRef = useRef<ChatListItem[]>([]);
+  const messagesRef = useRef<ChatListItem[]>([]);
 
   useEffect(() => {
-    const socket = initSocket(`${SOCKET_URL}?userId=${user?._id}`);
-    socketRef.current = socket;
+    if (isConnected && pendingMessagesRef.current.length > 0) {
+      setIsSocketConnected(false);
+      _socketConnect();
+      pendingMessagesRef.current.forEach((msg) => {
+        if (msg.type === "message" && msg.message.localId) {
+          updateMessageStatus(msg, msg.message.localId, "sent");
+        }
+      });
+      pendingMessagesRef.current = [];
+    }
+  }, [isConnected]);
 
+  const updateMessageStatus = (
+    localMessage: ChatListItem,
+    localId: string,
+    status: string
+  ) => {
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.type === "message" && msg.message.localId === localId
+          ? { ...msg, message: { ...msg.message, read_status: status } }
+          : msg
+      )
+    );
+    socketRef.current?.emit("send_messages", localMessage);
+  };
+
+  useEffect(() => {
+    messagesList = [];
+    _socketConnect();
     _getChatKey(props?.route?.params?.item?.roomDetails?.chat_encryptedId);
     _getMessages();
+
+    return () => {
+      const LeaveRoom = {
+        roomId: roomId,
+        roomType: props?.route?.params?.isGroup ? "group" : "one-to-one",
+      };
+      socketRef.current?.emit("leaveRoom", LeaveRoom);
+      disconnectSocket();
+    };
+  }, []);
+  const handleReceiveMessage = (data: any) => {
+    const seen_data = {
+      roomId: data?.roomId,
+      messageId: data?.uniqueId,
+      send_timeStamp: data?.send_timeStamp,
+    };
+    socketRef.current?.emit("messageSeen", seen_data);
+    console.log("receive_messages", data);
+    setMessages((prev) => [...prev, { type: "message", message: data }]);
+    // const msg = messagesList.find((m) => m.message.localId === data?.localId);
+    // Logger.log("msg", msg);
+    // console.log("Before update →", messagesRef.current);
+    // updateMessages(data?.localId, "seen", data);
+    // console.log("After update →", messagesRef.current);
+    // addMessage({ type: "message", message: data });
+
+    // //setMessages((prev) => [...prev, { type: "message", message: data }]);
+    _scrollToBottom();
+  };
+  const _socketConnect = () => {
+    const socket = initSocket(`${SOCKET_URL}?userId=${user?._id}`);
+    socketRef.current = socket;
     if (!isSocketConnected) {
       socket.on("connect", () => {
         Logger.log("Socket connected!");
@@ -124,29 +192,32 @@ const ChatMessages = (props: any) => {
     });
     const data = {
       roomId: roomId,
-      roomType: "one-to-one",
+      roomType: props?.routes?.params?.isGroup ? "group" : "one-to-one",
     };
     socket.emit("join_room", data);
+    socketRef.current?.on("receive_messages", handleReceiveMessage);
+  };
 
-    const handleReceiveMessage = (data: Message) => {
-      console.log("receive_messages", data);
-      setMessages((prev) => [...prev, { type: "message", message: data }]);
-      _scrollToBottom();
-    };
+  const addMessage = (newMessage: ChatListItem) => {
+    const updated = [...messagesRef.current, newMessage];
+    syncMessages(updated);
+  };
+  const syncMessages = (newMessages: any[]) => {
+    messagesRef.current = newMessages;
 
-    socket.on("receive_messages", handleReceiveMessage);
-    socket.on("user_deleted", (data) => {
-      Logger.log("user_deleted", data);
-    });
-    return () => {
-      const LeaveRoom = {
-        roomId: roomId,
-        roomType: "one-to-one",
-      };
-      socket.emit("leaveRoom", LeaveRoom);
-      disconnectSocket();
-    };
-  }, []);
+    setMessages(newMessages);
+  };
+
+  const updateMessages = (localId: string, status: string, data: any) => {
+    Logger.log("messageRef", messagesRef?.current);
+    const updated = messagesRef.current.map((msg) =>
+      msg.type === "message" && msg.message.localId === localId
+        ? { ...msg, message: { ...msg.message, read_status: "seen" } }
+        : msg
+    );
+    Logger.log("updated", updated);
+    syncMessages(updated);
+  };
 
   const _getChatKey = async (encryptedId: string) => {
     try {
@@ -176,11 +247,15 @@ const ChatMessages = (props: any) => {
 
           group.messages.forEach((msg: Message) => {
             flattened.push({ type: "message", message: msg });
+            messagesList.push({ type: "message", message: msg });
           });
         });
+        //messagesRef.current = flattened;
 
         setMessages(flattened);
-        _scrollToBottom();
+        setTimeout(() => {
+          flatListRef?.current?.scrollToEnd({ animated: true });
+        }, 1000);
 
         //setMessages(response?.data[0]?.messages);
       }
@@ -277,6 +352,8 @@ const ChatMessages = (props: any) => {
     }
   };
 
+  const generateLocalId = () =>
+    `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const sendMessage = (text: string) => {
     if (text.trim()) {
       const encryptedMessage = encrypt(text, chatKey);
@@ -289,50 +366,60 @@ const ChatMessages = (props: any) => {
         message: encryptedMessage,
         messageType: "text", // text,image,video,voice, doc, sticker
         send_timeStamp: Math.floor(Date.now() / 1000), // In seconds
+        read_status: isConnected ? "sent" : "pending",
       };
-      Logger.log("send_message", newMessage);
-      socketRef.current?.emit("send_messages", newMessage);
 
-      // const newMessage: Message = {
-      //   id: Date.now(),
-      //   type: "text",
-      //   text: text.trim(),
-      //   image: "",
-      //   isSent: true,
-      //   timestamp: new Date().toLocaleTimeString("en-US", {
-      //     hour: "2-digit",
-      //     minute: "2-digit",
-      //     hour12: false,
-      //   }),
-      // };
+      if (isConnected) {
+        newMessage.localId = generateLocalId();
+        // messagesList.push({ type: "message", message: newMessage });
+        // console.log("Before send → messagesRef", messagesList);
+        // addMessage({ type: "message", message: newMessage });
+        // console.log("After send → messagesRef", messagesList);
 
-      //setMessages((prev) => [newMessage, ...prev]);
-      setMessages((prev) => [
-        ...prev,
-        { type: "message", message: newMessage },
-      ]);
+        //syncMessages(messagesRef.current);
+        // const updated = [
+        //   ...messagesRef.current,
+        //   { type: "message", message: newMessage },
+        // ];
+        // syncMessages(updated);
+
+        //addMessage({ type: "message", message: newMessage });
+        //setMessages([...messages, { type: "message", message: newMessage }]);
+        setMessages((prev) => [
+          ...prev,
+          { type: "message", message: newMessage },
+        ]);
+
+        socketRef.current?.emit("send_messages", newMessage);
+      } else {
+        newMessage.localId = generateLocalId();
+        setMessages((prev) => [
+          ...prev,
+          { type: "message", message: newMessage },
+        ]);
+        pendingMessagesRef.current.push({
+          type: "message",
+          message: newMessage,
+        });
+      }
+
       _scrollToBottom();
     }
   };
 
-  // const renderMessage = ({ item }: { item: Message }) => (
-  //   <RenderMessages item={item} />
-  // );
-
   const _scrollToBottom = () => {
-    if (messages?.length > 0) {
-      flatListRef.current?.scrollToIndex({
-        index: messages.length - 1,
-        animated: true,
-      });
-    }
+    setTimeout(() => {
+      flatListRef?.current?.scrollToEnd({ animated: true });
+    }, 1000);
   };
 
   const renderMessage = ({
     item,
   }: {
     item: { type: "message"; message: Message } | { type: "date"; _id: string };
-  }) => <RenderMessages item={item} chatKey={chatKey} />;
+  }) => (
+    <RenderMessages item={item} chatKey={chatKey} isConnected={isConnected} />
+  );
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
       <ImageBackground
@@ -345,10 +432,13 @@ const ChatMessages = (props: any) => {
         }}
       >
         <ChatHeader
+          navigation={navigation}
+          groupId={roomId}
           onPressBack={() => navigation.goBack()}
-          name={name}
+          name={props?.route?.params?.isGroup ? groupName : name}
           onlineStatus={onlineStatus}
           profileImage={image}
+          isGroup={props?.route?.params?.isGroup}
         />
         <KeyboardAvoidingView
           behavior="padding"
@@ -366,7 +456,7 @@ const ChatMessages = (props: any) => {
             />
           </AppView>
           <ChatTextInput
-            onFocus={() => _scrollToBottom()}
+            //onFocus={() => _scrollToBottom()}
             sendMessage={sendMessage}
             handleImagePickedVideo={handleImagePickedVideo}
             handleImagePicked={handleImagePicked}

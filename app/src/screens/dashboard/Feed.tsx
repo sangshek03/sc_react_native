@@ -54,6 +54,7 @@ const Feed = () => {
       <AppList
         data={feedList}
         renderItem={_renderItem}
+        contentContainerStyle={{ paddingVertical: 20 }}
         ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}
       />
     </AppView>

@@ -8,6 +8,7 @@ import { RouteNames } from "./routenames";
 import SignUpDetails from "../../src/screens/auth/SignupDetails";
 import OnboardingScreen from "../../src/screens/onboarding";
 import ErrorScreen from "../Network/ErrorScreen";
+import useStore from "../../src/zustand/store";
 
 // Define the type for the stack navigator parameters
 export type AuthStackParamList = {
@@ -24,9 +25,10 @@ export type AuthStackParamList = {
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 const AuthNavigator: React.FC = () => {
+  const { initialRouteName } = useStore();
   return (
     <Stack.Navigator
-      //initialRouteName={RouteNames.signupdetails}
+      initialRouteName={initialRouteName}
       screenOptions={{
         headerShown: false,
         animation: "slide_from_right",

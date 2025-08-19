@@ -7,6 +7,7 @@ import {
   SafeAreaView,
   TextInput,
   TouchableOpacity,
+  Pressable,
 } from "react-native";
 import Skeleton from "react-native-reanimated-skeleton";
 import {
@@ -41,15 +42,25 @@ import StartContact from "../../../res/assets/svg/startcontact.svg";
 import InviteVia from "../../../res/assets/svg/invitevia.svg";
 import SheetLine from "../../../res/assets/svg/sheetLine.svg";
 import { RouteNames } from "../../../res/navigation/routenames";
+import ThreeDot from "../../../res/assets/svg/threedot.svg";
+import Tooltip, { Placement } from "react-native-tooltip-2";
+import Feed from "./Feed";
 
 const HomeScreen: React.FC = ({ navigation }: any) => {
   //const navigation = useNavigation();
-  const { isLoading, setLoading, setAllChat, allchat, user, clearAllChat } =
-    useStore();
+  const {
+    isLoading,
+    setLoading,
+    setAllChat,
+    allchat,
+    user,
+    clearAllChat,
+    tabIndex,
+  } = useStore();
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
   const [bottomSheetVisible, setBottomSheetVisible] = React.useState(false);
-
+  const [toolTipVisible, setToolTipVisible] = React.useState(false);
   useFocusEffect(
     React.useCallback(() => {
       saveMasterKey();
@@ -87,10 +98,40 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           <AppText style={{ ...apptheme.h24_600, color: theme.themeColor }}>
             {t("hiastro")}
           </AppText>
-          <Notification />
+          <AppView isRow>
+            <Notification />
+            {tabIndex == 1 && (
+              <Tooltip
+                isVisible={toolTipVisible}
+                contentStyle={{ width: 156, borderRadius: 5 }}
+                content={
+                  <TouchableOpacity
+                    onPress={() => {
+                      navigation.navigate(RouteNames.createGroup);
+                      setToolTipVisible(false);
+                    }}
+                  >
+                    <AppText>{"Create New Group"}</AppText>
+                  </TouchableOpacity>
+                }
+                placement={Placement.BOTTOM}
+                onClose={() => setToolTipVisible(false)}
+              >
+                <Pressable
+                  style={{}}
+                  onPress={() => {
+                    setToolTipVisible(true);
+                  }}
+                >
+                  <ThreeDot style={{ marginLeft: 10 }} />
+                </Pressable>
+              </Tooltip>
+            )}
+          </AppView>
         </AppView>
         <HomerSearchBar />
         <CustomTopTabView navigation={navigation} chatData={allchat} />
+
         {user && user?.loginKey == 2 ? null : (
           <TouchableOpacity
             style={{
@@ -103,7 +144,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
             }}
             onPress={() => setBottomSheetVisible(true)}
           >
-            <NewMessageIcon />
+            {tabIndex == 1 ? null : <NewMessageIcon />}
           </TouchableOpacity>
         )}
         <BottomSheet

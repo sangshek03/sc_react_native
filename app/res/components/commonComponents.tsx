@@ -233,6 +233,7 @@ interface AppListProps {
   onEndReachedThreshold?: number;
   renderItem: ListRenderItem<any> | SectionListRenderItem<any>;
   sections?: readonly SectionListData<any, DefaultSectionT>[];
+  ListFooterComponent?: React.ComponentType<any>;
 }
 
 type AppListRef = FlatList | SectionList<any>;
@@ -252,6 +253,7 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
       onEndReachedThreshold,
       sections,
       renderItem,
+      ListFooterComponent,
       ...props
     },
     ref
@@ -280,6 +282,7 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
         keyExtractor: _keyExtractor,
         getItemLayout,
         renderItem: renderItem as SectionListRenderItem<any>,
+        ListFooterComponent,
       };
 
       return (
@@ -306,6 +309,7 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
       keyExtractor: _keyExtractor,
       renderItem: renderItem as ListRenderItem<any>,
       ItemSeparatorComponent,
+      ListFooterComponent,
     };
 
     return (

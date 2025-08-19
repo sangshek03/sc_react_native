@@ -25,6 +25,7 @@ import Line from "../../../res/assets/svg/Line.svg";
 import Notification from "../../../res/assets/svg/notification.svg";
 import OFF from "../../../res/assets/svg/off.svg";
 import ON from "../../../res/assets/svg/on.svg";
+import useStore from "../../zustand/store";
 const menuItems = [
   {
     title: "Invite a Friend",
@@ -45,6 +46,7 @@ const menuItems = [
 const SettingScreen = () => {
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
+  const { setInitialRouteName } = useStore();
 
   const _logout = async () => {
     try {
@@ -55,6 +57,7 @@ const SettingScreen = () => {
       );
       Logger.log("logout res", res);
       if (res != undefined) {
+        setInitialRouteName(RouteNames.login);
         removeData(asyncStorageKey.access_token);
         removeData(asyncStorageKey.refresh_token);
         NetworkManager.networkManagerInstance!.token = null;

@@ -61,29 +61,27 @@ const SignUpScreen = ({ navigation }: any) => {
       countryCode: "91",
       phoneNumber: data.phoneNumber,
     };
-    navigation.navigate(RouteNames.otp, {
-      phoneNumber: data.phoneNumber,
-    });
-    // try {
-    //   const res = await NetworkManager.networkManagerInstance?.get(
-    //     addQueryParamsToUrl(CHECKUSER, params),
-    //     undefined,
-    //     true
-    //   );
-    //   Logger.log("check user res", res);
-    //   if (res != undefined) {
-    //     if (res?.userExists) {
-    //       Alert.alert("Already an account exists with this number");
-    //     } else {
-    //       navigation.navigate(RouteNames.otp, {
-    //         phoneNumber: data.phoneNumber,
-    //       });
-    //       //sendOTP(data.phoneNumber);
-    //     }
-    //   }
-    // } catch (error) {
-    //   Logger.log("error", error);
-    // }
+
+    try {
+      const res = await NetworkManager.networkManagerInstance?.get(
+        addQueryParamsToUrl(CHECKUSER, params),
+        undefined,
+        true
+      );
+      Logger.log("check user res", res);
+      if (res != undefined) {
+        if (res?.userExists) {
+          Alert.alert("Already an account exists with this number");
+        } else {
+          navigation.navigate(RouteNames.otp, {
+            phoneNumber: data.phoneNumber,
+          });
+          //sendOTP(data.phoneNumber);
+        }
+      }
+    } catch (error) {
+      Logger.log("error", error);
+    }
   };
 
   return (

@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ImageBackground,
+  Keyboard,
 } from "react-native";
 import {
   AppBackgroundImage,
@@ -309,7 +310,10 @@ const SignUpDetails = ({ navigation, route }: any) => {
         </KeyboardAwareScrollView>
         <ImagePickerBottomSheet
           visible={isImagePickerVisible}
-          onClose={() => setIsImagePickerVisible(false)}
+          onClose={() => {
+            setIsImagePickerVisible(false);
+            Keyboard.dismiss();
+          }}
           onImagePicked={handleImagePicked}
         />
       </AppView>

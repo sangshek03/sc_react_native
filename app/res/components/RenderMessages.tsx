@@ -9,7 +9,7 @@ import {
 } from "./commonComponents";
 import { apptheme } from "../Theme/theme";
 import Utility, { decrypt, decryptChatMessage } from "../../src/utils/Utility";
-import { downlaodIcon } from "../assets/Assets";
+import { clockIcon, downlaodIcon } from "../assets/Assets";
 import SingleTick from "../assets/svg/singletick.svg";
 import DoubleTick from "../assets/svg/doubletick.svg";
 import { ThemeContext } from "../Theme/ThemeContext";
@@ -17,12 +17,15 @@ import useStore from "../../src/zustand/store";
 import { ASSET_URL } from "../Network/URL";
 import { isAndroid, Logger } from "../Helper";
 import moment from "moment";
+import useNetworkStatus from "../hooks/useNetworkStatus";
 interface Message {
   senderId: string;
   message: string;
   messageType: string;
   send_timeStamp: number;
   senderDetails?: any;
+  read_status?: string;
+  readStatus?: boolean;
 }
 
 // interface RenderMessagesProps {
@@ -31,6 +34,7 @@ interface Message {
 interface RenderMessagesProps {
   item: { type: "date"; _id: string } | { type: "message"; message: Message };
   chatKey?: string;
+  isConnected?: boolean;
 }
 // const RenderMessages: React.FC<RenderMessagesProps> = ({ item }) => {
 //   Logger.log("item", item);
@@ -142,7 +146,11 @@ export const formatChatDate = (dateStr: string): string => {
 
   return inputDate.format("DD MMM YYYY"); // e.g., 05 Aug 2025
 };
-const RenderMessages: React.FC<RenderMessagesProps> = ({ item, chatKey }) => {
+const RenderMessages: React.FC<RenderMessagesProps> = ({
+  item,
+  chatKey,
+  isConnected,
+}) => {
   const theme = useContext(ThemeContext);
   const { user } = useStore();
 
@@ -156,12 +164,15 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({ item, chatKey }) => {
       </AppView>
     );
   }
-
-  // 🔹 Otherwise, render actual message
   const message = item.message;
   const senderId = message?.senderId ?? message?.senderDetails?.[0]?._id;
   const isImage = message.messageType === "image";
-  const chatMessage = decrypt(message.message, chatKey);
+  const chatMessage =
+    message?.messageType == "left"
+      ? ""
+      : message
+      ? decrypt(message?.message ?? item.message, chatKey)
+      : "";
 
   return (
     <AppView style={{ flex: 1 }}>
@@ -176,7 +187,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({ item, chatKey }) => {
             source={{ uri: `${ASSET_URL}${chatMessage}` }}
             style={styles.image}
           />
-          {senderId != user?._id && (
+          {/* {senderId != user?._id && (
             <AppIconTouchable
               style={{
                 position: "absolute",
@@ -196,7 +207,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({ item, chatKey }) => {
                 ...styles.downloadIcon,
               }}
             />
-          )}
+          )} */}
         </AppView>
       ) : (
         <AppView
@@ -241,7 +252,23 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({ item, chatKey }) => {
             hour12: true,
           })}
         </AppText>
-        {/* Add ticks here if needed */}
+        {/* {senderId == user?._id && message?.readStatus && <DoubleTick />}
+        {senderId == user?._id && message.read_status == "pending" ? (
+          <AppIcon
+            source={clockIcon}
+            iconstyle={{ marginLeft: 4, width: 12, height: 12 }}
+          />
+        ) : null}
+        {senderId == user?._id && message.read_status == "sent" && (
+          <SingleTick />
+        )}
+
+        {senderId == user?._id && message.read_status == "delivered" && (
+          <DoubleTick />
+        )}
+        {senderId == user?._id && message.read_status == "seen" && (
+          <DoubleTick />
+        )} */}
       </AppView>
     </AppView>
   );

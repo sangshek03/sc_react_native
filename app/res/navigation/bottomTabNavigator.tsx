@@ -13,6 +13,9 @@ import EditProfile from "../../src/screens/dashboard/EditProfile";
 import Group from "../../src/screens/dashboard/Group";
 import Feed from "../../src/screens/dashboard/Feed";
 import ContactScreen from "../../src/screens/dashboard/ContactScreen";
+import ErrorScreen from "../Network/ErrorScreen";
+import CreateGroup from "../../src/screens/dashboard/CreateGroup";
+import NewGroup from "../../src/screens/dashboard/NewGroup";
 const DashboardStack = createNativeStackNavigator();
 
 export type RootTabParamList = {
@@ -77,6 +80,17 @@ const ParentNavigator = () => {
         component={ContactScreen}
         options={{ headerShown: false }}
       />
+      <DashboardStack.Screen
+        name={RouteNames.createGroup}
+        component={CreateGroup}
+        options={{ headerShown: false }}
+      />
+      <DashboardStack.Screen
+        name={RouteNames.newGroup}
+        component={NewGroup}
+        options={{ headerShown: false }}
+      />
+      <DashboardStack.Screen name={RouteNames.Error} component={ErrorScreen} />
     </DashboardStack.Navigator>
   );
 };

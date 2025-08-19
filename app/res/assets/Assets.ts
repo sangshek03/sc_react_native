@@ -6,3 +6,4 @@ export const homeBG = require("./png/homeBG.png");
 export const searchbarBG = require("./png/searchbarBG.png");
 export const onboarding = require("./png/onboarding.png");
 export const dobIcon = require("./png/birthday.png");
+export const clockIcon = require("./png/clock.png");

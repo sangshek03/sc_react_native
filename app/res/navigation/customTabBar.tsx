@@ -17,9 +17,9 @@ import useStore from "../../src/zustand/store";
 import Group from "../../src/screens/dashboard/Group";
 import Feed from "../../src/screens/dashboard/Feed";
 
-const CustomTabs = ({ navigation }: any) => {
+const CustomTabs = ({ navigation, selectedTabIndex }: any) => {
   const [chatData, setChatData] = useState(null);
-  const { setAllChat } = useStore();
+  const { setAllChat, setTabIndex } = useStore();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
   const { width } = useWindowDimensions();
@@ -34,12 +34,20 @@ const CustomTabs = ({ navigation }: any) => {
       title: "All Chat",
       component: ChatListScreen,
       navigation,
+      selectedTabIndex,
     },
-    { key: "group", title: "Group", component: Group, navigation },
+    {
+      key: "group",
+      title: "Group",
+      component: Group,
+      navigation,
+      selectedTabIndex,
+    },
     // { key: "feed", title: "Feed", component: Feed, navigation },
   ];
   const handleTabPress = (index: number) => {
     setSelectedIndex(index);
+    setTabIndex(index);
     flatListRef.current?.scrollToIndex({ index, animated: true });
   };
 
@@ -72,7 +80,11 @@ const CustomTabs = ({ navigation }: any) => {
     const ScreenComponent = item.component;
     return (
       <View style={{ width }}>
-        <ScreenComponent navigation={item.navigation} chatData={chatData} />
+        <ScreenComponent
+          navigation={item.navigation}
+          chatData={chatData}
+          selectedTabIndex={item.selectedTabIndex}
+        />
       </View>
     );
   };

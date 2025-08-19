@@ -71,7 +71,7 @@ const PasswordOTP = ({
                   },
                   pinCodeTextStyle: {
                     fontFamily: POPPINS_REGULAR,
-                    fontSize: 16,
+                    fontSize: 24,
                   },
                   pinCodeContainerStyle: {
                     width: 50,

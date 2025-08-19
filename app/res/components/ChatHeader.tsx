@@ -8,11 +8,19 @@ import { apptheme } from "../Theme/theme";
 import { ThemeContext } from "../Theme/ThemeContext";
 import { ASSET_URL } from "../Network/URL";
 import ContactIcon from "../assets/svg/contactpic.svg";
+import Tooltip from "react-native-tooltip-2";
+import { RouteNames } from "../navigation/routenames";
+import { Placement } from "react-native-tooltip-2";
+import { useNavigation } from "@react-navigation/native";
+import { Pressable } from "react-native";
 interface ChatHeaderProps {
   name: string;
   profileImage?: string;
   onPressBack?: () => void;
   onlineStatus?: string;
+  isGroup?: boolean;
+  navigation?: any;
+  groupId?: string;
 }
 
 const ChatHeader = ({
@@ -20,8 +28,13 @@ const ChatHeader = ({
   profileImage,
   onPressBack,
   onlineStatus,
+  isGroup,
+  navigation,
+  groupId,
 }: ChatHeaderProps) => {
   const theme = useContext(ThemeContext);
+
+  const [toolTipVisible, setToolTipVisible] = React.useState(false);
   return (
     <AppView isRow style={styles.container}>
       {onPressBack && (
@@ -45,12 +58,57 @@ const ChatHeader = ({
           <AppText style={{ ...apptheme.h15, color: theme.primaryBlack }}>
             {name}
           </AppText>
-          <AppText style={{ ...apptheme.h12_400, color: theme.color8A }}>
-            {onlineStatus ? "Active Now" : ""}
-          </AppText>
+          {isGroup ? (
+            <AppText
+              style={{
+                ...apptheme.h12_400,
+                color: theme.color8A,
+              }}
+            >
+              {"tap here for group info"}
+            </AppText>
+          ) : (
+            <AppText
+              style={{
+                ...apptheme.h12_400,
+                color: onlineStatus ? theme.color8A : "red",
+              }}
+            >
+              {onlineStatus ? "Active Now" : "Offline"}
+            </AppText>
+          )}
         </AppView>
       </AppView>
-      <ThreeDot />
+      {isGroup && (
+        <Tooltip
+          isVisible={toolTipVisible}
+          contentStyle={{ borderRadius: 5 }}
+          content={
+            <TouchableOpacity
+              onPress={() => {
+                navigation.navigate(RouteNames.createGroup, {
+                  fromGroup: true,
+                  groupId,
+                });
+                setToolTipVisible(false);
+              }}
+            >
+              <AppText>{"Add Member"}</AppText>
+            </TouchableOpacity>
+          }
+          placement={Placement.BOTTOM}
+          onClose={() => setToolTipVisible(false)}
+        >
+          <Pressable
+            style={{}}
+            onPress={() => {
+              setToolTipVisible(true);
+            }}
+          >
+            <ThreeDot style={{ marginLeft: 10 }} />
+          </Pressable>
+        </Tooltip>
+      )}
     </AppView>
   );
 };

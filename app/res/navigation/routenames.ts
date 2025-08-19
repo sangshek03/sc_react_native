@@ -10,4 +10,6 @@ export const RouteNames = {
   editprofile: "EditProfile",
   contact: "Contact",
   Error: "Error",
+  createGroup: "createGroup",
+  newGroup: "newGroup",
 } as const;
