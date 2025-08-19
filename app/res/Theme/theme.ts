@@ -180,4 +180,14 @@ export const apptheme = {
     fontSize: 24,
     fontFamily: POPPINS_SEMIBOLD,
   },
+  h20_600: {
+    fontSize: 20,
+    // fontWeight: "600",
+    fontFamily: POPPINS_SEMIBOLD,
+  },
+  h26_700: {
+    fontSize: 20,
+    // fontWeight: "600",
+    fontFamily: POPPINS_SEMIBOLD,
+  },
 };

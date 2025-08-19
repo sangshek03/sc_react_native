@@ -1,0 +1,6 @@
+// Minimal build file to generate Gradle wrapper without configuring the whole project
+
+tasks.register('wrapper', Wrapper) {
+    gradleVersion = '8.14.1'
+    distributionType = Wrapper.DistributionType.BIN
+}

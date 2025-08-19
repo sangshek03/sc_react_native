@@ -108,6 +108,7 @@ export const AppText: React.FC<AppTextProps> = ({
   return (
     <Text
       {...props}
+      
       onPress={onPress}
       style={[
         apptheme.h14,
