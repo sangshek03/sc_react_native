@@ -24,7 +24,7 @@ const PricePlan: React.FC = (props: any) => {
         margin: 16,
         backgroundColor: theme.white,
         borderRadius: 16,
-        borderColor:title === 'Half-Yearly' ? "#8A58F5" : '#E5DFF3',
+        borderColor:title === 'Half-Yearly' ? theme.colorF5 : theme.colorFF3,
         borderWidth: title === 'Half-Yearly' ? 2 :  1,
         shadowColor: theme.black,
         shadowRadius: 16,
@@ -38,7 +38,8 @@ const PricePlan: React.FC = (props: any) => {
                  <AppView isRow style={{alignItems:'center',justifyContent:'space-between'}}>
                     <AppText style={{
                     ...apptheme.h16_400,
-                    color: '#5A3E8C'
+                    paddingTop:10,
+                    color: theme.color8C
                 }}>
                     {t(title)}
                 </AppText>
@@ -47,28 +48,29 @@ const PricePlan: React.FC = (props: any) => {
                  :
                   <AppText style={{
                     ...apptheme.h16_400,
-                    color: '#5A3E8C'
+                    paddingTop:10,
+                    color: theme.color8C
                 }}>
                     {t(title)}
                 </AppText>
             }
             
-            <AppView style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <AppView isRow style={{alignItems: 'center' }}>
                 <AppText style={{
                     ...apptheme.h16_400,
-                    color: '#190C2F'
+                    color: theme.primaryBlack
                 }}>
                     {t('₹')}
                 </AppText>
                 <AppText style={{
                     ...apptheme.h26_700,
-                    color: '#190C2F'
+                    color: theme.primaryBlack
                 }}>
                     {t(` ${price}`)}
                 </AppText>
                 <AppText style={{
                     ...apptheme.h16_400,
-                    color: '#190C2F'
+                    color: theme.primaryBlack
                 }}>
                     {t(` ${timePeriod}`)}
                 </AppText>
@@ -78,7 +80,7 @@ const PricePlan: React.FC = (props: any) => {
                     <PricePlanTick style={{ height: 14, width: 14 }} />
                     <AppText style={{
                         ...apptheme.h14,
-                        color: '##746789',
+                        color: theme.color89,
                         marginLeft: 12
                     }}>
                         {t(item)}
@@ -90,10 +92,10 @@ const PricePlan: React.FC = (props: any) => {
     </AppView>
     {
             title === 'Half-Yearly' ? 
-            <AppView style={{marginLeft:50,marginTop:4,height:26,width:131,backgroundColor:'#32A02C',alignItems:'center',justifyContent:'center',position: "absolute",borderRadius:6}} > 
+            <AppView style={{marginLeft:50,marginTop:4,height:26,width:131,backgroundColor:theme.color2C,alignItems:'center',justifyContent:'center',position: "absolute",borderRadius:6}} > 
             <AppText style={{
                 ...apptheme.h15,
-                color:'#fff'
+                color: theme.white
             }}>
             {t('Recommonded')} 
             </AppText>

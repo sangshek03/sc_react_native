@@ -12,6 +12,9 @@ const useStore = create((set) => ({
   clearAllChat: () => set({ allchat: [] }),
   clearFeedList: () => set({ feedList: [] }),
   setLoading: (isLoading) => set({ isLoading }),
+  subscriptionList:[],
+  setSubscriptionList: (subscriptionList) => set({subscriptionList}),
+  clearSubscriptionList: () => set({subscriptionList:[]})
 }));
 
 export default useStore;

@@ -54,6 +54,9 @@ export const themes = {
     color8A: "#5ECC8A",
     colorBFF: "#FCFBFF",
     colorF1: "#E8E6F1",
+    colorF5:'#8A58F5',
+    colorFF3:'#E5DFF3',
+    color2C: '#32A02C'
   },
   dark: {
     white: "#FFFF",
@@ -72,5 +75,8 @@ export const themes = {
     color8A: "#5ECC8A",
     colorBFF: "#FCFBFF",
     colorF1: "#E8E6F1",
+    colorF5: "#8A58F5",
+    colorFF3:'#E5DFF3',
+    color2C: '#32A02C'
   },
 };
