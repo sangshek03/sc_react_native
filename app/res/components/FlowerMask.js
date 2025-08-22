@@ -1,7 +1,9 @@
-import React from 'react';
-import { View, Image, StyleSheet } from 'react-native';
-import MaskedView from '@react-native-masked-view/masked-view';
-import ProfileHolder from '../assets/svg/profileholder.svg';
+import React from "react";
+import { View, Image, StyleSheet } from "react-native";
+import MaskedView from "@react-native-masked-view/masked-view";
+import ProfileHolder from "../assets/svg/profileholder.svg";
+import { AppFastImage } from "./commonComponents";
+import FastImage from "react-native-fast-image";
 const FlowerMask = ({ imageUri }) => {
   return (
     <MaskedView
@@ -12,7 +14,10 @@ const FlowerMask = ({ imageUri }) => {
         </View>
       }
     >
-      <Image source={{ uri: imageUri }} style={styles.image} />
+      <AppFastImage
+        source={{ uri: imageUri, cache: FastImage.cacheControl.web }}
+        style={styles.image}
+      />
     </MaskedView>
   );
 };
@@ -23,10 +28,10 @@ const styles = StyleSheet.create({
     height: 114,
   },
   maskWrapper: {
-    backgroundColor: 'transparent',
+    backgroundColor: "transparent",
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   image: {
     width: 114,

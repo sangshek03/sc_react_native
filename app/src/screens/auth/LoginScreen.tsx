@@ -197,21 +197,23 @@ const LoginScreen: React.FC<
           text={t("signin")}
           onPress={handleSubmit(onSubmit)}
         />
-        <AppView
-          isRow
-          style={{ marginTop: phoneWidth * 0.1, alignSelf: "center" }}
-        >
-          <AppText style={{ ...apptheme.h16_400, color: theme.primaryBlack }}>
-            {t("donthaveaccount") + " "}
-          </AppText>
-          <TouchableOpacity
-            onPress={() => navigation.navigate(RouteNames.signup)}
+        {storePhoneNumber ? null : (
+          <AppView
+            isRow
+            style={{ marginTop: phoneWidth * 0.1, alignSelf: "center" }}
           >
-            <AppText style={{ ...apptheme.h16_600, color: theme.themeColor }}>
-              {t("signup").toUpperCase()}
+            <AppText style={{ ...apptheme.h16_400, color: theme.primaryBlack }}>
+              {t("donthaveaccount") + " "}
             </AppText>
-          </TouchableOpacity>
-        </AppView>
+            <TouchableOpacity
+              onPress={() => navigation.navigate(RouteNames.signup)}
+            >
+              <AppText style={{ ...apptheme.h16_600, color: theme.themeColor }}>
+                {t("signup").toUpperCase()}
+              </AppText>
+            </TouchableOpacity>
+          </AppView>
+        )}
       </AppView>
     </AppBackgroundImage>
   );

@@ -21,7 +21,13 @@ import { isAndroid, Logger } from "../../../res/Helper";
 import useStore from "../../zustand/store";
 import { Alert } from "react-native";
 import Feed from "./Feed";
-import { decrypt, decryptChatMessage, deriveAesKey } from "../../utils/Utility";
+import {
+  decrypt,
+  decryptChatMessage,
+  deriveAesKey,
+  MasterDecrypt,
+} from "../../utils/Utility";
+import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
 
 const chats = [
   {
@@ -51,21 +57,28 @@ const chats = [
 ];
 
 const ChatListScreen = (props: any) => {
-  const { navigation, chatData } = props;
+  const { navigation, chatData, searchValue } = props;
   const { setAllChat, allchat, user, setUser, clearAllChat } = useStore();
   const [refreshing, setrefreshing] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
+  const { isForeground } = useAppVisibility();
 
   useFocusEffect(
     React.useCallback(() => {
       _getUserDetails();
-    }, [])
+    }, [searchValue])
   );
+
+  useEffect(() => {
+    if (isForeground) {
+      _getContactList();
+    }
+  }, [isForeground]);
 
   const _getContactList = async () => {
     try {
       const response = await NetworkManager.networkManagerInstance?.get(
-        ROOMLIST,
+        `${ROOMLIST}?isGroup=false&search=${searchValue}`,
         undefined,
         false
       );
@@ -87,7 +100,7 @@ const ChatListScreen = (props: any) => {
       const response = await NetworkManager.networkManagerInstance?.get(
         USERDETAILS,
         undefined,
-        true
+        false
       );
       Logger.log("response", response);
       if (response != undefined) {
@@ -103,7 +116,7 @@ const ChatListScreen = (props: any) => {
     const { message_details } = item?.item?.roomDetails || {};
     const { message, lastMessageTime, messageType, unRead_count } =
       message_details || {};
-    const chatKey = deriveAesKey(item?.item?.roomDetails?.chat_encryptedId);
+    const chatKey = MasterDecrypt(item?.item?.roomDetails?.chat_encryptedId);
     const encryptedMessage = message;
     const decryptedMessage =
       messageType == "left"
@@ -111,7 +124,7 @@ const ChatListScreen = (props: any) => {
         : message
         ? decrypt(encryptedMessage, chatKey)
         : "";
-    const { name, image, unreadCount } =
+    const { name, image } =
       item?.item?.roomDetails?.participant_list[0]?.participant_details || {};
     return (
       <ChatListCard
@@ -123,7 +136,9 @@ const ChatListScreen = (props: any) => {
         unreadCount={unRead_count}
         onPress={() =>
           navigation.navigate(RouteNames.chatmessages, {
-            item: item?.item,
+            chat_encryptedId: item?.item?.roomDetails?.chat_encryptedId,
+            roomId: item?.item?._id,
+
             participantDetails:
               item?.item?.roomDetails?.participant_list[0].participant_details,
           })

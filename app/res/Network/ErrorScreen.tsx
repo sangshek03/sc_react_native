@@ -14,15 +14,24 @@ const ErrorScreen: React.FC = () => {
     <View style={styles.container}>
       <Text style={styles.title}>Something Went Wrong</Text>
       <Text style={styles.message}>Please try again later.</Text>
-      <Button title="Retry" onPress={() => navigation.goBack()} />
+      <Button
+        title="Retry"
+        color={"#6C4AB6"}
+        onPress={() => navigation.goBack()}
+      />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: "center", alignItems: "center" },
-  title: { fontSize: 20, fontWeight: "bold", marginBottom: 10 },
-  message: { fontSize: 14, textAlign: "center", marginBottom: 20 },
+  title: { fontSize: 20, fontWeight: "bold", marginBottom: 10, color: "black" },
+  message: {
+    fontSize: 14,
+    textAlign: "center",
+    marginBottom: 20,
+    color: "black",
+  },
 });
 
 export default ErrorScreen;

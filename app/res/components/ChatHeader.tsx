@@ -13,6 +13,8 @@ import { RouteNames } from "../navigation/routenames";
 import { Placement } from "react-native-tooltip-2";
 import { useNavigation } from "@react-navigation/native";
 import { Pressable } from "react-native";
+import useStore from "../../src/zustand/store";
+import FastImage from "react-native-fast-image";
 interface ChatHeaderProps {
   name: string;
   profileImage?: string;
@@ -21,6 +23,8 @@ interface ChatHeaderProps {
   isGroup?: boolean;
   navigation?: any;
   groupId?: string;
+  roomDetails?: any;
+  creaded_by?: string;
 }
 
 const ChatHeader = ({
@@ -31,9 +35,11 @@ const ChatHeader = ({
   isGroup,
   navigation,
   groupId,
+  roomDetails,
+  creaded_by,
 }: ChatHeaderProps) => {
   const theme = useContext(ThemeContext);
-
+  const { user } = useStore();
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
   return (
     <AppView isRow style={styles.container}>
@@ -45,7 +51,12 @@ const ChatHeader = ({
       <AppView isRow style={styles.content}>
         {profileImage ? (
           <AppFastImage
-            source={{ uri: `${ASSET_URL}/${profileImage}` }}
+            source={{
+              uri: profileImage?.startsWith("/")
+                ? `${ASSET_URL}${profileImage}`
+                : `${ASSET_URL}/${profileImage}`,
+              cache: FastImage.cacheControl.web,
+            }}
             style={styles.profileImage}
             resizeMode="cover"
           />
@@ -54,7 +65,22 @@ const ChatHeader = ({
             <ContactIcon />
           </AppView>
         )}
-        <AppView style={styles.nameContainer}>
+        <TouchableOpacity
+          style={styles.nameContainer}
+          onPress={() => {
+            if (isGroup) {
+              navigation.navigate(RouteNames.groupDetails, {
+                roomDetails,
+                groupId,
+              });
+            } else {
+              navigation.navigate(RouteNames.userchatdetails, {
+                roomDetails,
+                groupId,
+              });
+            }
+          }}
+        >
           <AppText style={{ ...apptheme.h15, color: theme.primaryBlack }}>
             {name}
           </AppText>
@@ -62,7 +88,7 @@ const ChatHeader = ({
             <AppText
               style={{
                 ...apptheme.h12_400,
-                color: theme.color8A,
+                color: theme.color9B,
               }}
             >
               {"tap here for group info"}
@@ -77,9 +103,9 @@ const ChatHeader = ({
               {onlineStatus ? "Active Now" : "Offline"}
             </AppText>
           )}
-        </AppView>
+        </TouchableOpacity>
       </AppView>
-      {isGroup && (
+      {isGroup && user?._id == creaded_by && (
         <Tooltip
           isVisible={toolTipVisible}
           contentStyle={{ borderRadius: 5 }}

@@ -1,17 +1,25 @@
-import { ImageBackground, StyleSheet, Text, View } from "react-native";
+import {
+  ImageBackground,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import React from "react";
 import { AppView } from "./commonComponents";
 import { searchbarBG } from "../assets/Assets";
 import { phoneWidth } from "../Helper";
 import { apptheme } from "../Theme/theme";
 import { isAndroid } from "../Helper";
-import { TextInput } from "react-native";
+import { TextInput, Keyboard } from "react-native";
 import { ThemeContext } from "../Theme/ThemeContext";
 import { useContext } from "react";
 import Search from "../assets/svg/search.svg";
 
-const HomerSearchBar = () => {
+const HomerSearchBar = (props: any) => {
+  const { onChangeText, value, onPressSearch } = props;
   const theme = useContext(ThemeContext);
+  const searchInputRef = React.useRef<TextInput>(null);
   return (
     <AppView style={{ alignSelf: "center", marginTop: 10 }}>
       <ImageBackground
@@ -25,6 +33,7 @@ const HomerSearchBar = () => {
         }}
       >
         <TextInput
+          ref={searchInputRef}
           cursorColor={theme.themeColor}
           placeholderTextColor={theme.color89}
           placeholder="Search here"
@@ -36,8 +45,17 @@ const HomerSearchBar = () => {
             height: 70,
             //marginTop: isAndroid ? 5 : 0,
           }}
+          onChangeText={onChangeText}
+          value={value}
         />
-        <Search style={{ marginRight: 12 }} />
+        <TouchableOpacity
+          onPress={() => {
+            searchInputRef.current?.focus();
+            if (onPressSearch) onPressSearch();
+          }}
+        >
+          <Search style={{ marginRight: 12 }} />
+        </TouchableOpacity>
       </ImageBackground>
     </AppView>
   );

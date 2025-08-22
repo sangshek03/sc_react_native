@@ -157,6 +157,38 @@ export default class NetworkManager {
     }
   }
 
+  async multipartPut(
+    url: string,
+    body: any,
+    showProgressBar: boolean = false,
+    config: AxiosConfig = {}
+  ): Promise<any> {
+    Logger.log("multipartPost", BASE_URL, url, body);
+    try {
+      if (showProgressBar) {
+        this.progressBarRequest(true);
+      }
+
+      const token = this.getToken();
+      const latestConfig = {
+        headers: {
+          "Content-Type": "multipart/form-data",
+          Authorization: NetworkManager.networkManagerInstance?.token,
+          deviceToken: keys.fcmtoken,
+        },
+      };
+      Logger.log("latestConfig", latestConfig);
+      const response = await NetworkManager.axios.put(url, body, latestConfig);
+      console.log("Post type", url, body, response);
+      this.progressBarRequest(false);
+      return response.data;
+    } catch (error) {
+      this.progressBarRequest(false);
+      console.log("api error", error);
+      this.handleErrors(error as NetworkError);
+    }
+  }
+
   async put(
     url: string,
     body: any,

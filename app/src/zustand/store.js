@@ -1,6 +1,9 @@
 import { create } from "zustand";
 
 const useStore = create((set) => ({
+  isOnboardingCompleted: false,
+  setIsOnboardingCompleted: (isOnboardingCompleted) =>
+    set({ isOnboardingCompleted }),
   initialRouteName: "onboarding",
   setInitialRouteName: (initialRouteName) => set({ initialRouteName }),
   user: null, // { name: string, email: string, ... }
@@ -16,8 +19,11 @@ const useStore = create((set) => ({
   setTabIndex: (tabIndex) => set({ tabIndex }),
   selectedContacts: [],
   setSelectedContacts: (selectedContacts) => set({ selectedContacts }),
+  searchValue: "",
+  setSearchValue: (searchValue) => set({ searchValue }),
   clearUser: () => set({ user: null }),
   clearAllChat: () => set({ allchat: [] }),
+  clearGroupList: () => set({ groupList: [] }),
   clearFeedList: () => set({ feedList: [] }),
   setLoading: (isLoading) => set({ isLoading }),
 }));

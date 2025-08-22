@@ -26,7 +26,9 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthStackParamList } from "../../../res/navigation/authNavigator";
 import Buttonbg from "../../../res/assets/svg/buttonbg.svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
+import useStore from "../../zustand/store";
+import { navigateToScreen } from "../../../res/navigation/rootNavigation";
+import { saveData } from "../../utils/storage";
 const OnboardingScreen: React.FC<
   NativeStackScreenProps<AuthStackParamList, "onboarding">
 > = ({ navigation }) => {
@@ -34,7 +36,7 @@ const OnboardingScreen: React.FC<
   const theme = useContext(ThemeContext);
   const [sliderState, setSliderState] = useState({ currentPage: 0 });
   const width = phoneWidth - 20;
-
+  const { setIsOnboardingCompleted } = useStore();
   const setSliderPage = (event: any) => {
     const { x } = event.nativeEvent.contentOffset;
     const indexOfNextScreen = Math.round(x / width);
@@ -120,7 +122,10 @@ const OnboardingScreen: React.FC<
         ))}
       </AppView>
       <TouchableOpacity
-        onPress={() => navigation.navigate(RouteNames.login)}
+        onPress={() => {
+          saveData("isOnboardingCompleted", true);
+          navigateToScreen(RouteNames.login);
+        }}
         activeOpacity={0.8}
         style={[{ alignSelf: "center", marginBottom: 30 }]}
       >

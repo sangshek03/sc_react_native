@@ -10,15 +10,23 @@ enableScreens(false); // disable optimization to avoid RNCViewPager issues
 import LoaderView from "../res/components/LoaderView";
 import NetworkManager from "../res/Network/NetworkManager";
 import { RouteNames } from "../res/navigation/routenames";
-import { _retrieveData, _storeData, removeData } from "./utils/storage";
+import {
+  _retrieveData,
+  _storeData,
+  getData,
+  removeData,
+} from "./utils/storage";
 import { asyncStorageKey, encryptionKey } from "./utils/constant";
 import { navigationRef, reset } from "../res/navigation/rootNavigation";
 import { Logger } from "../res/Helper";
 import { REGENERATE_ACCESS_TOKEN } from "../res/Network/URL";
 import "react-native-get-random-values";
 import { Buffer } from "buffer";
+import BootSplash from "react-native-bootsplash";
+
 global.Buffer = global.Buffer || Buffer;
 import { atob, btoa } from "react-native-quick-base64";
+import useStore from "./zustand/store";
 global.atob = atob;
 global.btoa = btoa;
 const Stack = createNativeStackNavigator();
@@ -28,9 +36,22 @@ const App = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [showProgressBar, setShowProgressBar] = useState(false);
   const [loginToken, setLoginToken] = useState(null);
-
+  const { setIsOnboardingCompleted } = useStore();
   useEffect(() => {
-    Utility.sharedInstance._checkPermission();
+    getData("isOnboardingCompleted").then((res) => {
+      console.log("isOnboardingCompleted", res);
+      setIsOnboardingCompleted(res);
+    });
+    const init = async () => {
+      // …do multiple sync or async tasks
+    };
+
+    init().finally(async () => {
+      await BootSplash.hide({ fade: true });
+      Utility.sharedInstance._checkPermission();
+      console.log("BootSplash has been hidden successfully");
+    });
+
     getToken();
   }, []);
 

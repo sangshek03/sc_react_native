@@ -90,7 +90,7 @@ export const BottomModal = forwardRef<BottomModalMethods, BottomModalProps>(
 
     return (
       <>
-        {isVisible && (
+        {/* {isVisible && (
           <TouchableOpacity
             style={styles.crossButton}
             onPress={() => {
@@ -100,7 +100,7 @@ export const BottomModal = forwardRef<BottomModalMethods, BottomModalProps>(
           >
             <CrossIcon />
           </TouchableOpacity>
-        )}
+        )} */}
 
         <BottomSheet
           ref={bottomSheetRef}

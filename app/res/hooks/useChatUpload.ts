@@ -5,6 +5,7 @@ import { Logger } from "../Helper";
 import { BASE_URL, PRESIGN_URL } from "../Network/URL";
 import NetworkManager from "../Network/NetworkManager";
 import RNFS from "react-native-fs";
+import Utility from "../../src/utils/Utility";
 
 const BASE_API_URL =
   "https://48a8f7d30696.ngrok-free.app/api/v1/common/list/generatePresignedUrl";
@@ -44,12 +45,14 @@ export const useChatUpload = () => {
       Logger.log("BASE_URL + PRESIGN_URL", BASE_URL + PRESIGN_URL);
       const presignRes = await NetworkManager.networkManagerInstance?.post(
         BASE_URL + PRESIGN_URL,
-        payload
+        payload,
+        false
       );
       Logger.log("presignRes", presignRes);
       const { signedUrl } = presignRes?.pre_signedUrl ?? {};
 
       if (!signedUrl) {
+        Utility.sharedInstance.HOC.showHideProgressBar(false);
         throw new Error("Invalid presigned URL response");
       }
 
@@ -87,14 +90,17 @@ export const useChatUpload = () => {
       let pathAfterCom = baseUrl.split(".com")[1];
       upload_Url = pathAfterCom;
       setUploadedUrl(pathAfterCom);
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
       if (uploadRes?.status === 200) {
       }
       return upload_Url;
     } catch (error: any) {
       console.log("Image Upload Error:", error);
       setUploadError(error.message || "Upload failed");
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
       return null;
     } finally {
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
       setIsUploading(false);
     }
   };

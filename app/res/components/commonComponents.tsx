@@ -654,6 +654,7 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
     try {
       const result = await ImageCropPicker.openCamera({
         mediaType: "photo",
+        cropping: true,
       });
       onImagePicked?.(result);
     } catch (error) {
@@ -666,6 +667,7 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
     try {
       const result = await ImageCropPicker.openPicker({
         mediaType: "photo",
+        cropping: true,
       });
       onImagePicked?.(result);
     } catch (error) {

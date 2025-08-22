@@ -5,6 +5,8 @@
         <!-- Customize your theme here. -->
         <item name="android:statusBarColor">#6C4AB6</item>
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:forceDarkAllowed">false</item>
     </style>
 
 </resources>

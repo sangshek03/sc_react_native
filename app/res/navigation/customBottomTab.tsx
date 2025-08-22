@@ -1,5 +1,5 @@
 // CustomBottomTabs.js
-import React from "react";
+import React, { useContext } from "react";
 import { View, TouchableOpacity, Text, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import HomeActive from "../assets/svg/homeactive.svg";
@@ -12,6 +12,11 @@ import UserActive from "../assets/svg/useractive.svg";
 import UserInactive from "../assets/svg/userinactive.svg";
 import { POPPINS_REGULAR } from "../assets/fonts/fonts";
 import { isAndroid } from "../Helper";
+import useStore from "../../src/zustand/store";
+import { AppView } from "../components/commonComponents";
+import { RouteNames } from "./routenames";
+import { ThemeContext } from "../Theme/ThemeContext";
+import ChatBox from "../assets/svg/chatbox.svg";
 const tabs = [
   { name: "Home", icon: "home-outline" },
   { name: "Offers", icon: "pricetag-outline" },
@@ -21,60 +26,64 @@ const tabs = [
 
 const CustomBottomTabs = ({ state, descriptors, navigation }: any) => {
   const insets = useSafeAreaInsets();
-
+  const { user, tabIndex } = useStore();
+  const theme = useContext(ThemeContext);
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom + 10 }]}>
-      {state.routes.map((route: any, index: any) => {
-        const isFocused = state.index === index;
-        const { options } = descriptors[route.key];
-        const label = options.tabBarLabel ?? route.name;
-        const icon = tabs[index].icon;
+    <>
+      <View style={[styles.container, { paddingBottom: insets.bottom + 10 }]}>
+        {state.routes.map((route: any, index: any) => {
+          const isFocused = state.index === index;
+          const { options } = descriptors[route.key];
+          const label = options.tabBarLabel ?? route.name;
+          const icon = tabs[index].icon;
 
-        const onPress = () => {
-          if (!isFocused) {
-            navigation.navigate(route.name);
-          }
-        };
+          const onPress = () => {
+            if (!isFocused) {
+              navigation.navigate(route.name);
+            }
+          };
 
-        return (
-          <TouchableOpacity
-            key={label}
-            onPress={onPress}
-            style={styles.tabButton}
-            activeOpacity={0.8}
-          >
-            <View style={isFocused ? styles.activeTab : styles.inactiveTab}>
-              {index == 0 ? (
-                isFocused ? (
-                  <HomeActive style={{ marginLeft: 10 }} />
-                ) : (
-                  <HomeInactive style={{ marginLeft: 10 }} />
-                )
-              ) : index == 1 ? (
-                isFocused ? (
-                  <PlanActive style={{ marginLeft: 10 }} />
-                ) : (
-                  <PlanInactive style={{ marginLeft: 10 }} />
-                )
-              ) : index == 2 ? (
-                isFocused ? (
-                  <SettingActive style={{ marginLeft: 10 }} />
-                ) : (
-                  <SettingInactive style={{ marginLeft: 10 }} />
-                )
-              ) : index == 3 ? (
-                isFocused ? (
-                  <UserActive style={{ marginLeft: 10 }} />
-                ) : (
-                  <UserInactive style={{ marginLeft: 10 }} />
-                )
-              ) : null}
-              {isFocused && <Text style={styles.tabText}>{label}</Text>}
-            </View>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
+          return (
+            <TouchableOpacity
+              key={label}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              onPress={onPress}
+              style={styles.tabButton}
+              activeOpacity={0.8}
+            >
+              <View style={isFocused ? styles.activeTab : styles.inactiveTab}>
+                {index == 0 ? (
+                  isFocused ? (
+                    <HomeActive style={{ marginTop: 6 }} />
+                  ) : (
+                    <HomeInactive style={{}} />
+                  )
+                ) : index == 1 ? (
+                  isFocused ? (
+                    <PlanActive style={{ marginTop: 6 }} />
+                  ) : (
+                    <PlanInactive style={{}} />
+                  )
+                ) : index == 2 ? (
+                  isFocused ? (
+                    <SettingActive style={{ marginTop: 6 }} />
+                  ) : (
+                    <SettingInactive style={{}} />
+                  )
+                ) : index == 3 ? (
+                  isFocused ? (
+                    <UserActive style={{ marginTop: 6 }} />
+                  ) : (
+                    <UserInactive style={{}} />
+                  )
+                ) : null}
+                {isFocused && <Text style={styles.tabText}>{label}</Text>}
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </>
   );
 };
 
@@ -94,14 +103,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   activeTab: {
-    flexDirection: "row",
+    //flexDirection: "row",
     backgroundColor: "#6C4AB6",
-    //paddingHorizontal: 12,
-    height: 38,
-    width: 100,
-    borderRadius: 6,
-
+    //padding: 10,
+    height: 55,
+    width: 60,
     alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 6,
   },
   inactiveTab: {
     padding: 8,
@@ -109,10 +118,18 @@ const styles = StyleSheet.create({
   },
   tabText: {
     color: "#FFFFFF",
-    marginLeft: 6,
+    //marginLeft: 6,
     fontSize: 14,
-    top: isAndroid ? 2 : 0,
+
     fontFamily: POPPINS_REGULAR,
+  },
+  chatBox: {
+    width: 50,
+    height: 50,
+    borderRadius: 100,
+
+    justifyContent: "center",
+    alignItems: "center",
   },
 });
 

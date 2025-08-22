@@ -45,7 +45,9 @@ import { RouteNames } from "../../../res/navigation/routenames";
 import ThreeDot from "../../../res/assets/svg/threedot.svg";
 import Tooltip, { Placement } from "react-native-tooltip-2";
 import Feed from "./Feed";
-
+import ChatBox from "../../../res/assets/svg/chatbox.svg";
+import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 const HomeScreen: React.FC = ({ navigation }: any) => {
   //const navigation = useNavigation();
   const {
@@ -54,20 +56,29 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
     setAllChat,
     allchat,
     user,
+    setSearchValue,
+
     clearAllChat,
+    clearGroupList,
     tabIndex,
   } = useStore();
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
   const [bottomSheetVisible, setBottomSheetVisible] = React.useState(false);
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
+  const [searchText, setSearchText] = React.useState("");
+  const { isForeground } = useAppVisibility();
   useFocusEffect(
     React.useCallback(() => {
       saveMasterKey();
       if (user?.loginKey == 2) {
         clearAllChat();
+        clearGroupList();
       }
-    }, [])
+      if (isForeground) {
+        setSearchText("");
+      }
+    }, [isForeground])
   );
 
   useEffect(() => {
@@ -129,23 +140,41 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
             )}
           </AppView>
         </AppView>
-        <HomerSearchBar />
-        <CustomTopTabView navigation={navigation} chatData={allchat} />
+        <HomerSearchBar
+          value={searchText}
+          onChangeText={(text: string) => {
+            Logger.log("text", text);
+            setSearchText(text);
+            setSearchValue(text);
+          }}
+        />
+        <CustomTopTabView
+          navigation={navigation}
+          chatData={allchat}
+          searchValue={searchText}
+        />
 
         {user && user?.loginKey == 2 ? null : (
-          <TouchableOpacity
+          <AppView
             style={{
               position: "absolute",
-              bottom: 20,
-              right: 0,
-              left: 0,
+              bottom: useBottomTabBarHeight() + 50,
+              right: 20,
+              //left: 0,
               justifyContent: "center",
               alignItems: "center",
             }}
-            onPress={() => setBottomSheetVisible(true)}
           >
-            {tabIndex == 1 ? null : <NewMessageIcon />}
-          </TouchableOpacity>
+            {tabIndex == 1 ? null : (
+              <TouchableOpacity
+                activeOpacity={0.5}
+                onPress={() => navigation.navigate(RouteNames.contact)}
+                style={[styles.chatBox, { backgroundColor: theme.themeColor }]}
+              >
+                <ChatBox />
+              </TouchableOpacity>
+            )}
+          </AppView>
         )}
         <BottomSheet
           visible={bottomSheetVisible}
@@ -194,6 +223,14 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 24,
     fontWeight: "bold",
+  },
+  chatBox: {
+    width: 50,
+    height: 50,
+    borderRadius: 100,
+
+    justifyContent: "center",
+    alignItems: "center",
   },
 });
 

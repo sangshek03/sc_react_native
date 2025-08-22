@@ -21,7 +21,13 @@ import { isAndroid, Logger } from "../../../res/Helper";
 import useStore from "../../zustand/store";
 import { Alert } from "react-native";
 import Feed from "./Feed";
-import { decrypt, decryptChatMessage, deriveAesKey } from "../../utils/Utility";
+import {
+  decrypt,
+  decryptChatMessage,
+  deriveAesKey,
+  MasterDecrypt,
+} from "../../utils/Utility";
+import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
 
 const chats = [
   {
@@ -51,29 +57,38 @@ const chats = [
 ];
 
 const Group = (props: any) => {
-  const { navigation, chatData } = props;
+  const { navigation, chatData, searchValue } = props;
   const {
     setAllChat,
     allchat,
     user,
     setUser,
     clearAllChat,
+    clearGroupList,
     setGroupList,
     groupList,
   } = useStore();
   const [refreshing, setrefreshing] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
+  const { isForeground } = useAppVisibility();
 
   useFocusEffect(
     React.useCallback(() => {
+      clearGroupList();
       _getUserDetails();
-    }, [])
+    }, [searchValue])
   );
+
+  useEffect(() => {
+    if (isForeground) {
+      _getContactList();
+    }
+  }, [isForeground]);
 
   const _getContactList = async () => {
     try {
       const response = await NetworkManager.networkManagerInstance?.get(
-        `${ROOMLIST}?isGroup=true`,
+        `${ROOMLIST}?isGroup=true&search=${searchValue}`,
         undefined,
         false
       );
@@ -81,7 +96,8 @@ const Group = (props: any) => {
       if (response != undefined) {
         setGroupList(response?.data?.list);
       } else {
-        clearAllChat();
+        clearGroupList();
+
         setAccessDenied(true);
       }
     } catch (error) {
@@ -95,42 +111,58 @@ const Group = (props: any) => {
       const response = await NetworkManager.networkManagerInstance?.get(
         USERDETAILS,
         undefined,
-        true
+        false
       );
       Logger.log("response", response);
       if (response != undefined) {
         setUser(response?.data);
         _getContactList();
       } else {
+        clearGroupList();
       }
     } catch (error) {
+      clearGroupList();
       Logger.log(error);
     }
   };
 
   const _renderItem = (item: any) => {
     const { message_details } = item?.item?.roomDetails || {};
-    const { message, lastMessageTime, messageType } = message_details || {};
-    const chatKey = deriveAesKey(item?.item?.roomDetails?.chat_encryptedId);
+    const {
+      message,
+      lastMessageTime,
+      messageType,
+      unRead_count,
+      senderId,
+      senderName,
+      actionName,
+    } = message_details || {};
+    const chatKey = MasterDecrypt(item?.item?.roomDetails?.chat_encryptedId);
     const encryptedMessage = message;
     const decryptedMessage =
-      messageType == "left"
-        ? ""
+      messageType == "left" ||
+      messageType == "added" ||
+      messageType == "removed"
+        ? message
         : message
         ? decrypt(encryptedMessage, chatKey)
         : "";
-    const { groupName, image, unreadCount } = item?.item?.roomDetails || {};
+    const { groupName, image } = item?.item?.roomDetails || {};
     return (
       <ChatListCard
         name={groupName}
         lastMessage={decryptedMessage.toString()}
         imageUrl={image}
+        senderId={senderId}
+        senderName={senderName}
+        actionName={actionName}
         time={lastMessageTime}
         messageType={messageType}
-        unreadCount={unreadCount}
+        unreadCount={unRead_count}
         onPress={() =>
           navigation.navigate(RouteNames.chatmessages, {
-            item: item?.item,
+            chat_encryptedId: item?.item?.roomDetails?.chat_encryptedId,
+            roomId: item?.item?._id,
             isGroup: true,
             participantDetails: item?.item?.roomDetails,
           })
@@ -151,7 +183,7 @@ const Group = (props: any) => {
           />
         }
         data={groupList}
-        contentContainerStyle={{ paddingTop: isAndroid ? 2 : 5 }}
+        contentContainerStyle={{ paddingTop: isAndroid ? 10 : 5 }}
         renderItem={_renderItem}
       />
     </AppView>

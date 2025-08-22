@@ -5,6 +5,7 @@ import { Logger } from "../Helper";
 import { BASE_URL, PRESIGN_URL } from "../Network/URL";
 import NetworkManager from "../Network/NetworkManager";
 import RNFS from "react-native-fs";
+import Utility from "../../src/utils/Utility";
 
 const BASE_API_URL =
   "https://48a8f7d30696.ngrok-free.app/api/v1/common/list/generatePresignedUrl";
@@ -19,7 +20,7 @@ interface UploadOptions {
   fileUri: string;
   roomId?: string;
 }
-
+let upload_Url = "";
 export const useUpload = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -52,7 +53,7 @@ export const useUpload = () => {
       if (!signedUrl) {
         throw new Error("Invalid presigned URL response");
       }
-
+      Utility.sharedInstance.HOC.showHideProgressBar(true);
       // const fileData = {
       //   uri: options.fileUri,
       //   type: options.fileType,
@@ -76,25 +77,31 @@ export const useUpload = () => {
       for (let i = 0; i < len; i++) {
         buffer[i] = binary.charCodeAt(i);
       }
-
+      Utility.sharedInstance.HOC.showHideProgressBar(true);
       const uploadRes = await axios.put(signedUrl, buffer, {
         headers: {
           "Content-Type": options.fileType,
         },
       });
       Logger.log("uploadRes", uploadRes);
-      if (uploadRes?.status === 200) {
-        const baseUrl = signedUrl.split("?")[0];
-        let pathAfterCom = baseUrl.split(".com")[1];
+      const baseUrl = signedUrl.split("?")[0];
+      let pathAfterCom = baseUrl.split(".com")[1];
 
-        setUploadedUrl(pathAfterCom);
+      setUploadedUrl(pathAfterCom);
+      upload_Url = pathAfterCom;
+      if (uploadRes?.status === 200) {
+        Utility.sharedInstance.HOC.showHideProgressBar(false);
       }
-      return uploadedUrl;
+      return upload_Url;
     } catch (error: any) {
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
+
       console.log("Image Upload Error:", error);
       setUploadError(error.message || "Upload failed");
       return null;
     } finally {
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
+
       setIsUploading(false);
     }
   };
@@ -104,5 +111,6 @@ export const useUpload = () => {
     isUploading,
     uploadError,
     uploadedUrl,
+    upload_Url,
   };
 };

@@ -35,6 +35,7 @@ import useStore from "../../zustand/store";
 import { useUpload } from "../../../res/hooks/useUpload";
 import moment from "moment";
 import { emailRegex, nameRegex } from "../../utils/constant";
+import Utility from "../../utils/Utility";
 
 interface FormData {
   name: string;
@@ -43,7 +44,7 @@ interface FormData {
 }
 
 const EditProfile = ({ navigation }: any) => {
-  const { setUser, user } = useStore();
+  const { setUser, user, clearUser } = useStore();
   const { name, email, phoneNumber, dob, image } = user || {};
 
   const [backendDob, setBackendDob] = useState("");
@@ -65,8 +66,8 @@ const EditProfile = ({ navigation }: any) => {
   const [isImagePickerVisible, setIsImagePickerVisible] = useState(false);
   const [imageName, setImageName] = useState<string | null>(null);
   const [imageType, setImageType] = useState<string | null>(null);
-
-  const { uploadImage, uploadedUrl } = useUpload();
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const { uploadImage, uploadedUrl, upload_Url } = useUpload();
 
   useEffect(() => {
     if (user) {
@@ -84,7 +85,7 @@ const EditProfile = ({ navigation }: any) => {
       setProfileImage(result.path);
       setImageName(result.filename);
       setImageType(result.mime);
-      await uploadImage({
+      const uploadedPath = await uploadImage({
         fileUri: result.path,
         fileName: result.filename,
         fileType: result.mime,
@@ -92,7 +93,11 @@ const EditProfile = ({ navigation }: any) => {
         type: "profle-image",
         userId: user?._id,
       });
+
+      setImageUrl(uploadedPath);
+      Logger.log("uploadedUrl", uploadedPath, upload_Url);
     }
+
     setIsImagePickerVisible(false);
   };
 
@@ -104,8 +109,8 @@ const EditProfile = ({ navigation }: any) => {
       dob: backendDob,
     };
     // Only add image to params if uploadedUrl is available
-    if (uploadedUrl || image) {
-      params.image = uploadedUrl || image;
+    if (imageUrl || image) {
+      params.image = imageUrl || image;
     }
     try {
       const res = await NetworkManager.networkManagerInstance?.put(
@@ -115,6 +120,7 @@ const EditProfile = ({ navigation }: any) => {
       );
       Logger.log("editprofile res", res);
       if (res != undefined) {
+        Utility.sharedInstance.showToast("Profile updated successfully");
         setUser(res?.data);
         navigation.goBack();
       }
@@ -150,13 +156,7 @@ const EditProfile = ({ navigation }: any) => {
           {profileImage || image ? (
             <>
               <FlowerMask
-                imageUri={
-                  profileImage
-                    ? profileImage
-                    : image.startsWith("/")
-                    ? ASSET_URL + image
-                    : ASSET_URL + `/${image}`
-                }
+                imageUri={profileImage ? profileImage : ASSET_URL + `${image}`}
               />
               <AppView
                 style={{

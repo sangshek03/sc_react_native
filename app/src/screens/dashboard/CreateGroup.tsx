@@ -4,6 +4,7 @@ import {
   TouchableOpacity,
   View,
   ScrollView,
+  PermissionsAndroid,
 } from "react-native";
 import React, { useContext } from "react";
 import {
@@ -18,7 +19,12 @@ import { useNavigation } from "@react-navigation/native";
 import Chatback from "../../../res/assets/svg/chatback.svg";
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
 import { apptheme } from "../../../res/Theme/theme";
-import { isAndroid } from "../../../res/Helper";
+import {
+  getBestNumber,
+  isAndroid,
+  phoneWidth,
+  splitNumber,
+} from "../../../res/Helper";
 import HomerSearchBar from "../../../res/components/HomerSearchBar";
 import ContactIcon from "../../../res/assets/svg/contactpic.svg";
 import { useState } from "react";
@@ -34,12 +40,22 @@ import SelectContact from "../../../res/assets/svg/selectcontact.svg";
 import Continue from "../../../res/assets/svg/continue.svg";
 import { RouteNames } from "../../../res/navigation/routenames";
 import Utility from "../../utils/Utility";
+import Contacts from "react-native-contacts";
+import Arrow from "../../../res/assets/svg/c-arrow-right.svg";
+import useStore from "../../zustand/store";
+
+interface BackendUser {
+  _id: string;
+  name: string;
+  phoneNumber: string;
+  participants_exists: boolean;
+  participants_exists_message?: string;
+}
+
 const CreateGroup = ({ navigation, route }: any) => {
   Logger.log("route", route);
   const theme = useContext(ThemeContext);
-
   const [contacts, setContacts] = useState<any>([]);
-
   useEffect(() => {
     _getContactList();
   }, []);
@@ -56,19 +72,143 @@ const CreateGroup = ({ navigation, route }: any) => {
       );
       Logger.log("contact list response", res);
       if (res != undefined) {
-        const result = res?.data?.list.map((item: any) => {
-          return {
-            ...item,
-            isSelected: false,
-          };
-        });
-        setContacts(result);
+        if (isAndroid) {
+          PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.READ_CONTACTS,
+            {
+              title: "Contacts",
+              message: "This app would like to view your contacts.",
+              buttonPositive: "Please accept bare mortal",
+            }
+          )
+            .then((ress) => {
+              Contacts.getAll()
+                .then((allContacts) => {
+                  const cleaned = allContacts.map((c) => {
+                    const best = getBestNumber(c.phoneNumbers);
+                    const { countryCode, number } = splitNumber(best);
+
+                    return {
+                      id: c.recordID,
+                      name: c.displayName,
+                      countryCode,
+                      number,
+                      thumbnailPath: c.thumbnailPath,
+                    };
+                  });
+                  const uniqueContacts = Array.from(
+                    new Map(
+                      cleaned.map((c) => [c.countryCode + c.number, c])
+                    ).values()
+                  );
+                  const sorted = uniqueContacts.sort((a, b) => {
+                    if (a?.name! < b?.name!) return -1;
+                    if (a?.name! > b?.name!) return 1;
+                    return 0;
+                  });
+
+                  Logger.log("sorted", sorted);
+                  const userMap = new Map<string, BackendUser>(
+                    res?.data?.list?.map((u: any) => [u.phoneNumber, u])
+                  );
+
+                  const registeredContacts = sorted
+                    .map((c: any) => {
+                      const match = userMap.get(c.number);
+                      if (match) {
+                        return {
+                          ...c,
+                          _id: match._id,
+                          sirenName: match.name,
+                          participants_exists: match.participants_exists,
+                          participants_exists_message:
+                            match.participants_exists_message,
+                          isRegistered: true,
+                          isSelected: false,
+                        };
+                      }
+                      return null;
+                    })
+                    .filter(Boolean);
+
+                  Logger.log(registeredContacts);
+                  setContacts(registeredContacts);
+                })
+                .catch((e) => console.log(e));
+            })
+            .catch((error) => {
+              console.error("Permission error: ", error);
+            });
+        } else {
+          Contacts.getAll()
+            .then((allContacts) => {
+              const cleaned = allContacts.map((c) => {
+                const best = getBestNumber(c.phoneNumbers);
+                const { countryCode, number } = splitNumber(best);
+
+                return {
+                  id: c.recordID,
+                  name: c.familyName,
+                  countryCode,
+                  number,
+                  thumbnailPath: c.thumbnailPath,
+                  isSelected: false,
+                };
+              });
+              const uniqueContacts = Array.from(
+                new Map(
+                  cleaned.map((c) => [c.countryCode + c.number, c])
+                ).values()
+              );
+              const sorted = uniqueContacts.sort((a, b) => {
+                if (a?.name! < b?.name!) return -1;
+                if (a?.name! > b?.name!) return 1;
+                return 0;
+              });
+
+              Logger.log("sorted", sorted);
+              const userMap = new Map<string, BackendUser>(
+                res?.data?.list?.map((u: any) => [u.phoneNumber, u])
+              );
+
+              const registeredContacts = sorted
+                .map((c: any) => {
+                  const match = userMap.get(c.number);
+                  if (match) {
+                    return {
+                      ...c,
+                      userId: match._id,
+                      sirenName: match.name,
+                      participants_exists: match.participants_exists,
+                      participants_exists_message:
+                        match.participants_exists_message,
+                      isRegistered: true,
+                      isSelected: false,
+                    };
+                  }
+                  return null;
+                })
+                .filter(Boolean);
+
+              Logger.log(registeredContacts);
+              setContacts(registeredContacts);
+            })
+            .catch((e) => console.log(e));
+        }
+        // const result = res?.data?.list.map((item: any) => {
+        //   return {
+        //     ...item,
+        //     isSelected: false,
+        //   };
+        // });
+        // setAppUsers(res?.data?.list);
       }
     } catch (error) {
       Logger.log("error", error);
     }
   };
   const _selectContact = (item: any) => {
+    Logger.log("item", item);
     if (route?.params?.fromGroup && item.participants_exists) {
       Utility.sharedInstance.showToast(item?.participants_exists_message);
       return;
@@ -86,35 +226,37 @@ const CreateGroup = ({ navigation, route }: any) => {
   };
   const _renderItem = ({ item }: any) => {
     return (
-      <TouchableOpacity
-        onPress={() => _selectContact(item)}
-        style={[
-          styles.contactItem,
-          {
-            opacity:
-              route?.params?.fromGroup && item.participants_exists ? 0.5 : 1,
-          },
-        ]}
-      >
-        <AppView style={{}}>
-          {item.image ? (
-            <AppFastImage
-              source={{ uri: `${ASSET_URL}/${item.image}` }}
-              style={styles.image}
-            />
-          ) : (
-            <AppView style={styles.circle}>
-              <ContactIcon />
+      item.isRegistered && (
+        <TouchableOpacity
+          onPress={() => _selectContact(item)}
+          style={[
+            styles.contactItem,
+            {
+              opacity:
+                route?.params?.fromGroup && item.participants_exists ? 0.5 : 1,
+            },
+          ]}
+        >
+          <AppView style={{}}>
+            {item.image ? (
+              <AppFastImage
+                source={{ uri: `${ASSET_URL}/${item.image}` }}
+                style={styles.image}
+              />
+            ) : (
+              <AppView style={styles.circle}>
+                <ContactIcon />
+              </AppView>
+            )}
+            <AppView style={{ position: "absolute", right: 0, bottom: 0 }}>
+              {item.isSelected && <SelectContact />}
             </AppView>
-          )}
-          <AppView style={{ position: "absolute", right: 0, bottom: 0 }}>
-            {item.isSelected && <SelectContact />}
           </AppView>
-        </AppView>
-        <AppText style={{ ...apptheme.h18, color: theme.primaryBlack }}>
-          {item.name}
-        </AppText>
-      </TouchableOpacity>
+          <AppText style={{ ...apptheme.h18, color: theme.primaryBlack }}>
+            {item.name}
+          </AppText>
+        </TouchableOpacity>
+      )
     );
   };
 
@@ -137,6 +279,17 @@ const CreateGroup = ({ navigation, route }: any) => {
       }
     } catch (error) {
       Logger.log("error", error);
+    }
+  };
+
+  const _searchContact = (text: string) => {
+    if (text == "") {
+      _getContactList();
+    } else {
+      const filteredContacts = contacts.filter((contact: any) => {
+        return contact.name.toLowerCase().includes(text.toLowerCase());
+      });
+      setContacts(filteredContacts);
     }
   };
 
@@ -166,7 +319,7 @@ const CreateGroup = ({ navigation, route }: any) => {
         </AppView>
       </TouchableOpacity>
       <AppView style={{ marginTop: 15 }}>
-        <HomerSearchBar />
+        <HomerSearchBar onChangeText={(text: string) => _searchContact(text)} />
       </AppView>
       <AppList
         data={contacts}
@@ -184,6 +337,7 @@ const CreateGroup = ({ navigation, route }: any) => {
           {route?.params?.fromGroup ? (
             <AppButton
               text="Add"
+              style={{ marginBottom: 20 }}
               onPress={() => {
                 _addParticipants();
               }}
@@ -191,7 +345,10 @@ const CreateGroup = ({ navigation, route }: any) => {
           ) : (
             <TouchableOpacity
               activeOpacity={0.8}
-              style={styles.continueButton}
+              style={[
+                styles.continueButton,
+                { backgroundColor: theme.themeColor },
+              ]}
               onPress={() => {
                 navigation.navigate(RouteNames.newGroup, {
                   selectedContacts: contacts.filter(
@@ -200,7 +357,10 @@ const CreateGroup = ({ navigation, route }: any) => {
                 });
               }}
             >
-              <Continue />
+              <AppText style={{ ...apptheme.h12, color: theme.white }}>
+                {"Continue"}
+              </AppText>
+              <Arrow />
             </TouchableOpacity>
           )}
           {route?.params?.fromGroup ? null : (
@@ -248,10 +408,11 @@ const styles = StyleSheet.create({
   },
   selectedContactsList: {
     paddingVertical: 10,
+    marginBottom: 10,
   },
   selectedContactItem: {
     alignItems: "center",
-    marginRight: 12,
+    // marginRight: 12,
     marginLeft: 12,
     width: 60,
   },
@@ -297,13 +458,24 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   continueButton: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    borderRadius: 17,
     position: "absolute",
-    bottom: 0,
-    zIndex: 999,
+    bottom: phoneWidth * 0.3,
+
     width: 104,
     height: 34,
+    backgroundColor: "red",
     alignSelf: "center",
     alignItems: "center",
-    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 1,
+      height: 1,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    elevation: 2,
   },
 });

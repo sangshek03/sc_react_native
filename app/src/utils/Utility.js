@@ -647,8 +647,8 @@ export async function getMasterKey() {
 
 export function deriveAesKey(chatEncryptId) {
   // HMAC-SHA256(masterKey, chatEncryptId)
-  Logger.log("chatEncryptId", MASTER_KEY);
   const hmac = crypto.createHmac("sha256", Buffer.from(MASTER_KEY, "utf8"));
+  Logger.log("hmac", hmac);
   hmac.update(chatEncryptId);
   return hmac.digest(); // Buffer length 32 (OK for AES-256)
 }
@@ -746,6 +746,15 @@ export function decrypt(encryptedText, key) {
   const [ivHex, encrypted] = encryptedText.split(":");
   const ivBuffer = Buffer.from(ivHex, "hex");
   const decipher = crypto.createDecipheriv("aes-256-cbc", key, ivBuffer);
+  let decrypted = decipher.update(encrypted, "hex", "utf8");
+  decrypted += decipher.final("utf8");
+  return decrypted;
+}
+
+export function MasterDecrypt(encryptedText) {
+  const [ivHex, encrypted] = encryptedText.split(":");
+  const ivBuffer = Buffer.from(ivHex, "hex");
+  const decipher = crypto.createDecipheriv("aes-256-cbc", MASTER_KEY, ivBuffer);
   let decrypted = decipher.update(encrypted, "hex", "utf8");
   decrypted += decipher.final("utf8");
   return decrypted;

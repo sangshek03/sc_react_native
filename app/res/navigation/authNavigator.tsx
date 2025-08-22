@@ -25,10 +25,12 @@ export type AuthStackParamList = {
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 const AuthNavigator: React.FC = () => {
-  const { initialRouteName } = useStore();
+  const { initialRouteName, isOnboardingCompleted } = useStore();
   return (
     <Stack.Navigator
-      initialRouteName={initialRouteName}
+      initialRouteName={
+        isOnboardingCompleted ? RouteNames.login : initialRouteName
+      }
       screenOptions={{
         headerShown: false,
         animation: "slide_from_right",

@@ -171,7 +171,11 @@ export default function OTPScreen({ navigation, route }: any) {
                         autoFocus={index === 0}
                         style={[
                           styles.input,
-                          { backgroundColor: theme.colorFB },
+
+                          {
+                            color: theme.primaryBlack,
+                            backgroundColor: theme.colorFB,
+                          },
                         ]}
                         keyboardType="numeric"
                         maxLength={1}

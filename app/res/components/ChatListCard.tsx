@@ -1,4 +1,4 @@
-import React from "react";
+import React, { cache } from "react";
 import { Image, StyleSheet, TouchableOpacity } from "react-native";
 import { AppFastImage, AppImage, AppText, AppView } from "./commonComponents";
 import { apptheme } from "../Theme/theme";
@@ -6,6 +6,8 @@ import { ASSET_URL } from "../Network/URL";
 import { Logger, phoneWidth } from "../Helper";
 import { defaultProfileImage } from "../assets/Assets";
 import ContactIcon from "../assets/svg/contactpic.svg";
+import FastImage from "react-native-fast-image";
+import useStore from "../../src/zustand/store";
 interface ChatListCardProps {
   name: string;
   lastMessage: string;
@@ -14,6 +16,11 @@ interface ChatListCardProps {
   unreadCount: number;
   onPress: () => void;
   messageType: string;
+  senderId?: string;
+
+  actionName?: string;
+
+  senderName?: string;
 }
 
 const ChatListCard: React.FC<ChatListCardProps> = ({
@@ -24,6 +31,9 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
   unreadCount,
   onPress,
   messageType,
+  senderId,
+  actionName,
+  senderName,
 }) => {
   const message =
     messageType == "text"
@@ -32,13 +42,29 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
       ? "Photo"
       : messageType == "video"
       ? "Video"
+      : messageType == "left" ||
+        messageType == "added" ||
+        messageType == "removed"
+      ? lastMessage
+      : "";
+  const { user } = useStore();
+  const avatarUrl = imageUrl?.startsWith("/")
+    ? ASSET_URL + imageUrl
+    : ASSET_URL + `/${imageUrl}`;
+
+  const LeftName = messageType == "left" ? senderName : "";
+  const you =
+    messageType == "added" || messageType == "removed"
+      ? senderId == user?._id
+        ? "You"
+        : senderName
       : "";
   return (
     <TouchableOpacity onPress={onPress} style={styles.container}>
       <AppView style={styles.imageContainer}>
         {imageUrl ? (
           <AppFastImage
-            source={{ uri: `${ASSET_URL}/${imageUrl}` }}
+            source={{ uri: avatarUrl, cache: FastImage.cacheControl.web }}
             style={styles.avatar}
           />
         ) : (
@@ -63,23 +89,26 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
               {new Date(time * 1000).toLocaleString(undefined, {
                 hour: "2-digit",
                 minute: "2-digit",
-                hour12: true,
+                hour12: false,
               })}
             </AppText>
           )}
         </AppView>
-        {messageType == "left" ? null : (
-          <AppView isRow style={styles.messageContainer}>
-            <AppText style={styles.lastMessage} numberOfLines={1}>
-              {message}
-            </AppText>
-            {unreadCount > 0 && (
-              <AppView style={styles.unreadBadge}>
-                <AppText style={styles.unreadText}>{unreadCount}</AppText>
-              </AppView>
-            )}
-          </AppView>
-        )}
+
+        <AppView isRow style={styles.messageContainer}>
+          <AppText style={styles.lastMessage} numberOfLines={1}>
+            {you
+              ? you + " " + messageType + " " + actionName
+              : LeftName
+              ? LeftName + " " + message
+              : message}
+          </AppText>
+          {unreadCount > 0 && (
+            <AppView style={styles.unreadBadge}>
+              <AppText style={styles.unreadText}>{unreadCount}</AppText>
+            </AppView>
+          )}
+        </AppView>
       </AppView>
     </TouchableOpacity>
   );

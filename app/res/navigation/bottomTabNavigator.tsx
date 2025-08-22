@@ -16,6 +16,10 @@ import ContactScreen from "../../src/screens/dashboard/ContactScreen";
 import ErrorScreen from "../Network/ErrorScreen";
 import CreateGroup from "../../src/screens/dashboard/CreateGroup";
 import NewGroup from "../../src/screens/dashboard/NewGroup";
+import GroupDetails from "../../src/screens/dashboard/GroupDetails";
+import EditGroup from "../../src/screens/dashboard/EditGroup";
+import UserChatDetails from "../../src/screens/dashboard/UserChatDetails";
+import FeedChat from "../../src/screens/dashboard/FeedChat";
 const DashboardStack = createNativeStackNavigator();
 
 export type RootTabParamList = {
@@ -61,6 +65,7 @@ const ParentNavigator = () => {
     <DashboardStack.Navigator
       screenOptions={{
         headerShown: false,
+        animation: "slide_from_right",
       }}
     >
       <DashboardStack.Screen
@@ -88,6 +93,26 @@ const ParentNavigator = () => {
       <DashboardStack.Screen
         name={RouteNames.newGroup}
         component={NewGroup}
+        options={{ headerShown: false }}
+      />
+      <DashboardStack.Screen
+        name={RouteNames.groupDetails}
+        component={GroupDetails}
+        options={{ headerShown: false }}
+      />
+      <DashboardStack.Screen
+        name={RouteNames.editGroup}
+        component={EditGroup}
+        options={{ headerShown: false }}
+      />
+      <DashboardStack.Screen
+        name={RouteNames.userchatdetails}
+        component={UserChatDetails}
+        options={{ headerShown: false }}
+      />
+      <DashboardStack.Screen
+        name={RouteNames.feedChat}
+        component={FeedChat}
         options={{ headerShown: false }}
       />
       <DashboardStack.Screen name={RouteNames.Error} component={ErrorScreen} />

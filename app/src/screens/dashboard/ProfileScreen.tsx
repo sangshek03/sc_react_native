@@ -36,15 +36,19 @@ import useStore from "../../zustand/store";
 
 const ProfileScreen = ({ navigation }: any) => {
   const { control } = useForm();
-  const { setUser, user } = useStore();
+  const { setUser, user, clearUser } = useStore();
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
-  const [profileImage, setProfileImage] = useState<string | null>(null);
   const { name, email, phoneNumber, dob, image } = user || {};
 
-  useEffect(() => {
-    _getUserDetails();
-  }, []);
+  useEffect(() => {}, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      clearUser();
+      _getUserDetails();
+    }, [])
+  );
 
   const _getUserDetails = async () => {
     try {
@@ -84,7 +88,7 @@ const ProfileScreen = ({ navigation }: any) => {
             marginTop: 20,
           }}
         >
-          {image || profileImage ? (
+          {image ? (
             <FlowerMask
               imageUri={
                 image?.startsWith("/")

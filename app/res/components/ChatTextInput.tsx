@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import React, { useContext, useState } from "react";
 import { AppView, ImagePickerBottomSheet } from "./commonComponents";
 import { isAndroid, phoneWidth } from "../Helper";
@@ -40,7 +40,7 @@ const ChatTextInput = (props: any) => {
     }
     setShowAttachmentPicker(false);
   };
-
+  const bottomMargin = isAndroid ? (Platform.Version >= "35" ? 30 : 0) : 30;
   return (
     <AppView
       isRow
@@ -48,7 +48,7 @@ const ChatTextInput = (props: any) => {
         alignItems: "center",
         //alignSelf: "center",
 
-        marginBottom: isAndroid ? 0 : 30,
+        marginBottom: bottomMargin,
         justifyContent: "space-evenly",
       }}
     >
@@ -102,7 +102,7 @@ export default ChatTextInput;
 const styles = StyleSheet.create({
   inputContainer: {
     width: phoneWidth - 85,
-
+    height: 44,
     alignItems: "center",
     backgroundColor: "#FFFF",
     borderWidth: 1,
@@ -112,9 +112,9 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     padding: 10,
-
     marginRight: 10,
     maxHeight: 100,
+    color: "#000",
   },
   attachmentButton: {
     marginRight: 10,

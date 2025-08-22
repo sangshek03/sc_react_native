@@ -12,4 +12,8 @@ export const RouteNames = {
   Error: "Error",
   createGroup: "createGroup",
   newGroup: "newGroup",
+  groupDetails: "groupDetails",
+  editGroup: "editGroup",
+  userchatdetails: "userchatdetails",
+  feedChat: "feedChat",
 } as const;

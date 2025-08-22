@@ -17,7 +17,7 @@ import useStore from "../../src/zustand/store";
 import Group from "../../src/screens/dashboard/Group";
 import Feed from "../../src/screens/dashboard/Feed";
 
-const CustomTabs = ({ navigation, selectedTabIndex }: any) => {
+const CustomTabs = ({ navigation, selectedTabIndex, searchValue }: any) => {
   const [chatData, setChatData] = useState(null);
   const { setAllChat, setTabIndex } = useStore();
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -35,6 +35,7 @@ const CustomTabs = ({ navigation, selectedTabIndex }: any) => {
       component: ChatListScreen,
       navigation,
       selectedTabIndex,
+      searchValue,
     },
     {
       key: "group",
@@ -42,6 +43,7 @@ const CustomTabs = ({ navigation, selectedTabIndex }: any) => {
       component: Group,
       navigation,
       selectedTabIndex,
+      searchValue,
     },
     // { key: "feed", title: "Feed", component: Feed, navigation },
   ];
@@ -84,6 +86,7 @@ const CustomTabs = ({ navigation, selectedTabIndex }: any) => {
           navigation={item.navigation}
           chatData={chatData}
           selectedTabIndex={item.selectedTabIndex}
+          searchValue={item.searchValue}
         />
       </View>
     );

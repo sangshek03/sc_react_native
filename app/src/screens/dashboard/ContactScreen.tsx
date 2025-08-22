@@ -1,7 +1,14 @@
-import { StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  PermissionsAndroid,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import React, { useContext, useEffect, useState } from "react";
 import {
   AppFastImage,
+  AppIcon,
   AppList,
   AppSafeArea,
   AppText,
@@ -13,35 +20,101 @@ import { ThemeContext } from "../../../res/Theme/ThemeContext";
 import { apptheme } from "../../../res/Theme/theme";
 import ContactIcon from "../../../res/assets/svg/contactpic.svg";
 import NetworkManager from "../../../res/Network/NetworkManager";
-import { CONTACT_LIST, CREATE_ROOM } from "../../../res/Network/URL";
-import { isAndroid, Logger } from "../../../res/Helper";
-import Utility from "../../utils/Utility";
+import { CHECKUSER, CONTACT_LIST, CREATE_ROOM } from "../../../res/Network/URL";
+import {
+  getBestNumber,
+  isAndroid,
+  Logger,
+  sendInvite,
+  splitNumber,
+} from "../../../res/Helper";
+import Utility, { addQueryParamsToUrl } from "../../utils/Utility";
+import Contacts from "react-native-contacts";
+import { RouteNames } from "../../../res/navigation/routenames";
+import HomerSearchBar from "../../../res/components/HomerSearchBar";
+
 const ContactScreen = ({ navigation }: any) => {
   const theme = useContext(ThemeContext);
-  const [contacts, setContacts] = useState([]);
+  const [contacts, setContacts] = useState<any>([]);
+
   useEffect(() => {
     _getContactList();
   }, []);
 
   const _getContactList = async () => {
-    try {
-      const res = await NetworkManager.networkManagerInstance?.get(
-        `${CONTACT_LIST}?page=1&perPage=100`,
-        undefined,
-        false
-      );
-      Logger.log("contact list response", res);
-      if (res != undefined) {
-        setContacts(res?.data?.list);
-      }
-    } catch (error) {
-      Logger.log("error", error);
+    if (isAndroid) {
+      PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CONTACTS, {
+        title: "Contacts",
+        message: "This app would like to view your contacts.",
+        buttonPositive: "Please accept bare mortal",
+      })
+        .then((res) => {
+          Contacts.getAll()
+            .then((allContacts) => {
+              Logger.log("allContacts", allContacts);
+              const cleaned = allContacts.map((c) => {
+                const best = getBestNumber(c.phoneNumbers);
+                const { countryCode, number } = splitNumber(best);
+
+                return {
+                  id: c.recordID,
+                  name: c.displayName,
+                  countryCode,
+                  number,
+                  thumbnailPath: c.thumbnailPath,
+                };
+              });
+              const uniqueContacts = Array.from(
+                new Map(
+                  cleaned.map((c) => [c.countryCode + c.number, c])
+                ).values()
+              );
+              const sorted = uniqueContacts.sort((a, b) => {
+                if (a?.name! < b?.name!) return -1;
+                if (a?.name! > b?.name!) return 1;
+                return 0;
+              });
+
+              Logger.log("sorted", sorted);
+              setContacts(sorted);
+            })
+            .catch((e) => console.log(e));
+        })
+        .catch((error) => {
+          console.error("Permission error: ", error);
+        });
+    } else {
+      Contacts.getAll()
+        .then((allContacts) => {
+          const cleaned = allContacts.map((c) => {
+            const best = getBestNumber(c.phoneNumbers);
+            const { countryCode, number } = splitNumber(best);
+
+            return {
+              id: c.recordID,
+              name: c.familyName,
+              countryCode,
+              number,
+              thumbnailPath: c.thumbnailPath,
+            };
+          });
+
+          const sorted = cleaned.sort((a, b) => {
+            if (a?.name! < b?.name!) return -1;
+            if (a?.name! > b?.name!) return 1;
+            return 0;
+          });
+
+          Logger.log("sorted", sorted);
+          setContacts(sorted);
+        })
+        .catch((e) => console.log(e));
     }
   };
 
-  const _createRoom = async (item: any) => {
+  const _createRoom = async (userDetails: any) => {
     const param = {
-      participantId: item?._id, // Required
+      participantId: userDetails?._id, // Required
     };
 
     try {
@@ -52,9 +125,54 @@ const ContactScreen = ({ navigation }: any) => {
       );
       Logger.log("create room response", response);
       if (response?.code == 201) {
-        navigation.goBack();
+        navigation.navigate(RouteNames.chatmessages, {
+          chat_encryptedId: response?.data?.chat_encryptedId,
+          roomId: response?.data?.uniqueId,
+          participantDetails: userDetails,
+        });
       } else {
-        Utility.sharedInstance.showToast(response?.message);
+        navigation.navigate(RouteNames.chatmessages, {
+          chat_encryptedId: response?.data?.chat_encryptedId,
+          roomId: response?.data?.roomId,
+          participantDetails: userDetails,
+        });
+        //Utility.sharedInstance.showToast(response?.message);
+      }
+    } catch (error) {
+      Logger.log("error", error);
+    }
+  };
+
+  const _checkUser = async (item: any) => {
+    const params = {
+      countryCode: item?.countryCode?.split("+")[1],
+      phoneNumber: item?.number,
+    };
+    try {
+      const res = await NetworkManager.networkManagerInstance?.get(
+        addQueryParamsToUrl(CHECKUSER, params),
+        undefined,
+        true
+      );
+      Logger.log("check user res", res);
+      if (res != undefined) {
+        if (res?.userExists) {
+          _createRoom(res?.userDetails);
+        } else {
+          Alert.alert(
+            "Invite to Siren",
+            `${item.name} is not on Siren yet. Do you want to invite them?`,
+            [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "Invite",
+                onPress: () => {
+                  sendInvite(item.number, item.name);
+                },
+              },
+            ]
+          );
+        }
       }
     } catch (error) {
       Logger.log("error", error);
@@ -64,17 +182,41 @@ const ContactScreen = ({ navigation }: any) => {
   const _renderItem = ({ item }: any) => {
     return (
       <TouchableOpacity
-        onPress={() => _createRoom(item)}
+        onPress={() => _checkUser(item)}
         style={styles.contactItem}
       >
-        <AppView style={styles.circle}>
-          <ContactIcon />
-        </AppView>
+        {item?.thumbnailPath ? (
+          <AppIcon
+            source={{ uri: item?.thumbnailPath }}
+            iconstyle={{
+              width: 46,
+              height: 46,
+              borderRadius: 100,
+              marginRight: 10,
+            }}
+          />
+        ) : (
+          <AppView style={styles.circle}>
+            <ContactIcon />
+          </AppView>
+        )}
+
         <AppText style={{ ...apptheme.h18, color: theme.primaryBlack }}>
           {item.name}
         </AppText>
       </TouchableOpacity>
     );
+  };
+
+  const _searchContact = (text: string) => {
+    if (text == "") {
+      _getContactList();
+    } else {
+      const filteredContacts = contacts.filter((contact: any) => {
+        return contact.name.toLowerCase().includes(text.toLowerCase());
+      });
+      setContacts(filteredContacts);
+    }
   };
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
@@ -97,6 +239,9 @@ const ContactScreen = ({ navigation }: any) => {
           {"Select Contact"}
         </AppText>
       </TouchableOpacity>
+      <AppView style={{ marginTop: 15 }}>
+        <HomerSearchBar onChangeText={(text: string) => _searchContact(text)} />
+      </AppView>
       <AppList
         data={contacts}
         ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}

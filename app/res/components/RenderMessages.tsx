@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React, { useContext, useState } from "react";
 import { StyleSheet, TouchableOpacity } from "react-native";
 import {
   AppView,
@@ -18,12 +18,14 @@ import { ASSET_URL } from "../Network/URL";
 import { isAndroid, Logger } from "../Helper";
 import moment from "moment";
 import useNetworkStatus from "../hooks/useNetworkStatus";
+import Preview from "./Preview";
 interface Message {
   senderId: string;
   message: string;
   messageType: string;
   send_timeStamp: number;
   senderDetails?: any;
+  actionDetails?: any;
   read_status?: string;
   readStatus?: boolean;
 }
@@ -35,6 +37,7 @@ interface RenderMessagesProps {
   item: { type: "date"; _id: string } | { type: "message"; message: Message };
   chatKey?: string;
   isConnected?: boolean;
+  isGroup?: boolean;
 }
 // const RenderMessages: React.FC<RenderMessagesProps> = ({ item }) => {
 //   Logger.log("item", item);
@@ -150,6 +153,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   item,
   chatKey,
   isConnected,
+  isGroup,
 }) => {
   const theme = useContext(ThemeContext);
   const { user } = useStore();
@@ -164,20 +168,61 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
       </AppView>
     );
   }
+  if (item.type === "message" && item.message.messageType == "removed") {
+    return (
+      <AppView style={{ alignItems: "center", marginVertical: 5 }}>
+        <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
+          {item?.message?.senderDetails?.[0]?.name +
+            " removed " +
+            item?.message?.actionDetails?.[0]?.name}
+        </AppText>
+      </AppView>
+    );
+  }
+
+  if (item.type === "message" && item.message.messageType == "added") {
+    return (
+      <AppView style={{ alignItems: "center", marginVertical: 5 }}>
+        <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
+          {item?.message?.senderDetails?.[0]?.name +
+            " added " +
+            item?.message?.actionDetails?.[0]?.name}
+        </AppText>
+      </AppView>
+    );
+  }
+  if (item.type === "message" && item.message.messageType == "left") {
+    return (
+      <AppView style={{ alignItems: "center", marginVertical: 5 }}>
+        <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
+          {item?.message?.actionDetails?.[0]?.name + " left the group"}
+        </AppText>
+      </AppView>
+    );
+  }
   const message = item.message;
   const senderId = message?.senderId ?? message?.senderDetails?.[0]?._id;
   const isImage = message.messageType === "image";
+
   const chatMessage =
-    message?.messageType == "left"
+    message?.messageType == "left" ||
+    message?.messageType == "added" ||
+    message?.messageType == "removed"
       ? ""
       : message
       ? decrypt(message?.message ?? item.message, chatKey)
       : "";
 
+  const [previewVisible, setPreviewVisible] = useState(false);
+  const [previewImage, setPreviewImage] = useState("");
   return (
     <AppView style={{ flex: 1 }}>
       {isImage ? (
-        <AppView
+        <TouchableOpacity
+          onPress={() => {
+            setPreviewVisible(true);
+            setPreviewImage(`${ASSET_URL}${chatMessage}`);
+          }}
           style={{
             ...styles.mediaContainer,
             alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
@@ -208,51 +253,65 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               }}
             />
           )} */}
-        </AppView>
+        </TouchableOpacity>
       ) : (
+        <>
+          <AppText
+            style={{
+              ...(senderId == user?._id
+                ? { alignSelf: "flex-end" }
+                : { alignSelf: "flex-start" }),
+            }}
+          >
+            {senderId != user?._id && message.senderDetails?.[0]?.name}
+          </AppText>
+          {chatMessage && (
+            <AppView
+              style={{
+                ...styles.messageContainer,
+                ...(senderId == user?._id
+                  ? styles.sentMessage
+                  : styles.receivedMessage),
+              }}
+            >
+              <AppText
+                style={{
+                  ...apptheme.h15,
+                  padding: 4,
+                  top: isAndroid ? 2 : 0,
+                  color: theme.primaryBlack,
+                }}
+              >
+                {chatMessage.toString()}
+              </AppText>
+            </AppView>
+          )}
+        </>
+      )}
+
+      {chatMessage && (
         <AppView
+          isRow
           style={{
-            ...styles.messageContainer,
-            ...(senderId == user?._id
-              ? styles.sentMessage
-              : styles.receivedMessage),
+            marginTop: 5,
+            alignItems: "center",
+            alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
           }}
         >
           <AppText
             style={{
-              ...apptheme.h15,
-              padding: 4,
-              top: isAndroid ? 2 : 0,
-              color: theme.primaryBlack,
+              ...apptheme.h13,
+              //flex: 0.16,
+              color: theme.color89,
             }}
           >
-            {chatMessage.toString()}
+            {new Date(message.send_timeStamp * 1000).toLocaleString(undefined, {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+            })}
           </AppText>
-        </AppView>
-      )}
-
-      <AppView
-        isRow
-        style={{
-          marginTop: 5,
-          alignItems: "center",
-          alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
-        }}
-      >
-        <AppText
-          style={{
-            ...apptheme.h13,
-            //flex: 0.16,
-            color: theme.color89,
-          }}
-        >
-          {new Date(message.send_timeStamp * 1000).toLocaleString(undefined, {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: true,
-          })}
-        </AppText>
-        {/* {senderId == user?._id && message?.readStatus && <DoubleTick />}
+          {/* {senderId == user?._id && message?.readStatus && <DoubleTick />}
         {senderId == user?._id && message.read_status == "pending" ? (
           <AppIcon
             source={clockIcon}
@@ -269,7 +328,15 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
         {senderId == user?._id && message.read_status == "seen" && (
           <DoubleTick />
         )} */}
-      </AppView>
+        </AppView>
+      )}
+      <Preview
+        visible={previewVisible}
+        imageUri={previewImage}
+        onClose={() => setPreviewVisible(false)}
+        onSend={() => {}}
+        isChatMessage={false}
+      />
     </AppView>
   );
 };

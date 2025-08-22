@@ -33,15 +33,22 @@ const Feed = () => {
     fetchFeedList();
   }, []);
 
-  const _renderItem = ({ item }: any) => {
+  const _renderItem = ({ item, index }: any) => {
     return (
-      <AppView style={styles.itemContainer}>
+      <AppView
+        isRow
+        style={{
+          marginHorizontal: 15,
+          alignItems: "center",
+          marginTop: index == 0 ? 0 : 10,
+        }}
+      >
         <AppFastImage
           source={{ uri: `${ASSET_URL}/${item.image}` }}
           style={{
-            top: -10,
-            width: phoneWidth - 42,
-            height: phoneWidth * 0.4,
+            width: 46,
+            height: 46,
+            borderRadius: 100,
           }}
         />
         <AppText style={{ marginLeft: 10 }}>{item.name}</AppText>
@@ -54,8 +61,18 @@ const Feed = () => {
       <AppList
         data={feedList}
         renderItem={_renderItem}
-        contentContainerStyle={{ paddingVertical: 20 }}
-        ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}
+        contentContainerStyle={{ marginVertical: 20 }}
+        ItemSeparatorComponent={() => (
+          <AppView
+            style={{
+              width: phoneWidth - 40,
+              alignSelf: "center",
+              marginTop: 10,
+              backgroundColor: "#E8E6F1",
+              height: 1,
+            }}
+          />
+        )}
       />
     </AppView>
   );
@@ -65,16 +82,6 @@ export default Feed;
 
 const styles = StyleSheet.create({
   itemContainer: {
-    marginTop: 20,
-    alignSelf: "center",
-    width: phoneWidth - 40,
-
-    borderWidth: 1,
-    borderColor: "#E9E4F3",
-    paddingVertical: 10,
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    marginHorizontal: 10,
-    marginVertical: 5,
+    alignItems: "center",
   },
 });
