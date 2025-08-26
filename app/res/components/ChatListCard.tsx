@@ -8,6 +8,7 @@ import { defaultProfileImage } from "../assets/Assets";
 import ContactIcon from "../assets/svg/contactpic.svg";
 import FastImage from "react-native-fast-image";
 import useStore from "../../src/zustand/store";
+import Utility from "../../src/utils/Utility";
 interface ChatListCardProps {
   name: string;
   lastMessage: string;
@@ -21,6 +22,8 @@ interface ChatListCardProps {
   actionName?: string;
 
   senderName?: string;
+
+  isGroup?: boolean;
 }
 
 const ChatListCard: React.FC<ChatListCardProps> = ({
@@ -34,6 +37,7 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
   senderId,
   actionName,
   senderName,
+  isGroup,
 }) => {
   const message =
     messageType == "text"
@@ -63,10 +67,20 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
     <TouchableOpacity onPress={onPress} style={styles.container}>
       <AppView style={styles.imageContainer}>
         {imageUrl ? (
-          <AppFastImage
-            source={{ uri: avatarUrl, cache: FastImage.cacheControl.web }}
-            style={styles.avatar}
-          />
+          <TouchableOpacity
+            onPress={() => {
+              Utility.sharedInstance.HOC.showPreview(
+                true,
+                avatarUrl,
+                "image/png"
+              );
+            }}
+          >
+            <AppFastImage
+              source={{ uri: avatarUrl, cache: FastImage.cacheControl.web }}
+              style={styles.avatar}
+            />
+          </TouchableOpacity>
         ) : (
           <AppView style={styles.circle}>
             <ContactIcon />
@@ -101,6 +115,12 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
               ? you + " " + messageType + " " + actionName
               : LeftName
               ? LeftName + " " + message
+              : isGroup
+              ? senderId == user?._id
+                ? `${message}`
+                : senderName
+                ? `${senderName} : ${message}`
+                : ""
               : message}
           </AppText>
           {unreadCount > 0 && (

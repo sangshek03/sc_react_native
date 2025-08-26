@@ -41,23 +41,13 @@ const ProfileScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
   const { name, email, phoneNumber, dob, image } = user || {};
 
-  useEffect(() => {}, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      clearUser();
-      _getUserDetails();
-    }, [])
-  );
-
   const _getUserDetails = async () => {
     try {
       const response = await NetworkManager.networkManagerInstance?.get(
         USERDETAILS,
         undefined,
-        true
+        false
       );
-      Logger.log("response", response);
       if (response != undefined) {
         setUser(response?.data);
       }
@@ -91,7 +81,9 @@ const ProfileScreen = ({ navigation }: any) => {
           {image ? (
             <FlowerMask
               imageUri={
-                image?.startsWith("/")
+                image?.startsWith("file")
+                  ? image
+                  : image?.startsWith("/")
                   ? ASSET_URL + image
                   : ASSET_URL + `/${image}`
               }

@@ -9,12 +9,18 @@ import {
 } from "react-native";
 import { AppText } from "./commonComponents";
 import Cross from "../assets/svg/cross.svg";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import Video from "react-native-video";
+import { Logger } from "../Helper";
 const { width, height } = Dimensions.get("window");
 
 interface PreviewProps {
   visible: boolean;
   imageUri: string | null;
+  type?: string;
   onClose: () => void;
   onSend: (uri: string) => void;
   isChatMessage?: boolean;
@@ -23,12 +29,13 @@ interface PreviewProps {
 const Preview: React.FC<PreviewProps> = ({
   visible,
   imageUri,
+  type,
   onClose,
   onSend,
-  isChatMessage = true,
+  isChatMessage = false,
 }) => {
   if (!imageUri) return null;
-
+  Logger.log("imageUri", type);
   return (
     <Modal visible={visible} animationType="slide" transparent={false}>
       <View style={styles.container}>
@@ -41,13 +48,24 @@ const Preview: React.FC<PreviewProps> = ({
         </TouchableOpacity>
 
         {/* Image Preview */}
-        <View style={styles.imageWrapper}>
-          <Image
-            source={{ uri: imageUri }}
-            style={styles.image}
-            resizeMode="contain"
-          />
-        </View>
+        {type?.split("/")[0] == "image" ? (
+          <View style={styles.imageWrapper}>
+            <Image
+              source={{ uri: imageUri }}
+              style={styles.image}
+              resizeMode="contain"
+            />
+          </View>
+        ) : (
+          <View style={styles.imageWrapper}>
+            <Video
+              source={{ uri: imageUri }}
+              style={styles.image}
+              resizeMode="contain"
+              controls
+            />
+          </View>
+        )}
 
         {/* Bottom send button */}
         {isChatMessage && (

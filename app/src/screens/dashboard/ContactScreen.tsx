@@ -32,6 +32,7 @@ import Utility, { addQueryParamsToUrl } from "../../utils/Utility";
 import Contacts from "react-native-contacts";
 import { RouteNames } from "../../../res/navigation/routenames";
 import HomerSearchBar from "../../../res/components/HomerSearchBar";
+import { reset } from "../../../res/navigation/rootNavigation";
 
 const ContactScreen = ({ navigation }: any) => {
   const theme = useContext(ThemeContext);
@@ -125,17 +126,20 @@ const ContactScreen = ({ navigation }: any) => {
       );
       Logger.log("create room response", response);
       if (response?.code == 201) {
-        navigation.navigate(RouteNames.chatmessages, {
+        navigation.replace(RouteNames.chatmessages, {
           chat_encryptedId: response?.data?.chat_encryptedId,
           roomId: response?.data?.uniqueId,
           participantDetails: userDetails,
+          userId: response?.data?.created_by,
         });
       } else {
-        navigation.navigate(RouteNames.chatmessages, {
+        navigation.replace(RouteNames.chatmessages, {
           chat_encryptedId: response?.data?.chat_encryptedId,
           roomId: response?.data?.roomId,
           participantDetails: userDetails,
+          userId: response?.data?.created_by,
         });
+
         //Utility.sharedInstance.showToast(response?.message);
       }
     } catch (error) {
@@ -213,7 +217,7 @@ const ContactScreen = ({ navigation }: any) => {
       _getContactList();
     } else {
       const filteredContacts = contacts.filter((contact: any) => {
-        return contact.name.toLowerCase().includes(text.toLowerCase());
+        return contact?.name?.toLowerCase().includes(text.toLowerCase());
       });
       setContacts(filteredContacts);
     }

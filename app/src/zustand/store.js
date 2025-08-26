@@ -21,6 +21,18 @@ const useStore = create((set) => ({
   setSelectedContacts: (selectedContacts) => set({ selectedContacts }),
   searchValue: "",
   setSearchValue: (searchValue) => set({ searchValue }),
+  chatMediaList: [],
+  setChatMediaList: (chatMediaList) => set({ chatMediaList }),
+  chatKey: "",
+  setChatKey: (chatKey) => set({ chatKey }),
+  isNotificationReceived: false,
+  setIsNotificationReceived: (isNotificationReceived) =>
+    set({ isNotificationReceived }),
+  isGroupNotificationReceived: false,
+  setIsGroupNotificationReceived: (isGroupNotificationReceived) =>
+    set({ isGroupNotificationReceived }),
+  isBlocked: false,
+  setIsBlocked: (isBlocked) => set({ isBlocked }),
   clearUser: () => set({ user: null }),
   clearAllChat: () => set({ allchat: [] }),
   clearGroupList: () => set({ groupList: [] }),

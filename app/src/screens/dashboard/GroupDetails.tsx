@@ -16,11 +16,13 @@ import {
 } from "../../../res/components/commonComponents";
 import Chatback from "../../../res/assets/svg/chatback.svg";
 import ContactIcon from "../../../res/assets/svg/contactpic.svg";
+import People from "../../../res/assets/svg/people.svg";
 import Threedot from "../../../res/assets/svg/threedot.svg";
 import NetworkManager from "../../../res/Network/NetworkManager";
 import {
   ASSET_URL,
   EXIT_GROUP,
+  MEDIA_LIST,
   PARTICIPANT_LIST,
   REMOVE_PARTICIPANT,
   ROOM_DETAILS,
@@ -39,11 +41,14 @@ import Tooltip, { Placement } from "react-native-tooltip-2";
 import { RouteNames } from "../../../res/navigation/routenames";
 import { useFocusEffect } from "@react-navigation/native";
 import FastImage from "react-native-fast-image";
+import ChatMedia from "../../../res/components/ChatMedia";
+import Line from "../../../res/assets/svg/Line.svg";
+import { reset } from "../../../res/navigation/rootNavigation";
 
 const GroupDetails = ({ navigation, route }: any) => {
   Logger.log("route", route);
   const theme = useContext(ThemeContext);
-  const { user } = useStore();
+  const { user, chatMediaList, setChatMediaList } = useStore();
   const { groupId } = route?.params;
   const { groupName, image, _id, participant_list } =
     route?.params?.roomDetails;
@@ -58,8 +63,29 @@ const GroupDetails = ({ navigation, route }: any) => {
     React.useCallback(() => {
       setGroupDetails({});
       _getGroupDetails(groupId);
+      _getMediaList();
     }, [])
   );
+
+  useEffect(() => {
+    _getMediaList();
+  }, []);
+
+  const _getMediaList = async () => {
+    try {
+      const res = await NetworkManager.networkManagerInstance?.get(
+        `${MEDIA_LIST}/${groupId}`,
+        undefined,
+        false
+      );
+      Logger.log("media list response", res);
+      if (res != undefined) {
+        setChatMediaList(res?.data?.media_list);
+      }
+    } catch (error) {
+      Logger.log("error", error);
+    }
+  };
 
   const _getGroupDetails = async (roomId: string) => {
     try {
@@ -124,7 +150,7 @@ const GroupDetails = ({ navigation, route }: any) => {
       );
       Logger.log("exit group response", res);
       if (res != undefined) {
-        navigation.navigate("tab");
+        reset(RouteNames.bottomTab);
       }
     } catch (error) {
       Logger.log("error", error);
@@ -132,27 +158,18 @@ const GroupDetails = ({ navigation, route }: any) => {
   };
 
   return (
-    <AppSafeArea style={{ flex: 1 }}>
-      <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
-        <AppView style={{ backgroundColor: theme.white }}>
+    <AppSafeArea style={{ flex: 1, backgroundColor: "#FCFBFF" }}>
+      <ScrollView
+        bounces={false}
+        style={{ backgroundColor: theme.white }}
+        showsVerticalScrollIndicator={false}
+      >
+        <AppView style={{ backgroundColor: "#FCFBFF" }}>
           <AppView isRow style={styles.content}>
             <TouchableOpacity onPress={() => navigation.goBack()}>
               <Chatback />
             </TouchableOpacity>
 
-            {groupDetails?.image ? (
-              <AppFastImage
-                style={{ width: 90, height: 90, borderRadius: 100 }}
-                source={{
-                  cache: FastImage.cacheControl.web,
-                  uri: `${ASSET_URL}${groupDetails?.image}`,
-                }}
-              />
-            ) : (
-              <AppView style={styles.selectedContactCircle}>
-                <ContactIcon width={46} height={46} />
-              </AppView>
-            )}
             <AppView>
               <Tooltip
                 isVisible={toolTipVisible}
@@ -185,25 +202,68 @@ const GroupDetails = ({ navigation, route }: any) => {
               </Tooltip>
             </AppView>
           </AppView>
+          {groupDetails?.image ? (
+            <AppFastImage
+              style={{
+                alignSelf: "center",
+                width: 94,
+                height: 94,
+                borderRadius: 100,
+              }}
+              source={{
+                cache: FastImage.cacheControl.web,
+                uri: `${ASSET_URL}${groupDetails?.image}`,
+              }}
+            />
+          ) : (
+            <AppView style={styles.selectedContactCircle}>
+              <People width={46} height={46} />
+            </AppView>
+          )}
           <AppText
-            style={{ ...apptheme.h18, alignSelf: "center", paddingTop: 16 }}
+            style={{
+              ...apptheme.h20_500,
+              color: theme.primaryBlack,
+              alignSelf: "center",
+              paddingTop: 10,
+            }}
           >
             {groupDetails?.groupName}
           </AppText>
-          <AppText style={{ alignSelf: "center", paddingTop: 16 }}>
+          <AppText
+            style={{
+              ...apptheme.h16_400,
+              color: theme.color89,
+              alignSelf: "center",
+              paddingBottom: 10,
+            }}
+          >
             {"Group • "}
-            <AppText>{`${participantList?.length + 1} members`}</AppText>
+            <AppText style={{ ...apptheme.h16_400, color: theme.color89 }}>{`${
+              participantList?.length + 1
+            } members`}</AppText>
           </AppText>
         </AppView>
+        {chatMediaList?.length > 0 && (
+          <ChatMedia
+            roomId={groupId}
+            isGroup={true}
+            name={groupDetails?.groupName}
+          />
+        )}
         <AppView
           style={{
-            width: phoneWidth,
-            borderWidth: 0.5,
-            borderColor: theme.colorE0,
+            width: phoneWidth - 30,
+            alignSelf: "center",
+            borderWidth: 0.6,
+            borderColor: theme.colorF1,
             marginTop: 20,
+            marginBottom: 20,
           }}
         />
-        <AppText style={{ padding: 20 }}>{"Members"}</AppText>
+        <AppText style={{ marginLeft: 16, color: theme.color89 }}>{`${
+          participantList?.length + 1
+        } members`}</AppText>
         <AppView style={{}}>
           <AppView
             isRow
@@ -224,7 +284,7 @@ const GroupDetails = ({ navigation, route }: any) => {
                 <ContactIcon />
               </AppView>
             )}
-            <AppView style={{ marginLeft: 15 }}>
+            <AppView style={{ marginLeft: 16 }}>
               <AppText style={{}}>{user?.name}</AppText>
               <AppText style={{ color: theme.colorE0 }}>{"You"}</AppText>
             </AppView>
@@ -238,57 +298,60 @@ const GroupDetails = ({ navigation, route }: any) => {
               </AppView>
             )}
           </AppView>
+          <Line style={{ alignSelf: "center", marginTop: 10 }} />
           {participantList?.map((item: any, index: number) => {
             return (
-              <AppView
-                isRow
-                key={index}
-                style={{ margin: 10, alignItems: "center" }}
-              >
-                {item.participant_details?.image ? (
-                  <AppFastImage
-                    style={{ width: 46, height: 46, borderRadius: 100 }}
-                    source={{
-                      uri: `${ASSET_URL}${item.participant_details?.image}`,
-                    }}
-                  />
-                ) : (
-                  <AppView style={styles.memberselectedContactCircle}>
-                    <ContactIcon />
-                  </AppView>
-                )}
-                <AppText style={{ marginLeft: 15 }}>
-                  {item.participant_details?.name}
-                </AppText>
-                {groupDetails?.created_by == item.participant_details?._id && (
-                  <AppView
-                    style={{
-                      ...styles.admin,
-                      backgroundColor: theme.themeColor,
-                    }}
-                  >
-                    <AppText style={{ ...apptheme.h12, color: theme.white }}>
-                      {"Group Admin"}
-                    </AppText>
-                  </AppView>
-                )}
-                {groupDetails?.created_by == user?._id && (
-                  <TouchableOpacity
-                    onPress={() => {
-                      setParticipantId(item.participant_details?._id);
-                      bottomSheetRef.current?.open();
-                    }}
-                    style={{ marginLeft: "auto" }}
-                  >
-                    <AppText
+              <AppView key={index}>
+                <AppView isRow style={{ margin: 16, alignItems: "center" }}>
+                  {item.participant_details?.image ? (
+                    <AppFastImage
+                      style={{ width: 46, height: 46, borderRadius: 100 }}
+                      source={{
+                        uri: `${ASSET_URL}${item.participant_details?.image}`,
+                      }}
+                    />
+                  ) : (
+                    <AppView style={styles.memberselectedContactCircle}>
+                      <ContactIcon />
+                    </AppView>
+                  )}
+                  <AppText style={{ marginLeft: 15 }}>
+                    {item.participant_details?.name}
+                  </AppText>
+                  {groupDetails?.created_by ==
+                    item?.participant_details?._id && (
+                    <AppView
                       style={{
-                        ...apptheme.h12,
-                        color: "red",
+                        ...styles.admin,
+                        backgroundColor: theme.themeColor,
                       }}
                     >
-                      {"Remove"}
-                    </AppText>
-                  </TouchableOpacity>
+                      <AppText style={{ ...apptheme.h12, color: theme.white }}>
+                        {"Group Admin"}
+                      </AppText>
+                    </AppView>
+                  )}
+                  {groupDetails?.created_by == user?._id && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setParticipantId(item.participant_details?._id);
+                        bottomSheetRef.current?.open();
+                      }}
+                      style={{ marginLeft: "auto" }}
+                    >
+                      <AppText
+                        style={{
+                          ...apptheme.h12,
+                          color: "red",
+                        }}
+                      >
+                        {"Remove"}
+                      </AppText>
+                    </TouchableOpacity>
+                  )}
+                </AppView>
+                {index != participantList?.length - 1 && (
+                  <Line style={{ alignSelf: "center" }} />
                 )}
               </AppView>
             );
@@ -331,8 +394,9 @@ const styles = StyleSheet.create({
     //alignItems: "center",
   },
   selectedContactCircle: {
-    width: 90,
-    height: 90,
+    alignSelf: "center",
+    width: 94,
+    height: 94,
     borderRadius: 100,
 
     backgroundColor: "#FFE9DE",

@@ -282,12 +282,12 @@ export default class Utility {
   getToken = async () => {
     let deviceToken = null;
     Logger.log("fcmtoken", keys.fcmtoken);
-    if (keys.fcmtoken == "") {
+    if (keys.fcmtoken == "" || keys.fcmtoken == null) {
       deviceToken = await messaging().getToken();
       Logger.log(`Test 1 ==>${JSON.stringify(deviceToken)}`);
       keys.fcmtoken = deviceToken;
     } else {
-      keys.fcmtoken = deviceToken;
+      keys.fcmtoken = await messaging().getToken();
     }
   };
 }

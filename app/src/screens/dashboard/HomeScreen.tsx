@@ -158,7 +158,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           <AppView
             style={{
               position: "absolute",
-              bottom: useBottomTabBarHeight() + 50,
+              bottom: useBottomTabBarHeight() + 80,
               right: 20,
               //left: 0,
               justifyContent: "center",

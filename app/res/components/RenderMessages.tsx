@@ -19,6 +19,7 @@ import { isAndroid, Logger } from "../Helper";
 import moment from "moment";
 import useNetworkStatus from "../hooks/useNetworkStatus";
 import Preview from "./Preview";
+import VideoPlayer from "../../src/screens/VideoPlayer";
 interface Message {
   senderId: string;
   message: string;
@@ -38,6 +39,7 @@ interface RenderMessagesProps {
   chatKey?: string;
   isConnected?: boolean;
   isGroup?: boolean;
+  onPressMedia?: (url: string, fileType: string) => void;
 }
 // const RenderMessages: React.FC<RenderMessagesProps> = ({ item }) => {
 //   Logger.log("item", item);
@@ -154,6 +156,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   chatKey,
   isConnected,
   isGroup,
+  onPressMedia,
 }) => {
   const theme = useContext(ThemeContext);
   const { user } = useStore();
@@ -202,8 +205,12 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   }
   const message = item.message;
   const senderId = message?.senderId ?? message?.senderDetails?.[0]?._id;
-  const isImage = message.messageType === "image";
-
+  const fileType =
+    message.messageType === "text"
+      ? "text"
+      : message.messageType === "image"
+      ? "image"
+      : "video";
   const chatMessage =
     message?.messageType == "left" ||
     message?.messageType == "added" ||
@@ -213,26 +220,38 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
       ? decrypt(message?.message ?? item.message, chatKey)
       : "";
 
-  const [previewVisible, setPreviewVisible] = useState(false);
-  const [previewImage, setPreviewImage] = useState("");
+  //const [previewVisible, setPreviewVisible] = useState(false);
+  //const [previewImage, setPreviewImage] = useState("");
   return (
     <AppView style={{ flex: 1 }}>
-      {isImage ? (
-        <TouchableOpacity
-          onPress={() => {
-            setPreviewVisible(true);
-            setPreviewImage(`${ASSET_URL}${chatMessage}`);
-          }}
-          style={{
-            ...styles.mediaContainer,
-            alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
-          }}
-        >
-          <AppFastImage
-            source={{ uri: `${ASSET_URL}${chatMessage}` }}
-            style={styles.image}
-          />
-          {/* {senderId != user?._id && (
+      {fileType === "image" ? (
+        <>
+          {isGroup && (
+            <AppText
+              style={{
+                ...(senderId == user?._id
+                  ? { alignSelf: "flex-end" }
+                  : { alignSelf: "flex-start" }),
+              }}
+            >
+              {senderId != user?._id && message.senderDetails?.[0]?.name}
+            </AppText>
+          )}
+          <TouchableOpacity
+            onPress={() =>
+              onPressMedia!(`${ASSET_URL}${chatMessage}`, fileType)
+            }
+            style={{
+              ...styles.mediaContainer,
+              alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
+            }}
+          >
+            <AppFastImage
+              resizeMode="contain"
+              source={{ uri: `${ASSET_URL}${chatMessage}` }}
+              style={styles.image}
+            />
+            {/* {senderId != user?._id && (
             <AppIconTouchable
               style={{
                 position: "absolute",
@@ -253,18 +272,23 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               }}
             />
           )} */}
-        </TouchableOpacity>
-      ) : (
+          </TouchableOpacity>
+        </>
+      ) : fileType === "video" ? (
+        <VideoPlayer background={`${ASSET_URL}${chatMessage}`} paused={true} />
+      ) : fileType === "text" ? (
         <>
-          <AppText
-            style={{
-              ...(senderId == user?._id
-                ? { alignSelf: "flex-end" }
-                : { alignSelf: "flex-start" }),
-            }}
-          >
-            {senderId != user?._id && message.senderDetails?.[0]?.name}
-          </AppText>
+          {isGroup && (
+            <AppText
+              style={{
+                ...(senderId == user?._id
+                  ? { alignSelf: "flex-end" }
+                  : { alignSelf: "flex-start" }),
+              }}
+            >
+              {senderId != user?._id && message.senderDetails?.[0]?.name}
+            </AppText>
+          )}
           {chatMessage && (
             <AppView
               style={{
@@ -287,7 +311,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             </AppView>
           )}
         </>
-      )}
+      ) : null}
 
       {chatMessage && (
         <AppView
@@ -330,13 +354,6 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
         )} */}
         </AppView>
       )}
-      <Preview
-        visible={previewVisible}
-        imageUri={previewImage}
-        onClose={() => setPreviewVisible(false)}
-        onSend={() => {}}
-        isChatMessage={false}
-      />
     </AppView>
   );
 };
@@ -361,6 +378,7 @@ const styles = StyleSheet.create({
   image: {
     width: 174,
     height: 136,
+    //aspectRatio: 3 / 2,
     borderRadius: 1,
   },
   sentMessage: {

@@ -67,6 +67,8 @@ const Group = (props: any) => {
     clearGroupList,
     setGroupList,
     groupList,
+    isGroupNotificationReceived,
+    setIsGroupNotificationReceived,
   } = useStore();
   const [refreshing, setrefreshing] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
@@ -80,10 +82,11 @@ const Group = (props: any) => {
   );
 
   useEffect(() => {
-    if (isForeground) {
+    if (isForeground || isGroupNotificationReceived) {
       _getContactList();
+      setIsGroupNotificationReceived(false);
     }
-  }, [isForeground]);
+  }, [isForeground, isGroupNotificationReceived]);
 
   const _getContactList = async () => {
     try {
@@ -157,12 +160,13 @@ const Group = (props: any) => {
         senderName={senderName}
         actionName={actionName}
         time={lastMessageTime}
+        isGroup={true}
         messageType={messageType}
         unreadCount={unRead_count}
         onPress={() =>
           navigation.navigate(RouteNames.chatmessages, {
-            chat_encryptedId: item?.item?.roomDetails?.chat_encryptedId,
             roomId: item?.item?._id,
+            userId: item?.item?.userId,
             isGroup: true,
             participantDetails: item?.item?.roomDetails,
           })

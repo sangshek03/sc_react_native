@@ -6,7 +6,19 @@
         <item name="android:statusBarColor">#6C4AB6</item>
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
         <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:windowTranslucentStatus">false</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
+    <style name="Theme.UCropCustom" parent="Theme.AppCompat.Light.NoActionBar">
+        <!-- Toolbar -->
+<!--        <item name="ucrop_toolbar_color">@android:color/black</item>-->
+<!--        <item name="ucrop_toolbar_widget_color">@android:color/white</item>-->
+<!--        <item name="ucrop_statusbar_color">@android:color/black</item>-->
 
+        <!-- Fix overlap with status bar -->
+        <item name="android:fitsSystemWindows">true</item>
+
+        <!-- Optional: title tweaks -->
+<!--        <item name="ucrop_toolbar_title_text_size">18sp</item>-->
+    </style>
 </resources>

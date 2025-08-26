@@ -106,6 +106,7 @@ const CustomTabs = ({ navigation, selectedTabIndex, searchValue }: any) => {
         onMomentumScrollEnd={(e) => {
           const newIndex = Math.round(e.nativeEvent.contentOffset.x / width);
           setSelectedIndex(newIndex);
+          setTabIndex(newIndex);
         }}
       />
     </View>

@@ -1,4 +1,5 @@
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +21,7 @@ import Threedot from "../../../res/assets/svg/threedot.svg";
 import NetworkManager from "../../../res/Network/NetworkManager";
 import {
   ASSET_URL,
+  BLOCK_UNBLOCK,
   EXIT_GROUP,
   MEDIA_LIST,
   PARTICIPANT_LIST,
@@ -40,29 +42,34 @@ import Tooltip, { Placement } from "react-native-tooltip-2";
 import { RouteNames } from "../../../res/navigation/routenames";
 import { useFocusEffect } from "@react-navigation/native";
 import FastImage from "react-native-fast-image";
+import NoMedia from "../../../res/components/NoMedia";
+import ChatMedia from "../../../res/components/ChatMedia";
+import { addQueryParamsToUrl } from "../../utils/Utility";
 
 const UserChatDetails = ({ navigation, route }: any) => {
   Logger.log("route", route);
   const theme = useContext(ThemeContext);
-  const { user } = useStore();
+  const { user, setChatMediaList, chatMediaList, setIsBlocked, isBlocked } =
+    useStore();
   const roomId = route?.params?.groupId;
-  const { image, name, phoneNumber, countryCode } = route?.params?.roomDetails;
+  const { image, name, phoneNumber, countryCode, _id } =
+    route?.params?.roomDetails;
   const [groupDetails, setGroupDetails] = useState<any>({});
   const [participantList, setParticipantList] = useState<any>([]);
   const [participantId, setParticipantId] = useState<any>("");
   const bottomSheetRef = useRef<BottomModalMethods>(null);
   const exitGroupBottomSheetRef = useRef<BottomModalMethods>(null);
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
-
+  const [userDetails, setUserDetails] = useState<any>({});
   useFocusEffect(
     React.useCallback(() => {
       setGroupDetails({});
-      _getMediaList(roomId);
-      //_getGroupDetails(_id);
+      _getMediaList();
+      _getGroupDetails(roomId);
     }, [])
   );
 
-  const _getMediaList = async (roomId: string) => {
+  const _getMediaList = async () => {
     try {
       const res = await NetworkManager.networkManagerInstance?.get(
         `${MEDIA_LIST}/${roomId}`,
@@ -71,12 +78,12 @@ const UserChatDetails = ({ navigation, route }: any) => {
       );
       Logger.log("media list response", res);
       if (res != undefined) {
+        setChatMediaList(res?.data?.media_list);
       }
     } catch (error) {
       Logger.log("error", error);
     }
   };
-
   const _getGroupDetails = async (roomId: string) => {
     try {
       const res = await NetworkManager.networkManagerInstance?.get(
@@ -87,52 +94,47 @@ const UserChatDetails = ({ navigation, route }: any) => {
       Logger.log("group details response", res);
       if (res != undefined) {
         setGroupDetails(res?.data);
+        setUserDetails(res?.user_details);
       }
     } catch (error) {
       Logger.log("error", error);
     }
   };
 
-  const _exitGroup = async () => {
+  const _blockUser = async (blockStaus: boolean) => {
+    setIsBlocked(blockStaus);
+    const queryparams = {
+      participantId: _id,
+      isBlocked: blockStaus,
+      roomId: roomId,
+    };
     try {
       const res = await NetworkManager.networkManagerInstance?.get(
-        `${EXIT_GROUP}/${groupDetails?.uniqueId}`,
+        `${addQueryParamsToUrl(BLOCK_UNBLOCK, queryparams)}`,
         undefined,
-        true
+        false
       );
-      Logger.log("exit group response", res);
+      Logger.log("block user response", res);
       if (res != undefined) {
-        navigation.navigate("tab");
+        _getGroupDetails(roomId);
       }
     } catch (error) {
       Logger.log("error", error);
     }
   };
-
   return (
-    <AppSafeArea style={{ flex: 1 }}>
-      <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
-        <AppView style={{ backgroundColor: theme.white }}>
+    <AppSafeArea style={{ flex: 1, backgroundColor: "#FCFBFF" }}>
+      <ScrollView
+        style={{ backgroundColor: theme.white }}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+      >
+        <AppView style={{ backgroundColor: "#FCFBFF" }}>
           <AppView isRow style={styles.content}>
             <TouchableOpacity onPress={() => navigation.goBack()}>
               <Chatback />
             </TouchableOpacity>
 
-            {image ? (
-              <AppFastImage
-                style={{ width: 90, height: 90, borderRadius: 100 }}
-                source={{
-                  cache: FastImage.cacheControl.web,
-                  uri: image?.startsWith("/")
-                    ? `${ASSET_URL}${image}`
-                    : `${ASSET_URL}/${image}`,
-                }}
-              />
-            ) : (
-              <AppView style={styles.selectedContactCircle}>
-                <ContactIcon width={46} height={46} />
-              </AppView>
-            )}
             <AppView>
               <Tooltip
                 isVisible={toolTipVisible}
@@ -141,9 +143,10 @@ const UserChatDetails = ({ navigation, route }: any) => {
                   <TouchableOpacity
                     onPress={() => {
                       setToolTipVisible(false);
+                      _blockUser(!isBlocked);
                     }}
                   >
-                    <AppText>{"Block"}</AppText>
+                    <AppText>{isBlocked ? "Unblock" : "Block"}</AppText>
                   </TouchableOpacity>
                 }
                 placement={Placement.BOTTOM}
@@ -160,8 +163,32 @@ const UserChatDetails = ({ navigation, route }: any) => {
               </Tooltip>
             </AppView>
           </AppView>
+          {image ? (
+            <AppFastImage
+              style={{
+                alignSelf: "center",
+                width: 94,
+                height: 94,
+                borderRadius: 100,
+              }}
+              source={{
+                cache: FastImage.cacheControl.web,
+                uri: image?.startsWith("/")
+                  ? `${ASSET_URL}${image}`
+                  : `${ASSET_URL}/${image}`,
+              }}
+            />
+          ) : (
+            <AppView style={styles.selectedContactCircle}>
+              <ContactIcon width={46} height={46} />
+            </AppView>
+          )}
           <AppText
-            style={{ ...apptheme.h18, alignSelf: "center", paddingTop: 16 }}
+            style={{
+              ...apptheme.h18,
+              alignSelf: "center",
+              paddingTop: 16,
+            }}
           >
             {name}
           </AppText>
@@ -170,19 +197,14 @@ const UserChatDetails = ({ navigation, route }: any) => {
               ...apptheme.h16_500,
               color: theme.color89,
               alignSelf: "center",
+              paddingBottom: 16,
             }}
           >
             {`${countryCode} ${phoneNumber}`}
           </AppText>
         </AppView>
-        <AppView
-          style={{
-            width: phoneWidth,
-            borderWidth: 0.5,
-            borderColor: theme.colorE0,
-            marginTop: 20,
-          }}
-        />
+
+        <ChatMedia roomId={roomId} name={name} isGroup={false} />
       </ScrollView>
 
       <ConfirmBottomSheet
@@ -198,14 +220,14 @@ export default UserChatDetails;
 
 const styles = StyleSheet.create({
   content: {
-    marginHorizontal: 15,
+    marginHorizontal: 16,
     marginTop: 20,
     justifyContent: "space-between",
     //alignItems: "center",
   },
   selectedContactCircle: {
-    width: 90,
-    height: 90,
+    width: 94,
+    height: 94,
     borderRadius: 100,
 
     backgroundColor: "#FFE9DE",

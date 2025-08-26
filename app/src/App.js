@@ -17,16 +17,24 @@ import {
   removeData,
 } from "./utils/storage";
 import { asyncStorageKey, encryptionKey } from "./utils/constant";
-import { navigationRef, reset } from "../res/navigation/rootNavigation";
+import {
+  _navigationOnTap,
+  navigationRef,
+  reset,
+} from "../res/navigation/rootNavigation";
 import { Logger } from "../res/Helper";
 import { REGENERATE_ACCESS_TOKEN } from "../res/Network/URL";
 import "react-native-get-random-values";
 import { Buffer } from "buffer";
 import BootSplash from "react-native-bootsplash";
+import messaging from "@react-native-firebase/messaging";
+import isAndroid from "../res/Helper";
 
 global.Buffer = global.Buffer || Buffer;
 import { atob, btoa } from "react-native-quick-base64";
 import useStore from "./zustand/store";
+import keys from "./utils/keys";
+import Preview from "../res/components/Preview";
 global.atob = atob;
 global.btoa = btoa;
 const Stack = createNativeStackNavigator();
@@ -36,15 +44,20 @@ const App = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [showProgressBar, setShowProgressBar] = useState(false);
   const [loginToken, setLoginToken] = useState(null);
-  const { setIsOnboardingCompleted } = useStore();
+  const {
+    setIsOnboardingCompleted,
+    setIsNotificationReceived,
+    setIsGroupNotificationReceived,
+  } = useStore();
+  const [previewVisible, setPreviewVisible] = React.useState(false);
+  const [previewImage, setPreviewImage] = useState(null);
+  const [fileType, setFileType] = useState(null);
   useEffect(() => {
     getData("isOnboardingCompleted").then((res) => {
       console.log("isOnboardingCompleted", res);
       setIsOnboardingCompleted(res);
     });
-    const init = async () => {
-      // …do multiple sync or async tasks
-    };
+    const init = async () => {};
 
     init().finally(async () => {
       await BootSplash.hide({ fade: true });
@@ -53,6 +66,8 @@ const App = () => {
     });
 
     getToken();
+    notificationListner();
+    return () => {};
   }, []);
 
   Utility.sharedInstance.HOC = {
@@ -62,6 +77,12 @@ const App = () => {
     showHideProgressBar: (status) => {
       console.log(status);
       setShowProgressBar(status);
+    },
+    showPreview: (status, imageUri, fileType) => {
+      Logger.log("showPreview", status, imageUri, fileType);
+      setPreviewVisible(status);
+      setPreviewImage(imageUri);
+      setFileType(fileType);
     },
   };
 
@@ -129,6 +150,43 @@ const App = () => {
     );
   };
 
+  const notificationListner = async () => {
+    messaging().onNotificationOpenedApp((remoteMessage) => {
+      Logger.log(
+        "Notification caused app to open from background state:",
+        remoteMessage
+      );
+      _navigationOnTap(remoteMessage);
+    });
+
+    await messaging()
+      .getInitialNotification()
+      .then((remoteMessage) => {
+        Logger.log("remote", remoteMessage);
+
+        if (remoteMessage) {
+          Logger.log(
+            "Notification caused app to open from quit state:",
+            remoteMessage
+          );
+          _navigationOnTap(remoteMessage);
+        }
+      });
+    messaging().onMessage(async (message) => {
+      Logger.log("message", message);
+      if (message?.data?.isGroup == "true") {
+        setIsGroupNotificationReceived(true);
+      } else {
+        setIsNotificationReceived(true);
+      }
+    });
+    //setMessagingUnsubscribe(unsubscribe);
+    messaging().setBackgroundMessageHandler(async (remoteMessage) => {
+      Logger.log("Message handled in the background!===>", remoteMessage);
+      //_navigationOnTap(remoteMessage);
+    });
+  };
+
   return (
     <View style={{ flex: 1 }}>
       <NavigationContainer ref={navigationRef}>
@@ -159,6 +217,13 @@ const App = () => {
         )}
       </NavigationContainer>
       <LoaderView animate={showProgressBar} />
+      {/* <Preview
+        visible={previewVisible}
+        imageUri={previewImage}
+        type={fileType || ""}
+        onClose={() => setPreviewVisible(false)}
+        onSend={() => {}}
+      /> */}
     </View>
   );
 };

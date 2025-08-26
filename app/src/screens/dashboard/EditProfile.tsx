@@ -43,6 +43,8 @@ interface FormData {
   dob: string;
 }
 
+let imageUrl = "";
+
 const EditProfile = ({ navigation }: any) => {
   const { setUser, user, clearUser } = useStore();
   const { name, email, phoneNumber, dob, image } = user || {};
@@ -66,7 +68,7 @@ const EditProfile = ({ navigation }: any) => {
   const [isImagePickerVisible, setIsImagePickerVisible] = useState(false);
   const [imageName, setImageName] = useState<string | null>(null);
   const [imageType, setImageType] = useState<string | null>(null);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  //const [imageUrl, setImageUrl] = useState<string | null>(null);
   const { uploadImage, uploadedUrl, upload_Url } = useUpload();
 
   useEffect(() => {
@@ -85,29 +87,32 @@ const EditProfile = ({ navigation }: any) => {
       setProfileImage(result.path);
       setImageName(result.filename);
       setImageType(result.mime);
-      const uploadedPath = await uploadImage({
-        fileUri: result.path,
-        fileName: result.filename,
-        fileType: result.mime,
-        mediaType: "image",
-        type: "profle-image",
-        userId: user?._id,
-      });
-
-      setImageUrl(uploadedPath);
-      Logger.log("uploadedUrl", uploadedPath, upload_Url);
     }
 
     setIsImagePickerVisible(false);
   };
 
   const onSubmit = async (data: FormData): Promise<void> => {
+    if (profileImage) {
+      const uploadedPath = await uploadImage({
+        fileUri: profileImage || "",
+        fileName: imageName || "",
+        fileType: imageType || "",
+        mediaType: "image",
+        type: "profle-image",
+        userId: user?._id,
+      });
+      Logger.log("uploadedPath", uploadedPath);
+      imageUrl = uploadedPath || "";
+    }
+
     console.log(data);
     const params: any = {
       name: data.name,
       email: data.email,
       dob: backendDob,
     };
+    Logger.log("imageurl", imageUrl);
     // Only add image to params if uploadedUrl is available
     if (imageUrl || image) {
       params.image = imageUrl || image;
@@ -121,7 +126,7 @@ const EditProfile = ({ navigation }: any) => {
       Logger.log("editprofile res", res);
       if (res != undefined) {
         Utility.sharedInstance.showToast("Profile updated successfully");
-        setUser(res?.data);
+        setUser({ ...res?.data, image: profileImage || image });
         navigation.goBack();
       }
     } catch (error) {
@@ -156,7 +161,13 @@ const EditProfile = ({ navigation }: any) => {
           {profileImage || image ? (
             <>
               <FlowerMask
-                imageUri={profileImage ? profileImage : ASSET_URL + `${image}`}
+                imageUri={
+                  profileImage
+                    ? profileImage
+                    : image?.startsWith("file")
+                    ? image
+                    : ASSET_URL + `${image}`
+                }
               />
               <AppView
                 style={{

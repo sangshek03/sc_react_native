@@ -10,28 +10,32 @@ import useStore from "../../../src/zustand/store";
 import NetworkManager from "../../../res/Network/NetworkManager";
 import { ASSET_URL, FEED_LIST } from "../../../res/Network/URL";
 import { Logger, phoneWidth } from "../../../res/Helper";
+import { useFocusEffect } from "@react-navigation/native";
 
 const Feed = () => {
   const { feedList, setFeedList } = useStore();
 
-  useEffect(() => {
-    const fetchFeedList = async () => {
-      try {
-        const response = await NetworkManager.networkManagerInstance?.get(
-          FEED_LIST,
-          undefined,
-          false
-        );
-        Logger.log("feed list response", response);
-        if (response != undefined) {
-          setFeedList(response?.data?.list);
-        }
-      } catch (error) {
-        console.error("Error fetching feed list:", error);
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchFeedList();
+    }, [])
+  );
+
+  const fetchFeedList = async () => {
+    try {
+      const response = await NetworkManager.networkManagerInstance?.get(
+        FEED_LIST,
+        undefined,
+        false
+      );
+      Logger.log("feed list response", response);
+      if (response != undefined) {
+        setFeedList(response?.data?.list);
       }
-    };
-    fetchFeedList();
-  }, []);
+    } catch (error) {
+      console.error("Error fetching feed list:", error);
+    }
+  };
 
   const _renderItem = ({ item, index }: any) => {
     return (

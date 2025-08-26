@@ -28,52 +28,40 @@ import {
   MasterDecrypt,
 } from "../../utils/Utility";
 import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
-
-const chats = [
-  {
-    id: "1",
-    name: "John Doe",
-    lastMessage: "Hey, how are you?",
-    imageUrl: "https://i.pravatar.cc/150?u=a042581f4e29026704d",
-    time: "3:45 PM",
-    unreadCount: 2,
-  },
-  {
-    id: "2",
-    name: "Jane Smith",
-    lastMessage: "Let's catch up tomorrow.",
-    imageUrl: "https://i.pravatar.cc/150?u=a042581f4e29026704e",
-    time: "1:30 PM",
-    unreadCount: 0,
-  },
-  {
-    id: "3",
-    name: "Sam Wilson",
-    lastMessage: "See you at the meeting.",
-    imageUrl: "https://i.pravatar.cc/150?u=a042581f4e29026704f",
-    time: "Yesterday",
-    unreadCount: 5,
-  },
-];
+import keys from "../../utils/keys";
 
 const ChatListScreen = (props: any) => {
   const { navigation, chatData, searchValue } = props;
-  const { setAllChat, allchat, user, setUser, clearAllChat } = useStore();
+  const {
+    setAllChat,
+    allchat,
+    user,
+    setUser,
+    clearAllChat,
+    isNotificationReceived,
+    setIsNotificationReceived,
+    setIsBlocked,
+  } = useStore();
   const [refreshing, setrefreshing] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const { isForeground } = useAppVisibility();
 
   useFocusEffect(
     React.useCallback(() => {
-      _getUserDetails();
+      if (searchValue) {
+        _getContactList();
+      } else {
+        _getUserDetails();
+      }
     }, [searchValue])
   );
 
   useEffect(() => {
-    if (isForeground) {
+    if (isNotificationReceived) {
       _getContactList();
+      setIsNotificationReceived(false);
     }
-  }, [isForeground]);
+  }, [isNotificationReceived]);
 
   const _getContactList = async () => {
     try {
@@ -102,7 +90,7 @@ const ChatListScreen = (props: any) => {
         undefined,
         false
       );
-      Logger.log("response", response);
+      Logger.log("user details", response);
       if (response != undefined) {
         setUser(response?.data);
         _getContactList();
@@ -134,15 +122,18 @@ const ChatListScreen = (props: any) => {
         time={lastMessageTime}
         messageType={messageType}
         unreadCount={unRead_count}
-        onPress={() =>
+        onPress={() => {
+          setIsBlocked(item?.item?.roomDetails?.participant_list[0].isBlocked);
           navigation.navigate(RouteNames.chatmessages, {
-            chat_encryptedId: item?.item?.roomDetails?.chat_encryptedId,
             roomId: item?.item?._id,
-
-            participantDetails:
-              item?.item?.roomDetails?.participant_list[0].participant_details,
-          })
-        }
+            userId: item?.item?.userId,
+            participantDetails: {
+              ...item?.item?.roomDetails?.participant_list[0]
+                .participant_details,
+              isBlocked: item?.item?.roomDetails?.participant_list[0].isBlocked,
+            },
+          });
+        }}
       />
     );
   };

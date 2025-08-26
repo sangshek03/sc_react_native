@@ -30,6 +30,7 @@ import {
   FlatListProps,
   SectionListProps,
   ImageBackground,
+  StatusBar,
 } from "react-native";
 
 import { Controller, Control } from "react-hook-form";
@@ -234,6 +235,14 @@ interface AppListProps {
   renderItem: ListRenderItem<any> | SectionListRenderItem<any>;
   sections?: readonly SectionListData<any, DefaultSectionT>[];
   ListFooterComponent?: React.ComponentType<any>;
+  numColumns?: number;
+  ListEmptyComponent?: React.ComponentType<any>;
+  initialScrollIndex?: number;
+  getItemLayout?: (
+    data: any,
+    index: any
+  ) => { length: number; offset: number; index: number };
+  horizontal?: boolean;
 }
 
 type AppListRef = FlatList | SectionList<any>;
@@ -254,6 +263,11 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
       sections,
       renderItem,
       ListFooterComponent,
+      numColumns,
+      ListEmptyComponent,
+      initialScrollIndex,
+      getItemLayout,
+      horizontal,
       ...props
     },
     ref
@@ -261,7 +275,7 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
     const _keyExtractor = (item: any, index: number) => index.toString();
 
     const ITEM_HEIGHT = 65;
-    const getItemLayout = (
+    const getSectionItemLayout = (
       sectionData: SectionListData<any, DefaultSectionT>[] | null,
       index: number
     ) => {
@@ -280,7 +294,7 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
         showsVerticalScrollIndicator: false,
         showsHorizontalScrollIndicator: false,
         keyExtractor: _keyExtractor,
-        getItemLayout,
+        getItemLayout: getSectionItemLayout,
         renderItem: renderItem as SectionListRenderItem<any>,
         ListFooterComponent,
       };
@@ -310,6 +324,11 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
       renderItem: renderItem as ListRenderItem<any>,
       ItemSeparatorComponent,
       ListFooterComponent,
+      numColumns,
+      ListEmptyComponent,
+      initialScrollIndex,
+      getItemLayout,
+      horizontal,
     };
 
     return (
@@ -655,6 +674,8 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
       const result = await ImageCropPicker.openCamera({
         mediaType: "photo",
         cropping: true,
+        width: 400,
+        height: 400,
       });
       onImagePicked?.(result);
     } catch (error) {
@@ -668,6 +689,8 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
       const result = await ImageCropPicker.openPicker({
         mediaType: "photo",
         cropping: true,
+        width: 400,
+        height: 400,
       });
       onImagePicked?.(result);
     } catch (error) {
@@ -679,8 +702,9 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
   const pickImageVideo = async () => {
     try {
       const pickerResult = await pick({
-        allowMultiSelection: false,
-        type: [types.images],
+        allowMultiSelection: true,
+        type: [types.images, types.video],
+        cropping: true,
       });
       console.log(pickerResult);
       onImagePickedVideo?.(pickerResult);
@@ -819,6 +843,7 @@ interface HeaderProps {
   onBackPress?: () => void;
   children?: React.ReactNode;
   rightChildren?: React.ReactNode;
+  storePhoneNumner?: boolean;
 }
 
 export const AuthHeader: React.FC<HeaderProps> = ({
@@ -827,6 +852,7 @@ export const AuthHeader: React.FC<HeaderProps> = ({
   onBackPress,
   children,
   rightChildren,
+  storePhoneNumner = false,
 }) => {
   const navigation = useNavigation();
   const onBack = () => {
@@ -839,12 +865,14 @@ export const AuthHeader: React.FC<HeaderProps> = ({
       colors={["#EDE5FF", "#EDE5FF00"]}
     >
       <SafeAreaView style={styles.header}>
-        <TouchableOpacity
-          onPress={onBackPress || onBack}
-          style={styles.headerLeft}
-        >
-          <BackIcon />
-        </TouchableOpacity>
+        {storePhoneNumner ? null : (
+          <TouchableOpacity
+            onPress={onBackPress || onBack}
+            style={styles.headerLeft}
+          >
+            <BackIcon />
+          </TouchableOpacity>
+        )}
         <View style={styles.headerCenter}>
           <AppText style={{ ...apptheme.h18 }}>{title}</AppText>
         </View>

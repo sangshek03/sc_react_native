@@ -25,6 +25,7 @@ import SelectContact from "../../../res/assets/svg/selectcontact.svg";
 import { CREATE_GROUP } from "../../../res/Network/URL";
 import NetworkManager from "../../../res/Network/NetworkManager";
 import { RouteNames } from "../../../res/navigation/routenames";
+import { reset } from "../../../res/navigation/rootNavigation";
 
 type FormData = {
   groupName: string;
@@ -73,7 +74,7 @@ const NewGroup = ({ navigation, route }: any) => {
       );
       Logger.log("create group res", res);
       if (res?.code == 201) {
-        navigation.navigate("tab");
+        reset(RouteNames.bottomTab);
       }
     } catch (error) {
       Logger.log("error", error);

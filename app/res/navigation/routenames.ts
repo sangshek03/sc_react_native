@@ -16,4 +16,6 @@ export const RouteNames = {
   editGroup: "editGroup",
   userchatdetails: "userchatdetails",
   feedChat: "feedChat",
+  allChatMedia: "allChatMedia",
+  mediaPreview: "mediaPreview",
 } as const;

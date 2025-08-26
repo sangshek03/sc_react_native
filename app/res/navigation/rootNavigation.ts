@@ -3,6 +3,8 @@ import {
   CommonActions,
   NavigationContainerRef,
 } from "@react-navigation/native";
+import { Logger } from "../Helper";
+import { RouteNames } from "./routenames";
 
 export const navigationRef = createRef<NavigationContainerRef<any>>();
 export const routeNameRef = createRef<string>();
@@ -48,4 +50,22 @@ export const reset = (name: string, param?: object): void => {
       ],
     })
   );
+};
+
+export const _navigationOnTap = (remoteMessage: any): void => {
+  Logger.log("aftertap", remoteMessage);
+  if (remoteMessage?.data?.roomId) {
+    const details = {
+      senderName: remoteMessage?.data?.sender_name,
+      receiverName: remoteMessage?.data?.receiverName,
+      image: remoteMessage?.data?.image,
+      onlineStatus: remoteMessage?.data?.onlineStatus == "true" ? true : false,
+    };
+
+    navigate(RouteNames.chatmessages, {
+      roomId: remoteMessage?.data?.roomId,
+      userId: remoteMessage?.data?.receiverId,
+      participantDetails: details,
+    });
+  }
 };

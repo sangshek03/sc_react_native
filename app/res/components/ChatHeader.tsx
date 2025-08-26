@@ -15,6 +15,7 @@ import { useNavigation } from "@react-navigation/native";
 import { Pressable } from "react-native";
 import useStore from "../../src/zustand/store";
 import FastImage from "react-native-fast-image";
+import People from "../assets/svg/people.svg";
 interface ChatHeaderProps {
   name: string;
   profileImage?: string;
@@ -62,7 +63,7 @@ const ChatHeader = ({
           />
         ) : (
           <AppView style={styles.circle}>
-            <ContactIcon />
+            {isGroup ? <People width={30} height={30} /> : <ContactIcon />}
           </AppView>
         )}
         <TouchableOpacity

@@ -55,6 +55,10 @@ export default class NetworkManager {
     Utility.sharedInstance.HOC.generateAccessToken();
   };
 
+  showPreview = (status: boolean, imageUri: string, fileType?: string) => {
+    Utility.sharedInstance.HOC.showPreview(status, imageUri, fileType);
+  };
+
   private getToken = (): string | null => {
     return this.token;
   };
@@ -289,6 +293,7 @@ export default class NetworkManager {
 
   private handleErrors(error: NetworkError): void {
     if (error.response) {
+      Logger.log("error", error.response);
       const message = error.response.data.message;
       const errorMessage = message
         ? message
@@ -310,7 +315,9 @@ export default class NetworkManager {
         // Handle 505
       }
 
-      error.response.data.code === 401 || error.response.data.code === 505
+      error.response.data.code === 401 ||
+      error.response.data.code === 505 ||
+      error.response.data.code === 2
         ? null
         : Alert.alert("", errorMessage);
     } else {

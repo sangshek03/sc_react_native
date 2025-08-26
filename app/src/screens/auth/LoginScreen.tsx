@@ -117,6 +117,7 @@ const LoginScreen: React.FC<
       <AppView style={{ flex: 1 }}>
         <AuthHeader
           title={t("signin")}
+          storePhoneNumner={storePhoneNumber ? true : false}
           children={
             <AppView
               isRow

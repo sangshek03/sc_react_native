@@ -68,6 +68,10 @@ import { useChatUpload } from "../../../res/hooks/useChatUpload";
 import useNetworkStatus from "../../../res/hooks/useNetworkStatus";
 import { useFocusEffect } from "@react-navigation/native";
 import Preview from "../../../res/components/Preview";
+import keys from "../../utils/keys";
+import { reset } from "../../../res/navigation/rootNavigation";
+import { RouteNames } from "../../../res/navigation/routenames";
+import MultiMediaPreview from "../MediaPreview";
 
 let messagesList: any[] = [];
 
@@ -98,13 +102,14 @@ const dummyMessages: Message[] = [
 
 const ChatMessages = ({ route, navigation }: any) => {
   Logger.log("route", route?.params);
-  const { name, image, onlineStatus, groupName } =
+  const { name, senderName, receiverName, image, onlineStatus } =
     route?.params?.participantDetails;
   const roomId = route?.params?.roomId;
-  const [chatKey, setChatKey] = useState<any>();
+  const userId = route?.params?.userId;
   const headerHeight = useHeaderHeight();
   const theme = useContext(ThemeContext);
-  const { user } = useStore();
+  const { chatKey, setChatKey, setIsNotificationReceived, user, isBlocked } =
+    useStore();
   const [messages, setMessages] = useState<ChatListItem[]>([]);
   const { uploadChatMedia, uploadedUrl, upload_Url } = useChatUpload();
   const flatListRef = useRef<FlatList>(null);
@@ -116,10 +121,17 @@ const ChatMessages = ({ route, navigation }: any) => {
   const [isActionPerformed, setIsActionPerformed] = useState(false);
   const [actionPerformedData, setActionPerformedData] = useState<any>();
   const [previewVisible, setPreviewVisible] = React.useState(false);
+  const [multiPreviewVisible, setMultiPreviewVisible] = React.useState(false);
   const [previewImage, setPreviewImage] = React.useState<string | null>(null);
   const [fileType, setFileType] = React.useState<string | null>(null);
   const [fileName, setFileName] = React.useState<string | null>(null);
   const [groupDetails, setGroupDetails] = useState<any>();
+  const [isGroup, setIsGroup] = useState(false);
+  const [groupName, setGroupName] = useState("");
+  const [groupImage, setGroupImage] = useState("");
+  const [showSendButton, setShowSendButton] = useState(false);
+  const [userOnlineStatus, setUserOnlineStatus] = useState(onlineStatus);
+  const [selectedMedia, setSelectedMedia] = useState<any>();
   useEffect(() => {
     if (isConnected && pendingMessagesRef.current.length > 0) {
       setIsSocketConnected(false);
@@ -150,6 +162,7 @@ const ChatMessages = ({ route, navigation }: any) => {
 
   useFocusEffect(
     React.useCallback(() => {
+      setGroupImage("");
       _getGroupDetails(roomId);
       _getMessages();
     }, [])
@@ -157,13 +170,11 @@ const ChatMessages = ({ route, navigation }: any) => {
 
   useEffect(() => {
     messagesList = [];
-    _socketConnect();
-    _getChatKey(route?.params?.chat_encryptedId);
 
     return () => {
       const LeaveRoom = {
         roomId: roomId,
-        roomType: route?.params?.isGroup ? "group" : "one-to-one",
+        roomType: isGroup ? "group" : "one-to-one",
       };
       socketRef.current?.emit("leaveRoom", LeaveRoom);
       disconnectSocket();
@@ -173,11 +184,11 @@ const ChatMessages = ({ route, navigation }: any) => {
     const seen_data = {
       roomId: data?.roomId,
       messageId: data?.uniqueId,
-      send_timeStamp: data?.send_timeStamp,
+      //send_timeStamp: data?.send_timeStamp,
     };
     socketRef.current?.emit("messageSeen", seen_data);
     console.log("receive_messages", data);
-    setMessages((prev) => [...prev, { type: "message", message: data }]);
+    setMessages((prev) => [{ type: "message", message: data }, ...prev]);
     // const msg = messagesList.find((m) => m.message.localId === data?.localId);
     // Logger.log("msg", msg);
     // console.log("Before update →", messagesRef.current);
@@ -189,7 +200,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     _scrollToBottom();
   };
   const _socketConnect = () => {
-    const socket = initSocket(`${SOCKET_URL}?userId=${user?._id}`);
+    const socket = initSocket(`${SOCKET_URL}?userId=${userId}`);
     socketRef.current = socket;
     if (!isSocketConnected) {
       socket.on("connect", () => {
@@ -199,12 +210,12 @@ const ChatMessages = ({ route, navigation }: any) => {
     }
     const data = {
       roomId: roomId,
-      roomType: route?.params?.isGroup ? "group" : "one-to-one",
+      roomType: isGroup ? "group" : "one-to-one",
     };
     socket.emit("join_room", data);
     socket.on("connect_error", (err) => {
       Logger.log("❌ Connection error:", err.message);
-      disconnectSocket();
+      //disconnectSocket();
     });
     socket.on("error", (err) => {
       Logger.log("⚠️ Socket error from server:", err);
@@ -215,9 +226,13 @@ const ChatMessages = ({ route, navigation }: any) => {
       Logger.log("user_notification", data);
       setIsActionPerformed(true);
       setActionPerformedData(data);
-      if (data.messageType == "removed" && data.actionId == user?._id) {
+      if (data.messageType == "removed" && data.actionId == userId) {
         Utility.sharedInstance.showToast("You have been removed by admin");
         navigation.goBack();
+      } else if (data.messageType == "online") {
+        setUserOnlineStatus(true);
+      } else if (data.messageType == "offline") {
+        setUserOnlineStatus(false);
       } else {
         _getMessages();
       }
@@ -232,8 +247,13 @@ const ChatMessages = ({ route, navigation }: any) => {
         false
       );
       Logger.log("group details response", res);
-      if (res != undefined) {
+      if (res?.code == 200) {
+        setIsGroup(res?.data?.isGroup);
+        setGroupImage(res?.data?.image);
+        setGroupName(res?.data?.groupName);
+        isBlocked ? null : _socketConnect();
         setGroupDetails(res?.data);
+        _getChatKey(res?.data?.chat_encryptedId);
       }
     } catch (error) {
       Logger.log("error", error);
@@ -294,10 +314,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         });
         //messagesRef.current = flattened;
 
-        setMessages(flattened);
-        setTimeout(() => {
-          flatListRef?.current?.scrollToEnd({ animated: true });
-        }, 1000);
+        setMessages(flattened.reverse());
 
         //setMessages(response?.data[0]?.messages);
       }
@@ -327,10 +344,8 @@ const ChatMessages = ({ route, navigation }: any) => {
   ) => {
     const type = pickerResult?.[0].type?.includes("image") ? "image" : "video";
     Logger.log("pickerResult", pickerResult);
-    setPreviewVisible(true);
-    setPreviewImage(pickerResult[0].uri);
-    setFileType(pickerResult[0].type);
-    setFileName(pickerResult[0].name);
+    setSelectedMedia(pickerResult);
+    setMultiPreviewVisible(true);
   };
   const _handleSend = async () => {
     Utility.sharedInstance.HOC.showHideProgressBar(true);
@@ -342,7 +357,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       mediaType: "image",
       type: "single",
       roomId: roomId,
-      userId: user?._id,
+      userId: userId,
     });
     Logger.log("uploadedUrl", uploadedPath);
     if (uploadedPath) {
@@ -350,17 +365,28 @@ const ChatMessages = ({ route, navigation }: any) => {
       const newMessage: any = {
         roomId: roomId,
         message: encryptedMessage || "",
-        messageType: "image",
-        senderId: user?._id,
+        messageType: fileType?.split("/")[0] == "image" ? "image" : "video",
+        senderId: userId,
+        sender_name: user?.name || receiverName,
+        roomName: isGroup ? groupName : user?.name || receiverName,
         send_timeStamp: Math.floor(Date.now() / 1000),
       };
+      const socketMessage: any = {
+        roomId: roomId,
+        sender_name: user?.name || receiverName,
+        roomName: isGroup ? groupName : user?.name || receiverName,
+        senderId: userId,
+        message: encryptedMessage,
+        messageType: fileType?.split("/")[0] == "image" ? "image" : "video",
+        read_status: isConnected ? "sent" : "pending",
+      };
       Logger.log("send_message", newMessage);
-      socketRef.current?.emit("send_messages", newMessage);
+      socketRef.current?.emit("send_messages", socketMessage);
 
       //setMessages((prev) => [newMessage, ...prev]);
       setMessages((prev) => [
-        ...prev,
         { type: "message", message: newMessage },
+        ...prev,
       ]);
       _scrollToBottom();
     }
@@ -369,6 +395,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     Logger.log("result", result);
     Utility.sharedInstance.HOC.showHideProgressBar(true);
     if (result) {
+      setShowSendButton(true);
       setPreviewVisible(true);
       setPreviewImage(result.path);
       setFileType(result.mime);
@@ -380,21 +407,29 @@ const ChatMessages = ({ route, navigation }: any) => {
     `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 
   const sendMessage = (text: string) => {
+    setIsNotificationReceived(false);
+    keys.isNotificationReceived = false;
     if (text.trim()) {
       const encryptedMessage = encrypt(text, chatKey);
-      Logger.log("chatKey", chatKey);
-      Logger.log("encryptedMessage", encryptedMessage);
       const newMessage: any = {
         roomId: roomId,
-        sender_name: name,
-        roomName: route?.params?.isGroup ? groupName : name,
-        senderId: user?._id,
+        sender_name: user?.name || receiverName,
+        roomName: isGroup ? groupName : user?.name || receiverName,
+        senderId: userId,
         message: encryptedMessage,
         messageType: "text", // text,image,video,voice, doc, sticker
         send_timeStamp: Math.floor(Date.now() / 1000), // In seconds
         read_status: isConnected ? "sent" : "pending",
       };
-
+      const socketMessage: any = {
+        roomId: roomId,
+        sender_name: user?.name || receiverName,
+        roomName: isGroup ? groupName : user?.name || receiverName,
+        senderId: userId,
+        message: encryptedMessage,
+        messageType: "text", // text,image,video,voice, doc, sticker
+        read_status: isConnected ? "sent" : "pending",
+      };
       if (isConnected) {
         newMessage.localId = generateLocalId();
         // messagesList.push({ type: "message", message: newMessage });
@@ -412,16 +447,16 @@ const ChatMessages = ({ route, navigation }: any) => {
         //addMessage({ type: "message", message: newMessage });
         //setMessages([...messages, { type: "message", message: newMessage }]);
         setMessages((prev) => [
+          { type: "message", message: { ...newMessage } },
           ...prev,
-          { type: "message", message: newMessage },
         ]);
-
-        socketRef.current?.emit("send_messages", newMessage);
+        //delete newMessage.send_timeStamp;
+        socketRef.current?.emit("send_messages", socketMessage);
       } else {
         newMessage.localId = generateLocalId();
         setMessages((prev) => [
-          ...prev,
           { type: "message", message: newMessage },
+          ...prev,
         ]);
         pendingMessagesRef.current.push({
           type: "message",
@@ -434,9 +469,17 @@ const ChatMessages = ({ route, navigation }: any) => {
   };
 
   const _scrollToBottom = () => {
-    setTimeout(() => {
-      flatListRef?.current?.scrollToEnd({ animated: true });
-    }, 1000);
+    // setTimeout(() => {
+    //   flatListRef?.current?.scrollToEnd({ animated: false });
+    // }, 1000);
+    flatListRef?.current?.scrollToOffset({ offset: 0, animated: false });
+  };
+
+  const onPressMedia = (url: string, fileType: string) => {
+    setShowSendButton(false);
+    setPreviewVisible(true);
+    setPreviewImage(url);
+    setFileType(fileType);
   };
 
   const renderMessage = ({
@@ -445,10 +488,11 @@ const ChatMessages = ({ route, navigation }: any) => {
     item: { type: "message"; message: Message } | { type: "date"; _id: string };
   }) => (
     <RenderMessages
-      isGroup={route?.params?.isGroup}
+      isGroup={isGroup}
       item={item}
       chatKey={chatKey}
       isConnected={isConnected}
+      onPressMedia={onPressMedia}
     />
   );
   return (
@@ -467,11 +511,11 @@ const ChatMessages = ({ route, navigation }: any) => {
           groupId={roomId}
           creaded_by={groupDetails?.created_by}
           roomDetails={route?.params?.participantDetails}
-          onPressBack={() => navigation.goBack()}
-          name={route?.params?.isGroup ? groupName : name}
-          onlineStatus={onlineStatus}
-          profileImage={image}
-          isGroup={route?.params?.isGroup}
+          onPressBack={() => reset(RouteNames.bottomTab)}
+          name={isGroup ? groupName : name || senderName}
+          onlineStatus={userOnlineStatus}
+          profileImage={isGroup ? groupImage : image}
+          isGroup={isGroup}
         />
         <KeyboardAvoidingView
           behavior="padding"
@@ -485,22 +529,38 @@ const ChatMessages = ({ route, navigation }: any) => {
               ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}
               contentContainerStyle={styles.contentContainer}
               renderItem={renderMessage}
-              //inverted
+              // initialScrollIndex={messages.length - 1} // 👈 start at bottom
+              // getItemLayout={(data: any, index: any) => ({
+              //   length: 115,
+              //   offset: 115 * index,
+              //   index,
+              // })}
+              inverted
             />
           </AppView>
-          <ChatTextInput
-            //onFocus={() => _scrollToBottom()}
-            sendMessage={sendMessage}
-            handleImagePickedVideo={handleImagePickedVideo}
-            handleImagePicked={handleImagePicked}
-          />
+          {isBlocked ? null : (
+            <ChatTextInput
+              //onFocus={() => _scrollToBottom()}
+              sendMessage={sendMessage}
+              handleImagePickedVideo={handleImagePickedVideo}
+              handleImagePicked={handleImagePicked}
+            />
+          )}
         </KeyboardAvoidingView>
       </ImageBackground>
+      <MultiMediaPreview
+        visible={multiPreviewVisible}
+        data={selectedMedia}
+        onClose={() => setMultiPreviewVisible(false)}
+        onSend={_handleSend}
+      />
       <Preview
         visible={previewVisible}
         imageUri={previewImage}
         onClose={() => setPreviewVisible(false)}
         onSend={_handleSend}
+        isChatMessage={showSendButton}
+        type={fileType || ""}
       />
     </AppSafeArea>
   );
@@ -521,7 +581,7 @@ const styles = StyleSheet.create({
   contentContainer: {
     flexGrow: 1,
     marginHorizontal: 5,
-    paddingBottom: 0, // Prevent extra padding at bottom
+    marginBottom: 0, // Prevent extra padding at bottom
   },
   messageContainer: {
     maxWidth: "80%",
@@ -601,6 +661,17 @@ const styles = StyleSheet.create({
 
   sendButtonText: {
     color: "#FFFFFF",
+    fontWeight: "bold",
+  },
+  blockedContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#fff",
+  },
+  blockedText: {
+    color: "#000",
+    fontSize: 16,
     fontWeight: "bold",
   },
 });

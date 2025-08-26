@@ -86,6 +86,7 @@ export const apptheme = {
   },
   h14_500: {
     fontSize: 14,
+    fontFamily: POPPINS_MEDIUM,
     //fontWeight: "500",
   },
   h15: {
@@ -146,6 +147,11 @@ export const apptheme = {
   },
   h20: {
     fontSize: 20,
+    //fontWeight: "600",
+  },
+  h20_500: {
+    fontSize: 20,
+    fontFamily: POPPINS_MEDIUM,
     //fontWeight: "600",
   },
   h20_400: {

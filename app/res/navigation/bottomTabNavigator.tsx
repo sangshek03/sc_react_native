@@ -20,6 +20,8 @@ import GroupDetails from "../../src/screens/dashboard/GroupDetails";
 import EditGroup from "../../src/screens/dashboard/EditGroup";
 import UserChatDetails from "../../src/screens/dashboard/UserChatDetails";
 import FeedChat from "../../src/screens/dashboard/FeedChat";
+import AllChatMedia from "../../src/screens/dashboard/AllChatMedia";
+import MediaPreviewScreen from "../../src/screens/MediaPreview";
 const DashboardStack = createNativeStackNavigator();
 
 export type RootTabParamList = {
@@ -113,6 +115,16 @@ const ParentNavigator = () => {
       <DashboardStack.Screen
         name={RouteNames.feedChat}
         component={FeedChat}
+        options={{ headerShown: false }}
+      />
+      <DashboardStack.Screen
+        name={RouteNames.allChatMedia}
+        component={AllChatMedia}
+        options={{ headerShown: false }}
+      />
+      <DashboardStack.Screen
+        name={RouteNames.mediaPreview}
+        component={MediaPreviewScreen}
         options={{ headerShown: false }}
       />
       <DashboardStack.Screen name={RouteNames.Error} component={ErrorScreen} />
