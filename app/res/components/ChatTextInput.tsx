@@ -15,6 +15,7 @@ const ChatTextInput = (props: any) => {
     sendMessage,
     handleImagePickedVideo,
     handleImagePicked,
+    handleDocumentPicked,
     onFocus,
     activeOpacity,
   } = props;
@@ -92,6 +93,7 @@ const ChatTextInput = (props: any) => {
         visible={showAttachmentPicker}
         onClose={() => setShowAttachmentPicker(false)}
         onImagePickedVideo={handleImagePickedVideo}
+        onDocumentPicked={handleDocumentPicked}
       />
     </AppView>
   );

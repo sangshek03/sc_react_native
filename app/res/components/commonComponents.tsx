@@ -660,6 +660,7 @@ interface ImagePickerBottomSheetProps {
   type?: string;
   onImagePicked?: (result: PickerImage) => void;
   onImagePickedVideo?: (result: DocumentPickerResponse[]) => void;
+  onDocumentPicked?: (result: DocumentPickerResponse[]) => void;
 }
 
 export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
@@ -668,6 +669,7 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
   type,
   onImagePicked,
   onImagePickedVideo,
+  onDocumentPicked,
 }) => {
   const handleCamera = async () => {
     try {
@@ -714,6 +716,20 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
     onClose();
   };
 
+  const pickDocument = async () => {
+    try {
+      const pickerResult = await pick({
+        allowMultiSelection: true,
+        type: [types.doc, types.pdf],
+      });
+      console.log(pickerResult);
+      onDocumentPicked?.(pickerResult);
+    } catch (error) {
+      // Handle cancellation or error
+    }
+    onClose();
+  };
+
   return (
     <Modal
       transparent
@@ -736,6 +752,10 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
             onPress={type == "chat" ? pickImageVideo : handleGallery}
           >
             <AppText style={styles.optionText}>🖼️ Gallery</AppText>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.option} onPress={pickDocument}>
+            <AppText style={styles.optionText}>Documents</AppText>
           </TouchableOpacity>
           <TouchableOpacity style={styles.cancel_picker} onPress={onClose}>
             <AppText style={styles.cancelText}>Cancel</AppText>

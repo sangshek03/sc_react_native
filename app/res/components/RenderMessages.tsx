@@ -1,5 +1,5 @@
 import React, { useContext, useState } from "react";
-import { StyleSheet, TouchableOpacity } from "react-native";
+import { ActivityIndicator, StyleSheet, TouchableOpacity } from "react-native";
 import {
   AppView,
   AppText,
@@ -20,6 +20,8 @@ import moment from "moment";
 import useNetworkStatus from "../hooks/useNetworkStatus";
 import Preview from "./Preview";
 import VideoPlayer from "../../src/screens/VideoPlayer";
+import PlayIcon from "../assets/svg/playicon.svg";
+import Delivered from "../assets/svg/delivered.svg";
 interface Message {
   senderId: string;
   message: string;
@@ -29,6 +31,11 @@ interface Message {
   actionDetails?: any;
   read_status?: string;
   readStatus?: boolean;
+  uploadStatus?: string;
+
+  addedTo_name?: string;
+  sender_name?: string;
+  seen_details?: any;
 }
 
 // interface RenderMessagesProps {
@@ -160,7 +167,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
 }) => {
   const theme = useContext(ThemeContext);
   const { user } = useStore();
-
+  const [fullscreen, setFullscreen] = useState(false);
   if (item.type === "date") {
     // 🔹 Render date separator
     return (
@@ -172,33 +179,47 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
     );
   }
   if (item.type === "message" && item.message.messageType == "removed") {
+    const removedByName = item?.message?.sender_name
+      ? item?.message?.sender_name
+      : item?.message?.senderDetails?.[0]?.name;
+
+    const removedName = item?.message?.addedTo_name
+      ? item?.message?.addedTo_name
+      : item?.message?.actionDetails?.[0]?.name;
+
     return (
       <AppView style={{ alignItems: "center", marginVertical: 5 }}>
         <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
-          {item?.message?.senderDetails?.[0]?.name +
-            " removed " +
-            item?.message?.actionDetails?.[0]?.name}
+          {removedByName + " removed " + removedName}
         </AppText>
       </AppView>
     );
   }
 
   if (item.type === "message" && item.message.messageType == "added") {
+    const addedByName = item?.message?.sender_name
+      ? item?.message?.sender_name
+      : item?.message?.senderDetails?.[0]?.name;
+
+    const addedToName = item?.message?.addedTo_name
+      ? item?.message?.addedTo_name
+      : item?.message?.actionDetails?.[0]?.name;
     return (
       <AppView style={{ alignItems: "center", marginVertical: 5 }}>
         <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
-          {item?.message?.senderDetails?.[0]?.name +
-            " added " +
-            item?.message?.actionDetails?.[0]?.name}
+          {addedByName + " added " + addedToName}
         </AppText>
       </AppView>
     );
   }
   if (item.type === "message" && item.message.messageType == "left") {
+    const leftName = item?.message?.sender_name
+      ? item?.message?.sender_name
+      : item?.message?.actionDetails?.[0]?.name;
     return (
       <AppView style={{ alignItems: "center", marginVertical: 5 }}>
         <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
-          {item?.message?.actionDetails?.[0]?.name + " left the group"}
+          {leftName + " left the group"}
         </AppText>
       </AppView>
     );
@@ -234,7 +255,8 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   : { alignSelf: "flex-start" }),
               }}
             >
-              {senderId != user?._id && message.senderDetails?.[0]?.name}
+              {senderId != user?._id &&
+                (message?.sender_name ?? message.senderDetails?.[0]?.name)}
             </AppText>
           )}
           <TouchableOpacity
@@ -248,9 +270,29 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
           >
             <AppFastImage
               resizeMode="contain"
-              source={{ uri: `${ASSET_URL}${chatMessage}` }}
+              source={
+                message.uploadStatus === "uploading"
+                  ? { uri: chatMessage }
+                  : { uri: `${ASSET_URL}${chatMessage}` }
+              }
               style={styles.image}
             />
+            {message.uploadStatus === "uploading" && (
+              <AppView
+                style={{
+                  position: "absolute",
+                  right: 0,
+                  bottom: 0,
+                  top: 0,
+                  left: 0,
+                  alignSelf: "center",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <ActivityIndicator size="large" color={theme.themeColor} />
+              </AppView>
+            )}
             {/* {senderId != user?._id && (
             <AppIconTouchable
               style={{
@@ -275,7 +317,40 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
           </TouchableOpacity>
         </>
       ) : fileType === "video" ? (
-        <VideoPlayer background={`${ASSET_URL}${chatMessage}`} paused={true} />
+        <AppView
+          style={{
+            ...styles.mediaContainer,
+            alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
+          }}
+        >
+          <TouchableOpacity
+            onPress={() => {
+              setFullscreen(!fullscreen);
+            }}
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              zIndex: 1,
+              left: 0,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <PlayIcon />
+          </TouchableOpacity>
+          <VideoPlayer
+            background={
+              message?.uploadStatus === "uploading"
+                ? chatMessage
+                : `${ASSET_URL}${chatMessage}`
+            }
+            fullscreen={fullscreen}
+            paused={true}
+            controls={false}
+          />
+        </AppView>
       ) : fileType === "text" ? (
         <>
           {isGroup && (
@@ -335,23 +410,17 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               hour12: true,
             })}
           </AppText>
-          {/* {senderId == user?._id && message?.readStatus && <DoubleTick />}
-        {senderId == user?._id && message.read_status == "pending" ? (
-          <AppIcon
-            source={clockIcon}
-            iconstyle={{ marginLeft: 4, width: 12, height: 12 }}
-          />
-        ) : null}
-        {senderId == user?._id && message.read_status == "sent" && (
-          <SingleTick />
-        )}
-
-        {senderId == user?._id && message.read_status == "delivered" && (
-          <DoubleTick />
-        )}
-        {senderId == user?._id && message.read_status == "seen" && (
-          <DoubleTick />
-        )} */}
+          {senderId == user?._id ? (
+            message?.readStatus ? (
+              <DoubleTick />
+            ) : message?.seen_details?.[0]?.status == "seen" ? (
+              <DoubleTick />
+            ) : message?.seen_details?.[0]?.status == "delivered" ? (
+              <Delivered />
+            ) : message?.seen_details?.[0]?.status == "un_delivered" ? (
+              <SingleTick />
+            ) : null
+          ) : null}
         </AppView>
       )}
     </AppView>

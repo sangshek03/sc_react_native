@@ -183,7 +183,7 @@ const App = () => {
     //setMessagingUnsubscribe(unsubscribe);
     messaging().setBackgroundMessageHandler(async (remoteMessage) => {
       Logger.log("Message handled in the background!===>", remoteMessage);
-      //_navigationOnTap(remoteMessage);
+      _navigationOnTap(remoteMessage);
     });
   };
 

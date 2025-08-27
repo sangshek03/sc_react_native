@@ -30,13 +30,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Search from "../../../res/assets/svg/search.svg";
 import HomerSearchBar from "../../../res/components/HomerSearchBar";
 import CustomTopTabView from "../../../res/navigation/customTabBar";
-import {
+import Utility, {
   deleteHiAstroFolders,
   saveMasterKey,
   unhideHiAstroFolders,
 } from "../../utils/Utility";
 import NetworkManager from "../../../res/Network/NetworkManager";
-import { CONTACTLIST } from "../../../res/Network/URL";
+import {
+  CONTACTLIST,
+  UNREAD_NOTIFICATION_COUNT,
+} from "../../../res/Network/URL";
 import NewMessageIcon from "../../../res/assets/svg/newmessage.svg";
 import StartContact from "../../../res/assets/svg/startcontact.svg";
 import InviteVia from "../../../res/assets/svg/invitevia.svg";
@@ -68,9 +71,12 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
   const [searchText, setSearchText] = React.useState("");
   const { isForeground } = useAppVisibility();
+  const [unreadNotificationCount, setUnreadNotificationCount] =
+    React.useState(0);
   useFocusEffect(
     React.useCallback(() => {
       saveMasterKey();
+      _getUnreadNotificationCount();
       if (user?.loginKey == 2) {
         clearAllChat();
         clearGroupList();
@@ -87,6 +93,23 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
     }, 1000);
   }, []);
 
+  const debouncedSearch = useRef(
+    Utility.debounce((text: string) => {
+      setSearchText(text);
+      setSearchValue(text);
+    }, 350)
+  ).current;
+
+  const _getUnreadNotificationCount = async () => {
+    const response = await NetworkManager.networkManagerInstance?.get(
+      UNREAD_NOTIFICATION_COUNT
+    );
+    Logger.log("unread notification count response", response);
+    if (response?.code == 200) {
+      setUnreadNotificationCount(response?.data?.un_read_count);
+    }
+  };
+
   return (
     <AppView style={{ flex: 1, backgroundColor: theme.white }}>
       <ImageBackground
@@ -102,7 +125,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           isRow
           style={{
             marginHorizontal: 15,
-            marginTop: useSafeAreaInsets().top + 10,
+            marginTop: useSafeAreaInsets().top + (isAndroid ? 20 : 15),
             justifyContent: "space-between",
           }}
         >
@@ -110,7 +133,43 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
             {t("hiastro")}
           </AppText>
           <AppView isRow>
-            <Notification />
+            <TouchableOpacity
+              onPress={() => navigation.navigate(RouteNames.notification)}
+            >
+              <Notification />
+              {unreadNotificationCount > 0 &&
+                (unreadNotificationCount > 99 ? (
+                  <AppView
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      right: 5,
+                      backgroundColor: "red",
+                      borderRadius: 100,
+                      width: 8,
+                      height: 8,
+                    }}
+                  />
+                ) : (
+                  <AppView
+                    style={{
+                      position: "absolute",
+                      top: -5,
+                      right: -5,
+                      backgroundColor: "red",
+                      borderRadius: 100,
+                      width: 20,
+                      height: 20,
+                      justifyContent: "center",
+                      alignItems: "center",
+                    }}
+                  >
+                    <AppText style={{ ...apptheme.h12_600, color: "white" }}>
+                      {unreadNotificationCount}
+                    </AppText>
+                  </AppView>
+                ))}
+            </TouchableOpacity>
             {tabIndex == 1 && (
               <Tooltip
                 isVisible={toolTipVisible}
@@ -141,11 +200,9 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           </AppView>
         </AppView>
         <HomerSearchBar
-          value={searchText}
           onChangeText={(text: string) => {
             Logger.log("text", text);
-            setSearchText(text);
-            setSearchValue(text);
+            debouncedSearch(text);
           }}
         />
         <CustomTopTabView

@@ -70,7 +70,6 @@ export const useChatUpload = () => {
 
       //const file = await fetch(fileBlob.uri);
       //const blob = await file.blob();
-      Utility.sharedInstance.HOC.showHideProgressBar(true);
       const base64Data = await RNFS.readFile(options.fileUri, "base64");
 
       // Convert base64 to blob-like format for fetch

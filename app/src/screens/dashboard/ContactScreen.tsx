@@ -87,13 +87,15 @@ const ContactScreen = ({ navigation }: any) => {
     } else {
       Contacts.getAll()
         .then((allContacts) => {
+          Logger.log("allContacts", allContacts);
+
           const cleaned = allContacts.map((c) => {
             const best = getBestNumber(c.phoneNumbers);
             const { countryCode, number } = splitNumber(best);
 
             return {
               id: c.recordID,
-              name: c.familyName,
+              name: c.givenName,
               countryCode,
               number,
               thumbnailPath: c.thumbnailPath,
@@ -125,22 +127,24 @@ const ContactScreen = ({ navigation }: any) => {
         true
       );
       Logger.log("create room response", response);
-      if (response?.code == 201) {
-        navigation.replace(RouteNames.chatmessages, {
-          chat_encryptedId: response?.data?.chat_encryptedId,
-          roomId: response?.data?.uniqueId,
-          participantDetails: userDetails,
-          userId: response?.data?.created_by,
-        });
-      } else {
-        navigation.replace(RouteNames.chatmessages, {
-          chat_encryptedId: response?.data?.chat_encryptedId,
-          roomId: response?.data?.roomId,
-          participantDetails: userDetails,
-          userId: response?.data?.created_by,
-        });
+      if (response != undefined) {
+        if (response?.code == 201) {
+          navigation.replace(RouteNames.chatmessages, {
+            chat_encryptedId: response?.data?.chat_encryptedId,
+            roomId: response?.data?.uniqueId,
+            participantDetails: userDetails,
+            userId: response?.data?.created_by,
+          });
+        } else {
+          navigation.replace(RouteNames.chatmessages, {
+            chat_encryptedId: response?.data?.chat_encryptedId,
+            roomId: response?.data?.roomId,
+            participantDetails: userDetails,
+            userId: response?.data?.created_by,
+          });
 
-        //Utility.sharedInstance.showToast(response?.message);
+          //Utility.sharedInstance.showToast(response?.message);
+        }
       }
     } catch (error) {
       Logger.log("error", error);
@@ -185,30 +189,32 @@ const ContactScreen = ({ navigation }: any) => {
 
   const _renderItem = ({ item }: any) => {
     return (
-      <TouchableOpacity
-        onPress={() => _checkUser(item)}
-        style={styles.contactItem}
-      >
-        {item?.thumbnailPath ? (
-          <AppIcon
-            source={{ uri: item?.thumbnailPath }}
-            iconstyle={{
-              width: 46,
-              height: 46,
-              borderRadius: 100,
-              marginRight: 10,
-            }}
-          />
-        ) : (
-          <AppView style={styles.circle}>
-            <ContactIcon />
-          </AppView>
-        )}
+      item?.name && (
+        <TouchableOpacity
+          onPress={() => _checkUser(item)}
+          style={styles.contactItem}
+        >
+          {item?.thumbnailPath ? (
+            <AppIcon
+              source={{ uri: item?.thumbnailPath }}
+              iconstyle={{
+                width: 46,
+                height: 46,
+                borderRadius: 100,
+                marginRight: 10,
+              }}
+            />
+          ) : (
+            <AppView style={styles.circle}>
+              <ContactIcon />
+            </AppView>
+          )}
 
-        <AppText style={{ ...apptheme.h18, color: theme.primaryBlack }}>
-          {item.name}
-        </AppText>
-      </TouchableOpacity>
+          <AppText style={{ ...apptheme.h18, color: theme.primaryBlack }}>
+            {item.name}
+          </AppText>
+        </TouchableOpacity>
+      )
     );
   };
 

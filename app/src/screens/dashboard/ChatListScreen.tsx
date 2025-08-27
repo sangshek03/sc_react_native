@@ -41,27 +41,28 @@ const ChatListScreen = (props: any) => {
     isNotificationReceived,
     setIsNotificationReceived,
     setIsBlocked,
+    tabIndex,
+    setChatroomId,
   } = useStore();
   const [refreshing, setrefreshing] = useState(false);
-  const [accessDenied, setAccessDenied] = useState(false);
   const { isForeground } = useAppVisibility();
 
   useFocusEffect(
     React.useCallback(() => {
-      if (searchValue) {
+      if (searchValue && tabIndex == 0) {
         _getContactList();
       } else {
-        _getUserDetails();
+        tabIndex == 0 && _getUserDetails();
       }
-    }, [searchValue])
+    }, [searchValue, tabIndex])
   );
 
   useEffect(() => {
-    if (isNotificationReceived) {
+    if (isForeground || isNotificationReceived) {
       _getContactList();
       setIsNotificationReceived(false);
     }
-  }, [isNotificationReceived]);
+  }, [isNotificationReceived, isForeground]);
 
   const _getContactList = async () => {
     try {
@@ -74,8 +75,6 @@ const ChatListScreen = (props: any) => {
       if (response != undefined) {
         setAllChat(response?.data?.list);
       } else {
-        clearAllChat();
-        setAccessDenied(true);
       }
     } catch (error) {
       Logger.log("error", error);

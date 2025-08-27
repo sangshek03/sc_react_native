@@ -59,12 +59,18 @@ const LoginScreen: React.FC<
   const theme = useContext(ThemeContext);
   const [isSecureTextEntry, setIsSecureTextEntry] = useState(true);
   const [storePhoneNumber, setStorePhoneNumber] = useState("");
+  const [isOnboardingCompleted, setIsOnboardingCompleted] = useState(false);
 
   useEffect(() => {
     getData("phonenumber").then((res) => {
       if (res) {
         setStorePhoneNumber(res);
         setValue("phoneNumber", res, { shouldValidate: false });
+      }
+    });
+    getData("isOnboardingCompleted").then((res) => {
+      if (res) {
+        setIsOnboardingCompleted(true);
       }
     });
   }, []);
@@ -117,7 +123,7 @@ const LoginScreen: React.FC<
       <AppView style={{ flex: 1 }}>
         <AuthHeader
           title={t("signin")}
-          storePhoneNumner={storePhoneNumber ? true : false}
+          storePhoneNumner={isOnboardingCompleted ? true : false}
           children={
             <AppView
               isRow

@@ -148,7 +148,7 @@ const CreateGroup = ({ navigation, route }: any) => {
 
                 return {
                   id: c.recordID,
-                  name: c.familyName,
+                  name: c.givenName,
                   countryCode,
                   number,
                   thumbnailPath: c.thumbnailPath,

@@ -69,16 +69,16 @@ const Group = (props: any) => {
     groupList,
     isGroupNotificationReceived,
     setIsGroupNotificationReceived,
+    tabIndex,
   } = useStore();
   const [refreshing, setrefreshing] = useState(false);
-  const [accessDenied, setAccessDenied] = useState(false);
   const { isForeground } = useAppVisibility();
 
   useFocusEffect(
     React.useCallback(() => {
       clearGroupList();
-      _getUserDetails();
-    }, [searchValue])
+      tabIndex == 1 && _getContactList();
+    }, [searchValue, tabIndex])
   );
 
   useEffect(() => {
@@ -86,7 +86,7 @@ const Group = (props: any) => {
       _getContactList();
       setIsGroupNotificationReceived(false);
     }
-  }, [isForeground, isGroupNotificationReceived]);
+  }, [isGroupNotificationReceived, isForeground]);
 
   const _getContactList = async () => {
     try {
@@ -99,9 +99,6 @@ const Group = (props: any) => {
       if (response != undefined) {
         setGroupList(response?.data?.list);
       } else {
-        clearGroupList();
-
-        setAccessDenied(true);
       }
     } catch (error) {
       Logger.log("error", error);

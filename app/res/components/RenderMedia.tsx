@@ -12,7 +12,8 @@ import { Logger } from "../Helper";
 import { Dimensions } from "react-native";
 import FastImage from "react-native-fast-image";
 import Preview from "./Preview";
-
+import VideoPlayer from "../../src/screens/VideoPlayer";
+import PlayIcon from "../assets/svg/playicon.svg";
 const ITEM_MARGIN = 6;
 const ITEM_SIZE = (Dimensions.get("window").width - ITEM_MARGIN * 8) / 3;
 const RenderMedia = (item: any) => {
@@ -23,6 +24,7 @@ const RenderMedia = (item: any) => {
   const [previewVisible, setPreviewVisible] = useState(false);
   const [previewImage, setPreviewImage] = useState("");
   const [fileType, setFileType] = useState("");
+  const [fullscreen, setFullscreen] = useState(false);
   return (
     <>
       <AppView style={{ ...styles.card, backgroundColor: theme.colorF9 }}>
@@ -62,9 +64,39 @@ const RenderMedia = (item: any) => {
             </AppView>
           </>
         )}
-        {item.messageType === "video" && (
-          <>
-            <Video width={40} height={40} />
+        {messageType === "video" && (
+          <AppView
+            style={{
+              width: ITEM_SIZE,
+              height: ITEM_SIZE,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => {
+                setFullscreen(!fullscreen);
+              }}
+              style={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 1,
+                left: 0,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <PlayIcon />
+            </TouchableOpacity>
+            <VideoPlayer
+              background={`${ASSET_URL}${decryptedMessage}`}
+              fullscreen={fullscreen}
+              paused={true}
+              controls={false}
+            />
+            {/* <Video width={40} height={40} />
             <AppView
               style={{
                 backgroundColor: "#190C2F0F",
@@ -79,8 +111,8 @@ const RenderMedia = (item: any) => {
               height={14}
               style={{ position: "absolute", bottom: 3, left: 6 }}
             />
-            <AppText style={styles.duration}>{item.duration}</AppText>
-          </>
+            <AppText style={styles.duration}>{item.duration}</AppText> */}
+          </AppView>
         )}
       </AppView>
       <Preview

@@ -19,12 +19,13 @@ import Feed from "../../src/screens/dashboard/Feed";
 
 const CustomTabs = ({ navigation, selectedTabIndex, searchValue }: any) => {
   const [chatData, setChatData] = useState(null);
-  const { setAllChat, setTabIndex } = useStore();
+  const { setAllChat, setTabIndex, tabIndex } = useStore();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
   const { width } = useWindowDimensions();
 
   useEffect(() => {
+    setSelectedIndex(tabIndex);
     //selectedIndex == 0 && _getContactList();
   }, [selectedIndex]);
 
@@ -78,8 +79,8 @@ const CustomTabs = ({ navigation, selectedTabIndex, searchValue }: any) => {
     </View>
   );
 
-  const renderPage = ({ item }: { item: (typeof tabs)[0] }) => {
-    const ScreenComponent = item.component;
+  const renderPage = ({ item }: { item: (typeof tabs)[number] }) => {
+    const ScreenComponent = selectedIndex == 0 ? ChatListScreen : Group;
     return (
       <View style={{ width }}>
         <ScreenComponent

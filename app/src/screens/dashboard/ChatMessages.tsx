@@ -72,6 +72,7 @@ import keys from "../../utils/keys";
 import { reset } from "../../../res/navigation/rootNavigation";
 import { RouteNames } from "../../../res/navigation/routenames";
 import MultiMediaPreview from "../MediaPreview";
+import { useMultiMediaUpload } from "../../../res/hooks/useMultiMediaUpload";
 
 let messagesList: any[] = [];
 
@@ -84,6 +85,8 @@ interface Message {
   createdAt?: string;
   isSendByUser?: boolean;
   localId?: string;
+  read_status?: string;
+  seen_details?: any;
 }
 
 type ChatListItem =
@@ -108,10 +111,18 @@ const ChatMessages = ({ route, navigation }: any) => {
   const userId = route?.params?.userId;
   const headerHeight = useHeaderHeight();
   const theme = useContext(ThemeContext);
-  const { chatKey, setChatKey, setIsNotificationReceived, user, isBlocked } =
-    useStore();
+  const {
+    chatKey,
+    setChatKey,
+    setIsNotificationReceived,
+    user,
+    isBlocked,
+    setChatroomId,
+  } = useStore();
   const [messages, setMessages] = useState<ChatListItem[]>([]);
   const { uploadChatMedia, uploadedUrl, upload_Url } = useChatUpload();
+  const { uploadMultipleChatMediaSequential } = useMultiMediaUpload();
+
   const flatListRef = useRef<FlatList>(null);
   const socketRef = useRef<Socket | null>(null);
   const [isSocketConnected, setIsSocketConnected] = useState(false);
@@ -132,6 +143,8 @@ const ChatMessages = ({ route, navigation }: any) => {
   const [showSendButton, setShowSendButton] = useState(false);
   const [userOnlineStatus, setUserOnlineStatus] = useState(onlineStatus);
   const [selectedMedia, setSelectedMedia] = useState<any>();
+  const [userBlocked, setUserBlocked] = useState(false);
+
   useEffect(() => {
     if (isConnected && pendingMessagesRef.current.length > 0) {
       setIsSocketConnected(false);
@@ -150,14 +163,17 @@ const ChatMessages = ({ route, navigation }: any) => {
     localId: string,
     status: string
   ) => {
+    Logger.log("messages", messages);
     setMessages((prev) =>
       prev.map((msg) =>
         msg.type === "message" && msg.message.localId === localId
-          ? { ...msg, message: { ...msg.message, read_status: status } }
+          ? {
+              ...msg,
+              message: { ...msg.message, seen_details: [{ status: status }] },
+            }
           : msg
       )
     );
-    socketRef.current?.emit("send_messages", localMessage);
   };
 
   useFocusEffect(
@@ -180,23 +196,21 @@ const ChatMessages = ({ route, navigation }: any) => {
       disconnectSocket();
     };
   }, []);
-  const handleReceiveMessage = (data: any) => {
+  const handleReceiveMessage = (data: any, ack: any) => {
     const seen_data = {
       roomId: data?.roomId,
       messageId: data?.uniqueId,
+      localId: data?.localId,
       //send_timeStamp: data?.send_timeStamp,
     };
+    Logger.log("messages", messages);
     socketRef.current?.emit("messageSeen", seen_data);
     console.log("receive_messages", data);
+    Logger.log("ack", typeof ack);
+    if (typeof ack === "function") {
+      ack({ status: "received", data });
+    }
     setMessages((prev) => [{ type: "message", message: data }, ...prev]);
-    // const msg = messagesList.find((m) => m.message.localId === data?.localId);
-    // Logger.log("msg", msg);
-    // console.log("Before update →", messagesRef.current);
-    // updateMessages(data?.localId, "seen", data);
-    // console.log("After update →", messagesRef.current);
-    // addMessage({ type: "message", message: data });
-
-    // //setMessages((prev) => [...prev, { type: "message", message: data }]);
     _scrollToBottom();
   };
   const _socketConnect = () => {
@@ -215,7 +229,6 @@ const ChatMessages = ({ route, navigation }: any) => {
     socket.emit("join_room", data);
     socket.on("connect_error", (err) => {
       Logger.log("❌ Connection error:", err.message);
-      //disconnectSocket();
     });
     socket.on("error", (err) => {
       Logger.log("⚠️ Socket error from server:", err);
@@ -230,11 +243,59 @@ const ChatMessages = ({ route, navigation }: any) => {
         Utility.sharedInstance.showToast("You have been removed by admin");
         navigation.goBack();
       } else if (data.messageType == "online") {
-        setUserOnlineStatus(true);
+        if (data.roomId === roomId) {
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.type === "message" &&
+              msg.message.senderId === userId &&
+              msg.message.seen_details?.[0]?.status !== "seen"
+                ? {
+                    ...msg,
+                    message: {
+                      ...msg.message,
+                      seen_details: [{ status: "delivered" }],
+                    },
+                  }
+                : msg
+            )
+          );
+          setUserOnlineStatus(true);
+        }
       } else if (data.messageType == "offline") {
-        setUserOnlineStatus(false);
+        if (data.roomId === roomId) {
+          setUserOnlineStatus(false);
+        }
       } else {
-        _getMessages();
+        isGroup
+          ? setMessages((prev) => [{ type: "message", message: data }, ...prev])
+          : (Utility.sharedInstance.showToast(
+              "Participant activated the panic mode"
+            ),
+            navigation.goBack());
+      }
+    });
+    socketRef.current?.on("block_user", (data) => {
+      Logger.log("block_user", data);
+      setUserBlocked(true);
+    });
+    socketRef.current?.on("user_joined", (data) => {
+      Logger.log("user_joined", data);
+      if (data.roomId === roomId) {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.type === "message" &&
+            msg.message.senderId === userId &&
+            msg.message.seen_details?.[0]?.status !== "seen"
+              ? {
+                  ...msg,
+                  message: {
+                    ...msg.message,
+                    seen_details: [{ status: "seen" }],
+                  },
+                }
+              : msg
+          )
+        );
       }
     });
   };
@@ -248,10 +309,12 @@ const ChatMessages = ({ route, navigation }: any) => {
       );
       Logger.log("group details response", res);
       if (res?.code == 200) {
+        setUserBlocked(res?.user_details[0]?.isBlocked);
         setIsGroup(res?.data?.isGroup);
         setGroupImage(res?.data?.image);
         setGroupName(res?.data?.groupName);
-        isBlocked ? null : _socketConnect();
+
+        isBlocked || res?.user_details[0]?.isBlocked ? null : _socketConnect();
         setGroupDetails(res?.data);
         _getChatKey(res?.data?.chat_encryptedId);
       }
@@ -267,17 +330,6 @@ const ChatMessages = ({ route, navigation }: any) => {
     messagesRef.current = newMessages;
 
     setMessages(newMessages);
-  };
-
-  const updateMessages = (localId: string, status: string, data: any) => {
-    Logger.log("messageRef", messagesRef?.current);
-    const updated = messagesRef.current.map((msg) =>
-      msg.type === "message" && msg.message.localId === localId
-        ? { ...msg, message: { ...msg.message, read_status: "seen" } }
-        : msg
-    );
-    Logger.log("updated", updated);
-    syncMessages(updated);
   };
 
   const _getChatKey = async (encryptedId: string) => {
@@ -345,55 +397,194 @@ const ChatMessages = ({ route, navigation }: any) => {
     const type = pickerResult?.[0].type?.includes("image") ? "image" : "video";
     Logger.log("pickerResult", pickerResult);
     setSelectedMedia(pickerResult);
+    // setPreviewVisible(true);
+    // setFileType(type);
+    // setFileName(pickerResult[0].name);
+    // setPreviewImage(pickerResult[0].uri);
     setMultiPreviewVisible(true);
   };
-  const _handleSend = async () => {
-    Utility.sharedInstance.HOC.showHideProgressBar(true);
-    setPreviewVisible(false);
-    const uploadedPath = await uploadChatMedia({
-      fileUri: previewImage || "",
-      fileName: fileName || "",
-      fileType: fileType || "",
-      mediaType: "image",
-      type: "single",
-      roomId: roomId,
-      userId: userId,
-    });
-    Logger.log("uploadedUrl", uploadedPath);
-    if (uploadedPath) {
-      const encryptedMessage = encrypt(uploadedPath, chatKey);
-      const newMessage: any = {
-        roomId: roomId,
-        message: encryptedMessage || "",
-        messageType: fileType?.split("/")[0] == "image" ? "image" : "video",
-        senderId: userId,
-        sender_name: user?.name || receiverName,
-        roomName: isGroup ? groupName : user?.name || receiverName,
-        send_timeStamp: Math.floor(Date.now() / 1000),
-      };
-      const socketMessage: any = {
-        roomId: roomId,
-        sender_name: user?.name || receiverName,
-        roomName: isGroup ? groupName : user?.name || receiverName,
-        senderId: userId,
-        message: encryptedMessage,
-        messageType: fileType?.split("/")[0] == "image" ? "image" : "video",
-        read_status: isConnected ? "sent" : "pending",
-      };
-      Logger.log("send_message", newMessage);
-      socketRef.current?.emit("send_messages", socketMessage);
 
-      //setMessages((prev) => [newMessage, ...prev]);
-      setMessages((prev) => [
-        { type: "message", message: newMessage },
-        ...prev,
-      ]);
-      _scrollToBottom();
-    }
+  const _handleMultipleSend = async () => {
+    setPreviewVisible(false);
+    setMultiPreviewVisible(false);
+    const files = selectedMedia.map((img: any) => ({
+      uri: img.uri!,
+      name: img.fileName ?? `file_${Date.now()}`,
+      type: img.type ?? "image/jpeg",
+    }));
+    addToChatAndQueue(files);
+    // const uploadOptions = selectedMedia.map((file: any) => ({
+    //   mediaType: file.type?.includes("image") ? "image" : "video",
+    //   type: isGroup ? "group" : "single",
+    //   roomId: roomId,
+    //   userId: userId,
+    //   fileName: file.name ?? `file_${Date.now()}`,
+    //   fileType: file.type ?? "application/octet-stream",
+    //   fileUri: file.uri,
+    // }));
+
+    // const localMessages = uploadOptions.map((file: any) => {
+    //   const encryptedMessage = encrypt(file.fileUri, chatKey);
+
+    //   const localMessage = {
+    //     roomId,
+    //     message: encryptedMessage, // show local image/video path first
+    //     messageType: file.mediaType,
+    //     senderId: userId,
+    //     sender_name: user?.name || receiverName,
+    //     roomName: isGroup ? groupName : user?.name || receiverName,
+    //     send_timeStamp: Math.floor(Date.now() / 1000),
+    //     uploadStatus: "uploading", // 🔹 add status
+    //     localId: `${Date.now()}_${Math.random()}`, // unique local id
+    //   };
+
+    //   return { type: "message", message: localMessage };
+    // });
+
+    // setMessages((prev) => [...localMessages, ...prev]);
+    // _scrollToBottom();
+
+    // for (let i = 0; i < uploadOptions.length; i++) {
+    //   const file = uploadOptions[i];
+    //   try {
+    //     const uploadedPath = await uploadChatMedia(file);
+    //     Logger.log("uploadedPath", uploadedPath);
+    //     if (uploadedPath) {
+    //       const encryptedMessage = encrypt(uploadedPath, chatKey);
+
+    //       const finalMessage: any = {
+    //         ...localMessages[i].message,
+    //         message: encryptedMessage,
+    //         uploadStatus: "done",
+    //       };
+
+    //       const socketMessage: any = {
+    //         roomId,
+    //         sender_name: user?.name || receiverName,
+    //         roomName: isGroup ? groupName : user?.name || receiverName,
+    //         senderId: userId,
+    //         message: encryptedMessage,
+    //         messageType: file.mediaType,
+    //         read_status: isConnected ? "sent" : "pending",
+    //       };
+
+    //       setMessages((prev) =>
+    //         prev.map((msg) =>
+    //           msg.type === "message" &&
+    //           msg.message.localId === localMessages[i].message.localId
+    //             ? { type: "message", message: finalMessage }
+    //             : msg
+    //         )
+    //       );
+
+    //       socketRef.current?.emit("send_messages", socketMessage);
+    //     } else {
+    //       setMessages((prev) =>
+    //         prev.map((msg) =>
+    //           msg.type === "message" &&
+    //           msg.message.localId === localMessages[i].message.localId
+    //             ? {
+    //                 ...msg,
+    //                 message: { ...msg.message, uploadStatus: "failed" },
+    //               }
+    //             : msg
+    //         )
+    //       );
+    //     }
+    //   } catch (err) {
+    //     console.error("Upload error:", err);
+    //     setMessages((prev) =>
+    //       prev.map((msg) =>
+    //         msg.type === "message" &&
+    //         msg.message.localId === localMessages[i].message.localId
+    //           ? { ...msg, message: { ...msg.message, uploadStatus: "failed" } }
+    //           : msg
+    //       )
+    //     );
+    //   }
+    // }
+    // if (uploadedPath) {
+    //   const encryptedMessage = encrypt(uploadedPath, chatKey);
+    //   const newMessage: any = {
+    //     roomId: roomId,
+    //     message: encryptedMessage || "",
+    //     messageType: fileType?.split("/")[0] == "image" ? "image" : "video",
+    //     senderId: userId,
+    //     sender_name: user?.name || receiverName,
+    //     roomName: isGroup ? groupName : user?.name || receiverName,
+    //     send_timeStamp: Math.floor(Date.now() / 1000),
+    //   };
+    //   const socketMessage: any = {
+    //     roomId: roomId,
+    //     sender_name: user?.name || receiverName,
+    //     roomName: isGroup ? groupName : user?.name || receiverName,
+    //     senderId: userId,
+    //     message: encryptedMessage,
+    //     messageType: fileType?.split("/")[0] == "image" ? "image" : "video",
+    //     read_status: isConnected ? "sent" : "pending",
+    //   };
+    //   Logger.log("send_message", newMessage);
+    //   socketRef.current?.emit("send_messages", socketMessage);
+
+    //   setMessages((prev) => [
+    //     { type: "message", message: newMessage },
+    //     ...prev,
+    //   ]);
+    //   _scrollToBottom();
+    // }
+  };
+
+  const _handleSend = async () => {
+    setPreviewVisible(false);
+    addToChatAndQueue([
+      {
+        uri: previewImage || "",
+        name: fileName || "",
+        type: fileType || "",
+      },
+    ]);
+    // const uploadedPath = await uploadChatMedia({
+    //   fileUri: previewImage || "",
+    //   fileName: fileName || "",
+    //   fileType: fileType || "",
+    //   mediaType: "image",
+    //   type: isGroup ? "group" : "single",
+    //   roomId: roomId,
+    //   userId: userId,
+    // });
+    // Logger.log("uploadedUrl", uploadedPath);
+    // if (uploadedPath) {
+    //   const encryptedMessage = encrypt(uploadedPath, chatKey);
+    //   const newMessage: any = {
+    //     roomId: roomId,
+    //     message: encryptedMessage || "",
+    //     messageType: fileType?.split("/")[0] == "image" ? "image" : "video",
+    //     senderId: userId,
+    //     sender_name: user?.name || receiverName,
+    //     roomName: isGroup ? groupName : user?.name || receiverName,
+    //     send_timeStamp: Math.floor(Date.now() / 1000),
+    //   };
+    //   const socketMessage: any = {
+    //     roomId: roomId,
+    //     sender_name: user?.name || receiverName,
+    //     roomName: isGroup ? groupName : user?.name || receiverName,
+    //     senderId: userId,
+    //     message: encryptedMessage,
+    //     messageType: fileType?.split("/")[0] == "image" ? "image" : "video",
+    //     read_status: isConnected ? "sent" : "pending",
+    //   };
+    //   Logger.log("send_message", newMessage);
+    //   socketRef.current?.emit("send_messages", socketMessage);
+
+    //   setMessages((prev) => [
+    //     { type: "message", message: newMessage },
+    //     ...prev,
+    //   ]);
+    _scrollToBottom();
   };
   const handleImagePicked = async (result: any) => {
     Logger.log("result", result);
-    Utility.sharedInstance.HOC.showHideProgressBar(true);
+
     if (result) {
       setShowSendButton(true);
       setPreviewVisible(true);
@@ -403,6 +594,10 @@ const ChatMessages = ({ route, navigation }: any) => {
     }
   };
 
+  const handleDocumentPicked = async (result: any) => {
+    Logger.log("result", result);
+  };
+
   const generateLocalId = () =>
     `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 
@@ -410,8 +605,15 @@ const ChatMessages = ({ route, navigation }: any) => {
     setIsNotificationReceived(false);
     keys.isNotificationReceived = false;
     if (text.trim()) {
+      const seen_details = isConnected
+        ? userOnlineStatus
+          ? "delivered"
+          : "un_delivered"
+        : "pending";
       const encryptedMessage = encrypt(text, chatKey);
+      const localId = generateLocalId();
       const newMessage: any = {
+        localId: localId,
         roomId: roomId,
         sender_name: user?.name || receiverName,
         roomName: isGroup ? groupName : user?.name || receiverName,
@@ -419,39 +621,27 @@ const ChatMessages = ({ route, navigation }: any) => {
         message: encryptedMessage,
         messageType: "text", // text,image,video,voice, doc, sticker
         send_timeStamp: Math.floor(Date.now() / 1000), // In seconds
-        read_status: isConnected ? "sent" : "pending",
+        seen_details: [{ status: seen_details }],
       };
       const socketMessage: any = {
+        localId: localId,
         roomId: roomId,
         sender_name: user?.name || receiverName,
         roomName: isGroup ? groupName : user?.name || receiverName,
         senderId: userId,
         message: encryptedMessage,
         messageType: "text", // text,image,video,voice, doc, sticker
-        read_status: isConnected ? "sent" : "pending",
       };
       if (isConnected) {
-        newMessage.localId = generateLocalId();
-        // messagesList.push({ type: "message", message: newMessage });
-        // console.log("Before send → messagesRef", messagesList);
-        // addMessage({ type: "message", message: newMessage });
-        // console.log("After send → messagesRef", messagesList);
-
-        //syncMessages(messagesRef.current);
-        // const updated = [
-        //   ...messagesRef.current,
-        //   { type: "message", message: newMessage },
-        // ];
-        // syncMessages(updated);
-
-        //addMessage({ type: "message", message: newMessage });
-        //setMessages([...messages, { type: "message", message: newMessage }]);
         setMessages((prev) => [
           { type: "message", message: { ...newMessage } },
           ...prev,
         ]);
-        //delete newMessage.send_timeStamp;
         socketRef.current?.emit("send_messages", socketMessage);
+        socketRef.current?.on("messageSeenByUser", (data: any) => {
+          Logger.log("messageSeenByUser", data);
+          updateMessageStatus(newMessage, data.localId, "seen");
+        });
       } else {
         newMessage.localId = generateLocalId();
         setMessages((prev) => [
@@ -473,6 +663,104 @@ const ChatMessages = ({ route, navigation }: any) => {
     //   flatListRef?.current?.scrollToEnd({ animated: false });
     // }, 1000);
     flatListRef?.current?.scrollToOffset({ offset: 0, animated: false });
+  };
+
+  // Queue to track pending uploads
+  let uploadQueue: any[] = [];
+  let isUploading = false;
+
+  const addToChatAndQueue = (
+    files: { uri: string; name: string; type: string }[]
+  ) => {
+    const newMessages = files.map((file) => {
+      const tempId = Date.now().toString() + Math.random();
+      const encryptedMessage = encrypt(file.uri, chatKey);
+      return {
+        localId: tempId,
+        roomId: roomId,
+        message: encryptedMessage, // local path
+        messageType: file.type.startsWith("image") ? "image" : "video",
+        senderId: userId,
+        sender_name: user?.name || receiverName,
+        roomName: isGroup ? groupName : user?.name || receiverName,
+        send_timeStamp: Math.floor(Date.now() / 1000),
+        uploadStatus: "uploading", // show loader
+      };
+    });
+
+    // Add to UI immediately
+    setMessages((prev: any) => [
+      ...newMessages.map((m: any) => ({ type: "message", message: m })),
+      ...prev,
+    ]);
+    _scrollToBottom();
+
+    // Add to upload queue
+    uploadQueue.push(
+      ...newMessages.map((m: any, i: number) => ({ ...m, file: files[i] }))
+    );
+
+    // Start uploader if not running
+    if (!isUploading) processQueue();
+  };
+
+  const processQueue = async () => {
+    if (uploadQueue.length === 0) {
+      isUploading = false;
+      return;
+    }
+    isUploading = true;
+
+    const item = uploadQueue.shift();
+    try {
+      // Upload file
+      const uploadedPath = await uploadChatMedia({
+        fileUri: item.file.uri,
+        fileName: item.file.name,
+        fileType: item.file.type,
+        mediaType: item.file.type.startsWith("image") ? "image" : "video",
+        type: isGroup ? "group" : "single",
+        roomId: roomId,
+        userId: userId,
+      });
+
+      if (!uploadedPath) throw new Error("Upload failed");
+
+      const encryptedMessage = encrypt(uploadedPath, chatKey);
+
+      const finalMessage = {
+        ...item,
+        message: encryptedMessage,
+        uploadStatus: "done",
+      };
+
+      // Emit via socket
+      socketRef.current?.emit(
+        "send_messages",
+        {
+          ...finalMessage,
+          read_status: isConnected ? "sent" : "pending",
+        },
+        (ack: any) => {
+          Logger.log("ack", ack);
+        }
+      );
+
+      // Update in UI (replace temp)
+      setMessages((prev) =>
+        prev.map((m: any) =>
+          m.type === "message" && m.message.localId === item.localId
+            ? { ...m, message: finalMessage }
+            : m
+        )
+      );
+    } catch (err) {
+      Logger.log("Upload error", err);
+      // Optional: mark as failed
+    }
+
+    // Continue next
+    processQueue();
   };
 
   const onPressMedia = (url: string, fileType: string) => {
@@ -511,7 +799,10 @@ const ChatMessages = ({ route, navigation }: any) => {
           groupId={roomId}
           creaded_by={groupDetails?.created_by}
           roomDetails={route?.params?.participantDetails}
-          onPressBack={() => reset(RouteNames.bottomTab)}
+          onPressBack={() => {
+            setChatroomId(roomId);
+            reset(RouteNames.bottomTab);
+          }}
           name={isGroup ? groupName : name || senderName}
           onlineStatus={userOnlineStatus}
           profileImage={isGroup ? groupImage : image}
@@ -529,21 +820,15 @@ const ChatMessages = ({ route, navigation }: any) => {
               ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}
               contentContainerStyle={styles.contentContainer}
               renderItem={renderMessage}
-              // initialScrollIndex={messages.length - 1} // 👈 start at bottom
-              // getItemLayout={(data: any, index: any) => ({
-              //   length: 115,
-              //   offset: 115 * index,
-              //   index,
-              // })}
               inverted
             />
           </AppView>
-          {isBlocked ? null : (
+          {isBlocked || userBlocked ? null : (
             <ChatTextInput
-              //onFocus={() => _scrollToBottom()}
               sendMessage={sendMessage}
               handleImagePickedVideo={handleImagePickedVideo}
               handleImagePicked={handleImagePicked}
+              handleDocumentPicked={handleDocumentPicked}
             />
           )}
         </KeyboardAvoidingView>
@@ -552,7 +837,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         visible={multiPreviewVisible}
         data={selectedMedia}
         onClose={() => setMultiPreviewVisible(false)}
-        onSend={_handleSend}
+        onSend={_handleMultipleSend}
       />
       <Preview
         visible={previewVisible}

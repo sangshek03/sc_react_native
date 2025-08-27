@@ -86,7 +86,9 @@ export function getBestNumber(phoneNumbers: any[], defaultCountryCode = "91") {
   );
 
   // prefer mobile
-  const mobile = unique.find((p) => p.label.includes("mobile"));
+  const mobile = unique.find(
+    (p) => p.label.includes("mobile") || p.label.includes("other")
+  );
   if (mobile) return mobile.number;
 
   return unique[0].number;

@@ -115,6 +115,16 @@ export default class Utility {
     }
   };
 
+  static debounce(func, delay) {
+    let timeout;
+    return function (...args) {
+      if (timeout) clearTimeout(timeout);
+      timeout = setTimeout(() => {
+        func.apply(this, args);
+      }, delay);
+    };
+  }
+
   download = async (item, chatMessage) => {
     const { MediaStoreModule } = NativeModules;
     Logger.log("item", item);

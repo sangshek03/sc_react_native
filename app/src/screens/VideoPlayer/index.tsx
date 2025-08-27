@@ -6,7 +6,13 @@ import Video, { VideoRef } from "react-native-video";
 import { AppSafeArea } from "../../../res/components/commonComponents";
 import BackIcon from "../../../res/components/assets/svg/circleback.svg";
 
-export const VideoPlayer = ({ route, navigation, paused, background }: any) => {
+export const VideoPlayer = ({
+  route,
+  navigation,
+  paused,
+  background,
+  fullscreen,
+}: any) => {
   const videoRef = useRef(null);
 
   return (
@@ -14,7 +20,7 @@ export const VideoPlayer = ({ route, navigation, paused, background }: any) => {
       <Video
         source={{ uri: background }}
         style={styles.video}
-        //fullscreen
+        fullscreen={fullscreen}
         paused={paused}
         resizeMode="contain"
         controls={true} // Adds play, pause, and other controls

@@ -67,5 +67,7 @@ export const _navigationOnTap = (remoteMessage: any): void => {
       userId: remoteMessage?.data?.receiverId,
       participantDetails: details,
     });
+  } else {
+    navigate(RouteNames.notification);
   }
 };

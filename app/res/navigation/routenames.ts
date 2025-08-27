@@ -18,4 +18,5 @@ export const RouteNames = {
   feedChat: "feedChat",
   allChatMedia: "allChatMedia",
   mediaPreview: "mediaPreview",
+  notification: "notification",
 } as const;

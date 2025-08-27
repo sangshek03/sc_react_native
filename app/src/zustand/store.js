@@ -31,6 +31,8 @@ const useStore = create((set) => ({
   isGroupNotificationReceived: false,
   setIsGroupNotificationReceived: (isGroupNotificationReceived) =>
     set({ isGroupNotificationReceived }),
+  chatroomId: "",
+  setChatroomId: (chatroomId) => set({ chatroomId }),
   isBlocked: false,
   setIsBlocked: (isBlocked) => set({ isBlocked }),
   clearUser: () => set({ user: null }),

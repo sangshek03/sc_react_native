@@ -1,6 +1,8 @@
 // socket.js
 import { io } from "socket.io-client";
 import { Logger } from "../../res/Helper";
+const customParser = require("socket.io-msgpack-parser");
+//import { encode, decode } from "@msgpack/msgpack";
 
 let socket = null;
 
@@ -13,6 +15,7 @@ export const initSocket = (
     reconnectionDelayMax: 5000,
     timeout: 20000,
     transports: ["websocket"],
+    //parser: customParser,
   }
 ) => {
   Logger.log("Socket url", url);
