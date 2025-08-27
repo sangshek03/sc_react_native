@@ -74,68 +74,69 @@ const CreateGroup = ({ navigation, route }: any) => {
       if (res != undefined) {
         if (isAndroid) {
           PermissionsAndroid.request(
-            PermissionsAndroid.PERMISSIONS.READ_CONTACTS,
-            {
-              title: "Contacts",
-              message: "This app would like to view your contacts.",
-              buttonPositive: "Please accept bare mortal",
-            }
+            PermissionsAndroid.PERMISSIONS.READ_CONTACTS
           )
             .then((ress) => {
-              Contacts.getAll()
-                .then((allContacts) => {
-                  const cleaned = allContacts.map((c) => {
-                    const best = getBestNumber(c.phoneNumbers);
-                    const { countryCode, number } = splitNumber(best);
+              if (ress === PermissionsAndroid.RESULTS.GRANTED) {
+                Contacts.getAll()
+                  .then((allContacts) => {
+                    const cleaned = allContacts.map((c) => {
+                      const best = getBestNumber(c.phoneNumbers);
+                      const { countryCode, number } = splitNumber(best);
 
-                    return {
-                      id: c.recordID,
-                      name: c.displayName,
-                      countryCode,
-                      number,
-                      thumbnailPath: c.thumbnailPath,
-                    };
-                  });
-                  const uniqueContacts = Array.from(
-                    new Map(
-                      cleaned.map((c) => [c.countryCode + c.number, c])
-                    ).values()
-                  );
-                  const sorted = uniqueContacts.sort((a, b) => {
-                    if (a?.name! < b?.name!) return -1;
-                    if (a?.name! > b?.name!) return 1;
-                    return 0;
-                  });
+                      return {
+                        id: c.recordID,
+                        name: c.displayName,
+                        countryCode,
+                        number,
+                        thumbnailPath: c.thumbnailPath,
+                      };
+                    });
+                    const uniqueContacts = Array.from(
+                      new Map(
+                        cleaned.map((c) => [c.countryCode + c.number, c])
+                      ).values()
+                    );
+                    const sorted = uniqueContacts.sort((a, b) => {
+                      if (a?.name! < b?.name!) return -1;
+                      if (a?.name! > b?.name!) return 1;
+                      return 0;
+                    });
 
-                  Logger.log("sorted", sorted);
-                  const userMap = new Map<string, BackendUser>(
-                    res?.data?.list?.map((u: any) => [u.phoneNumber, u])
-                  );
+                    Logger.log("sorted", sorted);
+                    const userMap = new Map<string, BackendUser>(
+                      res?.data?.list?.map((u: any) => [u.phoneNumber, u])
+                    );
 
-                  const registeredContacts = sorted
-                    .map((c: any) => {
-                      const match = userMap.get(c.number);
-                      if (match) {
-                        return {
-                          ...c,
-                          _id: match._id,
-                          sirenName: match.name,
-                          participants_exists: match.participants_exists,
-                          participants_exists_message:
-                            match.participants_exists_message,
-                          isRegistered: true,
-                          isSelected: false,
-                        };
-                      }
-                      return null;
-                    })
-                    .filter(Boolean);
+                    const registeredContacts = sorted
+                      .map((c: any) => {
+                        const match = userMap.get(c.number);
+                        if (match) {
+                          return {
+                            ...c,
+                            _id: match._id,
+                            sirenName: match.name,
+                            participants_exists: match.participants_exists,
+                            participants_exists_message:
+                              match.participants_exists_message,
+                            isRegistered: true,
+                            isSelected: false,
+                          };
+                        }
+                        return null;
+                      })
+                      .filter(Boolean);
 
-                  Logger.log(registeredContacts);
-                  setContacts(registeredContacts);
-                })
-                .catch((e) => console.log(e));
+                    Logger.log(registeredContacts);
+                    setContacts(registeredContacts);
+                  })
+
+                  .catch((e) => console.log(e));
+              } else {
+                navigation.goBack();
+              }
             })
+
             .catch((error) => {
               console.error("Permission error: ", error);
             });

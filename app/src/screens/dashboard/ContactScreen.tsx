@@ -44,45 +44,45 @@ const ContactScreen = ({ navigation }: any) => {
 
   const _getContactList = async () => {
     if (isAndroid) {
-      PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CONTACTS, {
-        title: "Contacts",
-        message: "This app would like to view your contacts.",
-        buttonPositive: "Please accept bare mortal",
-      })
+      PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CONTACTS)
         .then((res) => {
-          Contacts.getAll()
-            .then((allContacts) => {
-              Logger.log("allContacts", allContacts);
-              const cleaned = allContacts.map((c) => {
-                const best = getBestNumber(c.phoneNumbers);
-                const { countryCode, number } = splitNumber(best);
+          if (res === PermissionsAndroid.RESULTS.GRANTED) {
+            Contacts.getAll()
+              .then((allContacts) => {
+                Logger.log("allContacts", allContacts);
+                const cleaned = allContacts.map((c) => {
+                  const best = getBestNumber(c.phoneNumbers);
+                  const { countryCode, number } = splitNumber(best);
 
-                return {
-                  id: c.recordID,
-                  name: c.displayName,
-                  countryCode,
-                  number,
-                  thumbnailPath: c.thumbnailPath,
-                };
-              });
-              const uniqueContacts = Array.from(
-                new Map(
-                  cleaned.map((c) => [c.countryCode + c.number, c])
-                ).values()
-              );
-              const sorted = uniqueContacts.sort((a, b) => {
-                if (a?.name! < b?.name!) return -1;
-                if (a?.name! > b?.name!) return 1;
-                return 0;
-              });
+                  return {
+                    id: c.recordID,
+                    name: c.displayName,
+                    countryCode,
+                    number,
+                    thumbnailPath: c.thumbnailPath,
+                  };
+                });
+                const uniqueContacts = Array.from(
+                  new Map(
+                    cleaned.map((c) => [c.countryCode + c.number, c])
+                  ).values()
+                );
+                const sorted = uniqueContacts.sort((a, b) => {
+                  if (a?.name! < b?.name!) return -1;
+                  if (a?.name! > b?.name!) return 1;
+                  return 0;
+                });
 
-              Logger.log("sorted", sorted);
-              setContacts(sorted);
-            })
-            .catch((e) => console.log(e));
+                Logger.log("sorted", sorted);
+                setContacts(sorted);
+              })
+              .catch((e) => console.log(e));
+          } else {
+            navigation.goBack();
+          }
         })
         .catch((error) => {
-          console.error("Permission error: ", error);
+          navigation.goBack();
         });
     } else {
       Contacts.getAll()
