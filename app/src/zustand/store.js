@@ -40,6 +40,9 @@ const useStore = create((set) => ({
   clearGroupList: () => set({ groupList: [] }),
   clearFeedList: () => set({ feedList: [] }),
   setLoading: (isLoading) => set({ isLoading }),
+  subscriptionList:[],
+  setSubscriptionList: (subscriptionList) => set({subscriptionList}),
+  clearSubscriptionList: () => set({subscriptionList:[]})
 }));
 
 export default useStore;

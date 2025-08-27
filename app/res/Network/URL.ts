@@ -5,6 +5,7 @@ export const SOCKET_URL = BASE_URL + "/hi_astro_tecorb25";
 export const API_VERSION = "/api/v1/";
 export const AUTH_PATH = "user/auth/";
 export const HOME_PATH = "user/home/";
+export const SUBSCRIPTION_PATH = 'user/sub/';
 export const COMMON_PATH = "common/list/";
 export const CHECKUSER = API_VERSION + AUTH_PATH + "getUserInfo";
 export const SIGNUP = API_VERSION + AUTH_PATH + "signUp";
@@ -36,3 +37,5 @@ export const NOTIFICATION_LIST = API_VERSION + "user/home/notification_list";
 export const NOTIFICATION_READ = API_VERSION + "user/home/notification_read";
 export const UNREAD_NOTIFICATION_COUNT =
   API_VERSION + "user/home/un_read_notification";
+export const SUBSCRIPTION_LIST = API_VERSION + SUBSCRIPTION_PATH + 'user_sub_list';
+
