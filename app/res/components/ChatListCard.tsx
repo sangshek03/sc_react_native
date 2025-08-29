@@ -9,6 +9,7 @@ import ContactIcon from "../assets/svg/contactpic.svg";
 import FastImage from "react-native-fast-image";
 import useStore from "../../src/zustand/store";
 import Utility from "../../src/utils/Utility";
+import { useImagePreview } from "../HOC/withImagePreview";
 interface ChatListCardProps {
   name: string;
   lastMessage: string;
@@ -63,17 +64,15 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
         ? "You"
         : senderName
       : "";
+  const { showImagePreview } = useImagePreview();
+
   return (
     <TouchableOpacity onPress={onPress} style={styles.container}>
       <AppView style={styles.imageContainer}>
         {imageUrl ? (
           <TouchableOpacity
             onPress={() => {
-              Utility.sharedInstance.HOC.showPreview(
-                true,
-                avatarUrl,
-                "image/png"
-              );
+              showImagePreview(avatarUrl);
             }}
           >
             <AppFastImage

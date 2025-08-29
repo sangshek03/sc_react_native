@@ -241,8 +241,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
       ? decrypt(message?.message ?? item.message, chatKey)
       : "";
 
-  //const [previewVisible, setPreviewVisible] = useState(false);
-  //const [previewImage, setPreviewImage] = useState("");
+  Logger.log("isGroup", item);
   return (
     <AppView style={{ flex: 1 }}>
       {fileType === "image" ? (
@@ -256,7 +255,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               }}
             >
               {senderId != user?._id &&
-                (message?.sender_name ?? message.senderDetails?.[0]?.name)}
+                (message?.sender_name ?? message?.senderDetails?.[0]?.name)}
             </AppText>
           )}
           <TouchableOpacity
@@ -410,17 +409,27 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               hour12: true,
             })}
           </AppText>
-          {senderId == user?._id ? (
-            message?.readStatus ? (
-              <DoubleTick />
-            ) : message?.seen_details?.[0]?.status == "seen" ? (
-              <DoubleTick />
-            ) : message?.seen_details?.[0]?.status == "delivered" ? (
-              <Delivered />
-            ) : message?.seen_details?.[0]?.status == "un_delivered" ? (
-              <SingleTick />
-            ) : null
-          ) : null}
+          {senderId === user?._id
+            ? (() => {
+                const seenDetails = message?.seen_details || [];
+
+                if (seenDetails.length === 0) {
+                  return <SingleTick />;
+                }
+
+                const statuses = seenDetails.map((s: any) => s.status);
+
+                if (statuses.every((s: any) => s === "seen")) {
+                  return <DoubleTick />;
+                } else if (statuses.some((s: any) => s === "seen")) {
+                  return <Delivered />;
+                } else if (statuses.some((s: any) => s === "delivered")) {
+                  return <Delivered />;
+                } else {
+                  return <SingleTick />;
+                }
+              })()
+            : null}
         </AppView>
       )}
     </AppView>

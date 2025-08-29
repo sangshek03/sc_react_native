@@ -26,6 +26,8 @@ interface ChatHeaderProps {
   groupId?: string;
   roomDetails?: any;
   creaded_by?: string;
+  isFeedChat?: boolean;
+  onPressBlock?: () => void;
 }
 
 const ChatHeader = ({
@@ -38,9 +40,11 @@ const ChatHeader = ({
   groupId,
   roomDetails,
   creaded_by,
+  isFeedChat = false,
+  onPressBlock,
 }: ChatHeaderProps) => {
   const theme = useContext(ThemeContext);
-  const { user } = useStore();
+  const { user, isBlocked } = useStore();
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
   return (
     <AppView isRow style={styles.container}>
@@ -94,7 +98,7 @@ const ChatHeader = ({
             >
               {"tap here for group info"}
             </AppText>
-          ) : (
+          ) : isFeedChat ? null : (
             <AppText
               style={{
                 ...apptheme.h12_400,
@@ -106,7 +110,7 @@ const ChatHeader = ({
           )}
         </TouchableOpacity>
       </AppView>
-      {isGroup && user?._id == creaded_by && (
+      {isGroup && user?._id == creaded_by ? (
         <Tooltip
           isVisible={toolTipVisible}
           contentStyle={{ borderRadius: 5 }}
@@ -121,6 +125,32 @@ const ChatHeader = ({
               }}
             >
               <AppText>{"Add Member"}</AppText>
+            </TouchableOpacity>
+          }
+          placement={Placement.BOTTOM}
+          onClose={() => setToolTipVisible(false)}
+        >
+          <Pressable
+            style={{}}
+            onPress={() => {
+              setToolTipVisible(true);
+            }}
+          >
+            <ThreeDot style={{ marginLeft: 10 }} />
+          </Pressable>
+        </Tooltip>
+      ) : (
+        <Tooltip
+          isVisible={toolTipVisible}
+          contentStyle={{ borderRadius: 5 }}
+          content={
+            <TouchableOpacity
+              onPress={() => {
+                setToolTipVisible(false);
+                onPressBlock!();
+              }}
+            >
+              <AppText>{isBlocked ? "Unblock" : "Block"}</AppText>
             </TouchableOpacity>
           }
           placement={Placement.BOTTOM}

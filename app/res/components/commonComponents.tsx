@@ -109,7 +109,6 @@ export const AppText: React.FC<AppTextProps> = ({
   return (
     <Text
       {...props}
-      
       onPress={onPress}
       style={[
         apptheme.h14,
@@ -662,6 +661,7 @@ interface ImagePickerBottomSheetProps {
   onImagePicked?: (result: PickerImage) => void;
   onImagePickedVideo?: (result: DocumentPickerResponse[]) => void;
   onDocumentPicked?: (result: DocumentPickerResponse[]) => void;
+  isDocument?: boolean;
 }
 
 export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
@@ -671,6 +671,7 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
   onImagePicked,
   onImagePickedVideo,
   onDocumentPicked,
+  isDocument = false,
 }) => {
   const handleCamera = async () => {
     try {
@@ -755,9 +756,11 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
             <AppText style={styles.optionText}>🖼️ Gallery</AppText>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.option} onPress={pickDocument}>
-            <AppText style={styles.optionText}>Documents</AppText>
-          </TouchableOpacity>
+          {isDocument && (
+            <TouchableOpacity style={styles.option} onPress={pickDocument}>
+              <AppText style={styles.optionText}>Documents</AppText>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity style={styles.cancel_picker} onPress={onClose}>
             <AppText style={styles.cancelText}>Cancel</AppText>
           </TouchableOpacity>

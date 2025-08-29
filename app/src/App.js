@@ -35,6 +35,7 @@ import { atob, btoa } from "react-native-quick-base64";
 import useStore from "./zustand/store";
 import keys from "./utils/keys";
 import Preview from "../res/components/Preview";
+import { withImagePreview } from "../res/HOC/withImagePreview";
 global.atob = atob;
 global.btoa = btoa;
 const Stack = createNativeStackNavigator();
@@ -228,4 +229,4 @@ const App = () => {
   );
 };
 
-export default App;
+export default withImagePreview(App);

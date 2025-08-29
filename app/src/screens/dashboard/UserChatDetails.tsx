@@ -101,27 +101,6 @@ const UserChatDetails = ({ navigation, route }: any) => {
     }
   };
 
-  const _blockUser = async (blockStaus: boolean) => {
-    setIsBlocked(blockStaus);
-    const queryparams = {
-      participantId: _id,
-      isBlocked: blockStaus,
-      roomId: roomId,
-    };
-    try {
-      const res = await NetworkManager.networkManagerInstance?.get(
-        `${addQueryParamsToUrl(BLOCK_UNBLOCK, queryparams)}`,
-        undefined,
-        false
-      );
-      Logger.log("block user response", res);
-      if (res != undefined) {
-        _getGroupDetails(roomId);
-      }
-    } catch (error) {
-      Logger.log("error", error);
-    }
-  };
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: "#FCFBFF" }}>
       <ScrollView
@@ -134,34 +113,6 @@ const UserChatDetails = ({ navigation, route }: any) => {
             <TouchableOpacity onPress={() => navigation.goBack()}>
               <Chatback />
             </TouchableOpacity>
-
-            <AppView>
-              <Tooltip
-                isVisible={toolTipVisible}
-                contentStyle={{ borderRadius: 5 }}
-                content={
-                  <TouchableOpacity
-                    onPress={() => {
-                      setToolTipVisible(false);
-                      _blockUser(!isBlocked);
-                    }}
-                  >
-                    <AppText>{isBlocked ? "Unblock" : "Block"}</AppText>
-                  </TouchableOpacity>
-                }
-                placement={Placement.BOTTOM}
-                onClose={() => setToolTipVisible(false)}
-              >
-                <Pressable
-                  style={{}}
-                  onPress={() => {
-                    setToolTipVisible(true);
-                  }}
-                >
-                  <Threedot />
-                </Pressable>
-              </Tooltip>
-            </AppView>
           </AppView>
           {image ? (
             <AppFastImage

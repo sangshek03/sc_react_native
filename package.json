@@ -46,6 +46,7 @@
     "react-native-get-random-values": "^1.11.0",
     "react-native-image-crop-picker": "^0.50.0",
     "react-native-image-viewing": "^0.2.2",
+    "react-native-images-preview": "^0.0.1",
     "react-native-keyboard-controller": "^1.18.0",
     "react-native-keychain": "^10.0.0",
     "react-native-linear-gradient": "^2.8.3",

@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import React, { useEffect } from "react";
 import {
   AppFastImage,
@@ -11,9 +11,13 @@ import NetworkManager from "../../../res/Network/NetworkManager";
 import { ASSET_URL, FEED_LIST } from "../../../res/Network/URL";
 import { Logger, phoneWidth } from "../../../res/Helper";
 import { useFocusEffect } from "@react-navigation/native";
+import { RouteNames } from "../../../res/navigation/routenames";
+import { navigateToScreen } from "../../../res/navigation/rootNavigation";
+import { useImagePreview } from "../../../res/HOC/withImagePreview";
 
-const Feed = () => {
+const Feed = ({ navigation }: any) => {
   const { feedList, setFeedList } = useStore();
+  const { showImagePreview } = useImagePreview();
 
   useFocusEffect(
     React.useCallback(() => {
@@ -39,24 +43,29 @@ const Feed = () => {
 
   const _renderItem = ({ item, index }: any) => {
     return (
-      <AppView
-        isRow
+      <TouchableOpacity
+        onPress={() => navigateToScreen(RouteNames.feedChat, { feed: item })}
         style={{
           marginHorizontal: 15,
+          flexDirection: "row",
           alignItems: "center",
           marginTop: index == 0 ? 0 : 10,
         }}
       >
-        <AppFastImage
-          source={{ uri: `${ASSET_URL}/${item.image}` }}
-          style={{
-            width: 46,
-            height: 46,
-            borderRadius: 100,
-          }}
-        />
+        <TouchableOpacity
+          onPress={() => showImagePreview(`${ASSET_URL}/${item.image}`)}
+        >
+          <AppFastImage
+            source={{ uri: `${ASSET_URL}/${item.image}` }}
+            style={{
+              width: 46,
+              height: 46,
+              borderRadius: 100,
+            }}
+          />
+        </TouchableOpacity>
         <AppText style={{ marginLeft: 10 }}>{item.name}</AppText>
-      </AppView>
+      </TouchableOpacity>
     );
   };
 

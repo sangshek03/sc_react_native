@@ -164,7 +164,7 @@ const EditProfile = ({ navigation }: any) => {
                 imageUri={
                   profileImage
                     ? profileImage
-                    : image?.startsWith("file")
+                    : image?.startsWith("file") || image?.startsWith("/Users")
                     ? image
                     : ASSET_URL + `${image}`
                 }

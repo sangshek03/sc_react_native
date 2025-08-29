@@ -33,6 +33,8 @@ const useStore = create((set) => ({
     set({ isGroupNotificationReceived }),
   chatroomId: "",
   setChatroomId: (chatroomId) => set({ chatroomId }),
+  participantList: [],
+  setParticipantList: (participantList) => set({ participantList }),
   isBlocked: false,
   setIsBlocked: (isBlocked) => set({ isBlocked }),
   clearUser: () => set({ user: null }),
@@ -40,9 +42,9 @@ const useStore = create((set) => ({
   clearGroupList: () => set({ groupList: [] }),
   clearFeedList: () => set({ feedList: [] }),
   setLoading: (isLoading) => set({ isLoading }),
-  subscriptionList:[],
-  setSubscriptionList: (subscriptionList) => set({subscriptionList}),
-  clearSubscriptionList: () => set({subscriptionList:[]})
+  subscriptionList: [],
+  setSubscriptionList: (subscriptionList) => set({ subscriptionList }),
+  clearSubscriptionList: () => set({ subscriptionList: [] }),
 }));
 
 export default useStore;

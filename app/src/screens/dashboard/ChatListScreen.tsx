@@ -29,6 +29,7 @@ import {
 } from "../../utils/Utility";
 import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
 import keys from "../../utils/keys";
+import { withImagePreview } from "../../../res/HOC/withImagePreview";
 
 const ChatListScreen = (props: any) => {
   const { navigation, chatData, searchValue } = props;

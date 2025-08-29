@@ -28,6 +28,7 @@ import {
   MasterDecrypt,
 } from "../../utils/Utility";
 import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
+import { withImagePreview } from "../../../res/HOC/withImagePreview";
 
 const chats = [
   {

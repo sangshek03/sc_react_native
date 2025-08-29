@@ -33,6 +33,7 @@ import NetworkManager from "../../../res/Network/NetworkManager";
 import { ASSET_URL, BASE_URL, USERDETAILS } from "../../../res/Network/URL";
 import { Logger } from "../../../res/Helper";
 import useStore from "../../zustand/store";
+import { useImagePreview } from "../../../res/HOC/withImagePreview";
 
 const ProfileScreen = ({ navigation }: any) => {
   const { control } = useForm();
@@ -40,7 +41,7 @@ const ProfileScreen = ({ navigation }: any) => {
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
   const { name, email, phoneNumber, dob, image } = user || {};
-
+  const { showImagePreview } = useImagePreview();
   const _getUserDetails = async () => {
     try {
       const response = await NetworkManager.networkManagerInstance?.get(
@@ -55,6 +56,13 @@ const ProfileScreen = ({ navigation }: any) => {
       Logger.log(error);
     }
   };
+  Logger.log("image", image);
+  const profileImage =
+    image?.startsWith("file") || image?.startsWith("/Users")
+      ? image
+      : image?.startsWith("/")
+      ? ASSET_URL + image
+      : ASSET_URL + `/${image}`;
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
       <AppText
@@ -79,15 +87,9 @@ const ProfileScreen = ({ navigation }: any) => {
           }}
         >
           {image ? (
-            <FlowerMask
-              imageUri={
-                image?.startsWith("file")
-                  ? image
-                  : image?.startsWith("/")
-                  ? ASSET_URL + image
-                  : ASSET_URL + `/${image}`
-              }
-            />
+            <TouchableOpacity onPress={() => showImagePreview(profileImage)}>
+              <FlowerMask imageUri={profileImage} />
+            </TouchableOpacity>
           ) : (
             <>
               <ProfileHolder />

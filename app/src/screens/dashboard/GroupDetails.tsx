@@ -44,6 +44,7 @@ import FastImage from "react-native-fast-image";
 import ChatMedia from "../../../res/components/ChatMedia";
 import Line from "../../../res/assets/svg/Line.svg";
 import { reset } from "../../../res/navigation/rootNavigation";
+import { useImagePreview } from "../../../res/HOC/withImagePreview";
 
 const GroupDetails = ({ navigation, route }: any) => {
   Logger.log("route", route);
@@ -58,6 +59,7 @@ const GroupDetails = ({ navigation, route }: any) => {
   const bottomSheetRef = useRef<BottomModalMethods>(null);
   const exitGroupBottomSheetRef = useRef<BottomModalMethods>(null);
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
+  const { showImagePreview } = useImagePreview();
 
   useFocusEffect(
     React.useCallback(() => {
@@ -203,18 +205,24 @@ const GroupDetails = ({ navigation, route }: any) => {
             </AppView>
           </AppView>
           {groupDetails?.image ? (
-            <AppFastImage
-              style={{
-                alignSelf: "center",
-                width: 94,
-                height: 94,
-                borderRadius: 100,
-              }}
-              source={{
-                cache: FastImage.cacheControl.web,
-                uri: `${ASSET_URL}${groupDetails?.image}`,
-              }}
-            />
+            <TouchableOpacity
+              onPress={() =>
+                showImagePreview(`${ASSET_URL}${groupDetails?.image}`)
+              }
+            >
+              <AppFastImage
+                style={{
+                  alignSelf: "center",
+                  width: 94,
+                  height: 94,
+                  borderRadius: 100,
+                }}
+                source={{
+                  cache: FastImage.cacheControl.web,
+                  uri: `${ASSET_URL}${groupDetails?.image}`,
+                }}
+              />
+            </TouchableOpacity>
           ) : (
             <AppView style={styles.selectedContactCircle}>
               <People width={46} height={46} />
@@ -273,12 +281,16 @@ const GroupDetails = ({ navigation, route }: any) => {
             }}
           >
             {user?.image ? (
-              <AppFastImage
-                style={{ width: 46, height: 46, borderRadius: 100 }}
-                source={{
-                  uri: `${ASSET_URL}${user?.image}`,
-                }}
-              />
+              <TouchableOpacity
+                onPress={() => showImagePreview(`${ASSET_URL}${user?.image}`)}
+              >
+                <AppFastImage
+                  style={{ width: 46, height: 46, borderRadius: 100 }}
+                  source={{
+                    uri: `${ASSET_URL}${user?.image}`,
+                  }}
+                />
+              </TouchableOpacity>
             ) : (
               <AppView style={styles.memberselectedContactCircle}>
                 <ContactIcon />
@@ -304,12 +316,20 @@ const GroupDetails = ({ navigation, route }: any) => {
               <AppView key={index}>
                 <AppView isRow style={{ margin: 16, alignItems: "center" }}>
                   {item.participant_details?.image ? (
-                    <AppFastImage
-                      style={{ width: 46, height: 46, borderRadius: 100 }}
-                      source={{
-                        uri: `${ASSET_URL}${item.participant_details?.image}`,
-                      }}
-                    />
+                    <TouchableOpacity
+                      onPress={() =>
+                        showImagePreview(
+                          `${ASSET_URL}${item.participant_details?.image}`
+                        )
+                      }
+                    >
+                      <AppFastImage
+                        style={{ width: 46, height: 46, borderRadius: 100 }}
+                        source={{
+                          uri: `${ASSET_URL}${item.participant_details?.image}`,
+                        }}
+                      />
+                    </TouchableOpacity>
                   ) : (
                     <AppView style={styles.memberselectedContactCircle}>
                       <ContactIcon />
