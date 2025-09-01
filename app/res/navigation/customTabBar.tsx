@@ -58,7 +58,7 @@ const CustomTabs = ({ navigation, selectedTabIndex, searchValue }: any) => {
   const renderTabBar = () => (
     <View style={styles.tabContainer}>
       {tabs.map((tab, index) => (
-        <AppView key={tab.key}>
+        <>
           <TouchableOpacity
             onPress={() => handleTabPress(index)}
             style={styles.tab}
@@ -74,7 +74,7 @@ const CustomTabs = ({ navigation, selectedTabIndex, searchValue }: any) => {
             {selectedIndex === index && <View style={styles.indicator} />}
           </TouchableOpacity>
           {index < tabs.length - 1 && <View style={styles.divider} />}
-        </AppView>
+        </>
       ))}
     </View>
   );

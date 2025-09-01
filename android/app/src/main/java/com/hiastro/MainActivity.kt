@@ -10,7 +10,7 @@ import com.zoontek.rnbootsplash.RNBootSplash
 class MainActivity : ReactActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        RNBootSplash.init(this, R.style.AppTheme)
+         RNBootSplash.init(this, R.style.AppTheme)
         super.onCreate(null)
     }
     /**

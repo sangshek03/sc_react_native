@@ -1,6 +1,6 @@
 // CustomBottomTabs.js
 import React, { useContext } from "react";
-import { View, TouchableOpacity, Text, StyleSheet } from "react-native";
+import { View, TouchableOpacity, Text, StyleSheet,Dimensions} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import HomeActive from "../assets/svg/homeactive.svg";
 import HomeInactive from "../assets/svg/homeinactive.svg";
@@ -10,7 +10,7 @@ import SettingActive from "../assets/svg/settingactive.svg";
 import SettingInactive from "../assets/svg/settinginactive.svg";
 import UserActive from "../assets/svg/useractive.svg";
 import UserInactive from "../assets/svg/userinactive.svg";
-import { POPPINS_REGULAR } from "../assets/fonts/fonts";
+import { POPPINS_MEDIUM, POPPINS_REGULAR, POPPINS_SEMIBOLD } from "../assets/fonts/fonts";
 import { isAndroid } from "../Helper";
 import useStore from "../../src/zustand/store";
 import { AppView } from "../components/commonComponents";
@@ -23,6 +23,8 @@ const tabs = [
   { name: "Settings", icon: "settings-outline" },
   { name: "Profile", icon: "person-outline" },
 ];
+
+const screenWidth = Dimensions.get("window").width;
 
 const CustomBottomTabs = ({ state, descriptors, navigation }: any) => {
   const insets = useSafeAreaInsets();
@@ -46,38 +48,43 @@ const CustomBottomTabs = ({ state, descriptors, navigation }: any) => {
           return (
             <TouchableOpacity
               key={label}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              // hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               onPress={onPress}
               style={styles.tabButton}
               activeOpacity={0.8}
+              
             >
+              <View style={{width:screenWidth/4,alignItems: "center",
+    justifyContent: "center",}}>
               <View style={isFocused ? styles.activeTab : styles.inactiveTab}>
                 {index == 0 ? (
                   isFocused ? (
-                    <HomeActive style={{ marginTop: 6 }} />
+                    <HomeActive/>
                   ) : (
-                    <HomeInactive style={{}} />
+                    <HomeInactive/>
                   )
                 ) : index == 1 ? (
                   isFocused ? (
-                    <PlanActive style={{ marginTop: 6 }} />
+                    <PlanActive/>
                   ) : (
-                    <PlanInactive style={{}} />
+                    <PlanInactive />
                   )
                 ) : index == 2 ? (
                   isFocused ? (
-                    <SettingActive style={{ marginTop: 6 }} />
+                    <SettingActive/>
                   ) : (
-                    <SettingInactive style={{}} />
+                    <SettingInactive/>
                   )
                 ) : index == 3 ? (
                   isFocused ? (
-                    <UserActive style={{ marginTop: 6 }} />
+                    <UserActive/>
                   ) : (
-                    <UserInactive style={{}} />
+                    <UserInactive/>
                   )
                 ) : null}
-                {isFocused && <Text style={styles.tabText}>{label}</Text>}
+                
+              </View>
+              <Text style={isFocused  ? styles.activeTabText : styles.inactiveTab}>{label}</Text>
               </View>
             </TouchableOpacity>
           );
@@ -104,33 +111,48 @@ const styles = StyleSheet.create({
   },
   activeTab: {
     //flexDirection: "row",
-    backgroundColor: "#6C4AB6",
+    backgroundColor: "#CFC1E8",
     //padding: 10,
-    height: 55,
-    width: 60,
+    height: 32,
+    width: 66,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 6,
+    borderRadius: 16,
+  
   },
   inactiveTab: {
-    padding: 8,
+    padding: 5,
+     height:30,
     alignItems: "center",
+    justifyContent: "center",
+   
   },
-  tabText: {
-    color: "#FFFFFF",
+  activeTabText: {
+    color: "#000000",
     //marginLeft: 6,
-    fontSize: 14,
-
-    fontFamily: POPPINS_REGULAR,
+    fontSize: 15,
+    textAlign: "center",
+    justifyContent: "center",
+    alignSelf:'center',
+    fontFamily: POPPINS_SEMIBOLD,
   },
-  chatBox: {
+  inActiveTabText: {
+    color: "#000000",
+    //marginLeft: 6,
+    fontSize: 15,
+    textAlign: "center",
+    justifyContent: "center",
+    alignSelf:'center',
+    fontFamily: POPPINS_SEMIBOLD,
+  },
+  /*chatBox: {
     width: 50,
     height: 50,
     borderRadius: 100,
 
     justifyContent: "center",
     alignItems: "center",
-  },
+  },*/
 });
 
 export default CustomBottomTabs;
