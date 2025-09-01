@@ -22,6 +22,7 @@ import Preview from "./Preview";
 import VideoPlayer from "../../src/screens/VideoPlayer";
 import PlayIcon from "../assets/svg/playicon.svg";
 import Delivered from "../assets/svg/delivered.svg";
+import DocumentMessage from "./DocumentMessage";
 interface Message {
   senderId: string;
   message: string;
@@ -36,6 +37,7 @@ interface Message {
   addedTo_name?: string;
   sender_name?: string;
   seen_details?: any;
+  media_name?: string;
 }
 
 // interface RenderMessagesProps {
@@ -229,9 +231,11 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   const fileType =
     message.messageType === "text"
       ? "text"
-      : message.messageType === "image"
-      ? "image"
-      : "video";
+      : message.messageType === "images"
+      ? "images"
+      : message.messageType === "videos"
+      ? "videos"
+      : "documents";
   const chatMessage =
     message?.messageType == "left" ||
     message?.messageType == "added" ||
@@ -241,10 +245,9 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
       ? decrypt(message?.message ?? item.message, chatKey)
       : "";
 
-  Logger.log("isGroup", item);
   return (
     <AppView style={{ flex: 1 }}>
-      {fileType === "image" ? (
+      {fileType === "images" ? (
         <>
           {isGroup && (
             <AppText
@@ -315,7 +318,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
           )} */}
           </TouchableOpacity>
         </>
-      ) : fileType === "video" ? (
+      ) : fileType === "videos" ? (
         <AppView
           style={{
             ...styles.mediaContainer,
@@ -348,6 +351,18 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             fullscreen={fullscreen}
             paused={true}
             controls={false}
+          />
+        </AppView>
+      ) : fileType === "documents" ? (
+        <AppView
+          style={{
+            ...styles.documentmediaContainer,
+            alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
+          }}
+        >
+          <DocumentMessage
+            uri={chatMessage.toString()}
+            name={message.media_name}
           />
         </AppView>
       ) : fileType === "text" ? (
@@ -452,6 +467,12 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     alignItems: "center",
     justifyContent: "center",
+  },
+  documentmediaContainer: {
+    width: 174,
+    height: 136,
+    borderWidth: 1,
+    borderColor: "#E9E4F3",
   },
   image: {
     width: 174,

@@ -16,6 +16,7 @@ import { ROOMLIST } from "../Network/URL";
 import useStore from "../../src/zustand/store";
 import Group from "../../src/screens/dashboard/Group";
 import Feed from "../../src/screens/dashboard/Feed";
+import { AppView } from "../components/commonComponents";
 
 const CustomTabs = ({ navigation, selectedTabIndex, searchValue }: any) => {
   const [chatData, setChatData] = useState(null);
@@ -57,9 +58,8 @@ const CustomTabs = ({ navigation, selectedTabIndex, searchValue }: any) => {
   const renderTabBar = () => (
     <View style={styles.tabContainer}>
       {tabs.map((tab, index) => (
-        <>
+        <AppView key={tab.key}>
           <TouchableOpacity
-            key={tab.key}
             onPress={() => handleTabPress(index)}
             style={styles.tab}
           >
@@ -74,7 +74,7 @@ const CustomTabs = ({ navigation, selectedTabIndex, searchValue }: any) => {
             {selectedIndex === index && <View style={styles.indicator} />}
           </TouchableOpacity>
           {index < tabs.length - 1 && <View style={styles.divider} />}
-        </>
+        </AppView>
       ))}
     </View>
   );

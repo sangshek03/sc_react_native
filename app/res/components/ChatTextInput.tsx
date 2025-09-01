@@ -1,7 +1,7 @@
 import { Platform, StyleSheet, Text, View } from "react-native";
 import React, { useContext, useState } from "react";
 import { AppView, ImagePickerBottomSheet } from "./commonComponents";
-import { isAndroid, phoneWidth } from "../Helper";
+import { isAndroid, Logger, phoneWidth } from "../Helper";
 import { TextInput } from "react-native";
 import { TouchableOpacity } from "react-native";
 import Paperclip from "../assets/svg/paperclip.svg";
@@ -34,6 +34,7 @@ const ChatTextInput = (props: any) => {
         mediaType: "photo",
       });
       if (result) {
+        Logger.log("result", result);
         handleImagePicked?.(result);
       }
     } catch (error) {
@@ -89,6 +90,7 @@ const ChatTextInput = (props: any) => {
       </TouchableOpacity>
       <ImagePickerBottomSheet
         type="chat"
+        isDocument
         onImagePicked={handleImagePicked}
         visible={showAttachmentPicker}
         onClose={() => setShowAttachmentPicker(false)}

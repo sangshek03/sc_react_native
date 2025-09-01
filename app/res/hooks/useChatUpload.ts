@@ -12,7 +12,7 @@ const BASE_API_URL =
 
 interface UploadOptions {
   groupName?: string;
-  mediaType: "image" | "video";
+  mediaType: "images" | "videos" | "documents" | "audios";
   type: "single" | "double" | "group" | "profle-image";
   userId?: string;
   fileName: string;

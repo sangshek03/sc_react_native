@@ -722,7 +722,15 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
     try {
       const pickerResult = await pick({
         allowMultiSelection: true,
-        type: [types.doc, types.pdf],
+        type: [
+          types.doc,
+          types.pdf,
+          types.docx,
+          types.xlsx,
+          types.xls,
+          types.csv,
+          types.plainText,
+        ],
       });
       console.log(pickerResult);
       onDocumentPicked?.(pickerResult);

@@ -43,10 +43,12 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
   const message =
     messageType == "text"
       ? lastMessage
-      : messageType == "image"
+      : messageType == "images"
       ? "Photo"
-      : messageType == "video"
+      : messageType == "videos"
       ? "Video"
+      : messageType == "documents"
+      ? "Document"
       : messageType == "left" ||
         messageType == "added" ||
         messageType == "removed"

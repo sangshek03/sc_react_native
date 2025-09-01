@@ -1,0 +1,131 @@
+import React, { useEffect, useState } from "react";
+import {
+  View,
+  Image,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Alert,
+} from "react-native";
+import PdfPageImage from "react-native-pdf-page-image";
+import RNFS from "react-native-fs";
+import Document from "../assets/svg/document.svg";
+import { AppText, AppView } from "./commonComponents";
+import { apptheme } from "../Theme/theme";
+import { ThemeContext } from "../Theme/ThemeContext";
+import { useContext } from "react";
+import { Logger } from "../Helper";
+
+type Props = {
+  uri: string; // file path (file://...) OR remote URL (https://...)
+  name?: string;
+};
+
+const DocumentPreview: React.FC<Props> = ({ uri, name }) => {
+  const theme = useContext(ThemeContext);
+  const [thumbnail, setThumbnail] = useState<string | null>(null);
+  const isPdf = name?.toLowerCase().endsWith(".pdf");
+
+  useEffect(() => {
+    const generateThumbnail = async () => {
+      if (isPdf) {
+        try {
+          const result = await PdfPageImage.generate(uri, 0);
+          setThumbnail(result.uri);
+          Logger.log("result", result);
+        } catch (err) {
+          console.error("PDF thumbnail error:", err);
+        }
+      }
+    };
+    generateThumbnail();
+  }, [uri]);
+
+  return (
+    <>
+      {isPdf && thumbnail ? (
+        <Image source={{ uri: thumbnail }} style={styles.preview} />
+      ) : (
+        <View style={styles.iconContainer}>
+          <Document />
+        </View>
+      )}
+
+      {name ? (
+        <AppView style={{ backgroundColor: "#F8F4FF" }}>
+          <AppText
+            numberOfLines={1}
+            style={{
+              ...apptheme.h13_500,
+              color: theme.primaryBlack,
+              padding: 10,
+            }}
+          >
+            {name}
+          </AppText>
+          <AppView
+            isRow
+            style={{
+              bottom: 5,
+              alignItems: "center",
+              justifyContent: "space-around",
+            }}
+          >
+            <AppText
+              style={{
+                ...apptheme.h11_400,
+                color: theme.color89,
+              }}
+            >
+              {"2 page"}
+            </AppText>
+            <AppText
+              style={{
+                ...apptheme.h11_400,
+                color: theme.color89,
+              }}
+            >
+              {"1.8mb"}
+            </AppText>
+            <AppText
+              style={{
+                ...apptheme.h11_400,
+                color: theme.color89,
+              }}
+            >
+              {"PDF"}
+            </AppText>
+            <Document width={16} height={16} />
+          </AppView>
+        </AppView>
+      ) : null}
+    </>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    width: 120,
+    alignItems: "center",
+    margin: 8,
+  },
+  preview: {
+    width: 174,
+    height: 80,
+  },
+  iconContainer: {
+    //width: 120,
+    height: 74,
+    borderRadius: 6,
+    backgroundColor: "#f5f5f5",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  name: {
+    marginTop: 6,
+    fontSize: 12,
+    color: "#333",
+  },
+});
+
+export default DocumentPreview;

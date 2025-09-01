@@ -337,7 +337,7 @@ const ChatMessages = ({ route, navigation }: any) => {
 
                   message: {
                     ...msg.message,
-                    seen_details: msg.message.seen_details.map((d: any) =>
+                    seen_details: msg?.message?.seen_details?.map((d: any) =>
                       d.userId === data?.joinedBy ? { ...d, status: "seen" } : d
                     ),
                   },
@@ -487,6 +487,22 @@ const ChatMessages = ({ route, navigation }: any) => {
 
   const handleDocumentPicked = async (result: any) => {
     Logger.log("result", result);
+    const encryptedMessage = encrypt(result[0].uri, chatKey);
+    const tempId = generateLocalId();
+    const newMessage: any = {
+      localId: tempId,
+      roomId: roomId,
+      message: encryptedMessage, // local path
+      messageType: "documents",
+      senderId: userId,
+      media_name: result[0].name,
+      sender_name: user?.name || receiverName,
+      roomName: isGroup ? groupName : user?.name || receiverName,
+      send_timeStamp: Math.floor(Date.now() / 1000),
+      uploadStatus: "uploading", // show loader
+    };
+    setMessages((prev) => [{ type: "message", message: newMessage }, ...prev]);
+    _scrollToBottom();
   };
 
   const generateLocalId = () =>
@@ -583,7 +599,8 @@ const ChatMessages = ({ route, navigation }: any) => {
         localId: tempId,
         roomId: roomId,
         message: encryptedMessage, // local path
-        messageType: file.type.startsWith("image") ? "image" : "video",
+        media_name: file.name,
+        messageType: file.type.startsWith("image") ? "images" : "videos",
         senderId: userId,
         sender_name: user?.name || receiverName,
         roomName: isGroup ? groupName : user?.name || receiverName,
@@ -622,7 +639,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         fileUri: item.file.uri,
         fileName: item.file.name,
         fileType: item.file.type,
-        mediaType: item.file.type.startsWith("image") ? "image" : "video",
+        mediaType: item.file.type.startsWith("image") ? "images" : "videos",
         type: isGroup ? "group" : "single",
         roomId: roomId,
         userId: userId,
