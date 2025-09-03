@@ -4,8 +4,8 @@ import Clipboard from "@react-native-clipboard/clipboard";
 
 
 const CopyTextMessage = ({ message }: { message: string }) => {
-  const copyToClipboard = async () => {
-    await Clipboard.setString(message);
+  const copyToClipboard = () => {
+     Clipboard.setString(message);
     Alert.alert("Copied!", "Message copied to clipboard.");
   };
 
