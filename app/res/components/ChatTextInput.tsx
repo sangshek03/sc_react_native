@@ -26,6 +26,7 @@ const ChatTextInput = (props: any) => {
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const theme = useContext(ThemeContext);
   const sheetRef = useRef<BottomModalMethods>(null);
+  const [inputHeight, setInputHeight] = useState(44);
 
   const sendMe = () => {
     sendMessage(inputText);
@@ -81,17 +82,21 @@ const ChatTextInput = (props: any) => {
         <TextInput
           cursorColor={theme.themeColor}
           placeholderTextColor={theme.color89}
-          style={styles.input}
+          style={[styles.input,{ height: Math.min(inputHeight, 140) }]}
           placeholder="Type something"
           value={inputText}
           onFocus={onFocus}
           onChangeText={setInputText}
           onSubmitEditing={sendMe}
           multiline
-          numberOfLines={4}
+          numberOfLines={5}
+          onContentSizeChange={(event) =>
+            setInputHeight(event.nativeEvent.contentSize.height)
+          }
+  
         />
         <TouchableOpacity
-          style={{ marginRight: 15 }}
+          style={{ marginRight: 15}}
            onPress={()=>{
               setShowAttachmentPicker(!showAttachmentPicker);  
           }}
@@ -99,7 +104,7 @@ const ChatTextInput = (props: any) => {
           <Paperclip />
         </TouchableOpacity>
         <TouchableOpacity
-          style={{ marginRight: 15 }}
+          style={{ marginRight: 15}}
           onPress={() => handleCamera()}
         >
           <Camera />
@@ -127,14 +132,20 @@ const ChatTextInput = (props: any) => {
     {/* Render MediaBottomSheet outside the main container for better positioning */}
 
     {!showAttachmentPicker ? null : (
-      <KeyboardAvoidingView>
+        <KeyboardAvoidingView>
       <MediaBottomSheet 
-        ref={sheetRef} 
+        type="chat"
+        isDocument
         visible={showAttachmentPicker} 
         onClose={()=>{setShowAttachmentPicker(false)}}
         isKeyboardOpen={isKeyboardOpen}
+        onImagePickedVideo={handleImagePickedVideo}
+        onDocumentPicked={handleDocumentPicked}
+        onImagePicked={handleImagePicked}
+        bottomHeight= {60}//{Math.min(inputHeight, 144)}
       />
       </KeyboardAvoidingView>
+      
     )}
 
     </>
@@ -146,7 +157,7 @@ export default ChatTextInput;
 const styles = StyleSheet.create({
   inputContainer: {
     width: phoneWidth - 85,
-    height: 44,
+    // height: 44,
     alignItems: "center",
     backgroundColor: "#FFFF",
     borderWidth: 1,

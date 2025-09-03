@@ -809,8 +809,6 @@ const ChatMessages = ({ route, navigation }: any) => {
               handleImagePicked={handleImagePicked}
               handleDocumentPicked={handleDocumentPicked}
             />
-
-            
           )}
 
         </KeyboardAvoidingView>

@@ -13,11 +13,9 @@ type MediaOptionProps = {
 const MediaOption: React.FC<MediaOptionProps> = ({ iconName, label, color, onPress }) => (
   <TouchableOpacity style={styles.option} onPress={onPress}>
     <View style={[styles.iconWrapper, { backgroundColor: color }]}>
-      {/* <View style={{ height: 30, width: 30, backgroundColor: 'red' }}></View> */}
       <Image source={iconName}
         resizeMode="contain"
       />
-      {/* <Icon name={iconName} size={28} color="white" /> */}
     </View>
     <Text style={styles.label}>{label}</Text>
   </TouchableOpacity>
