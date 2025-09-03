@@ -1,5 +1,5 @@
-import { Platform, StyleSheet, Text, View } from "react-native";
-import React, { useContext, useState } from "react";
+import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from "react-native";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { AppView, ImagePickerBottomSheet } from "./commonComponents";
 import { isAndroid, Logger, phoneWidth } from "../Helper";
 import { TextInput } from "react-native";
@@ -9,6 +9,8 @@ import Camera from "../assets/svg/chatcamera.svg";
 import Send from "../assets/svg/send.svg";
 import { ThemeContext } from "../Theme/ThemeContext";
 import ImageCropPicker from "react-native-image-crop-picker";
+import { BottomModalMethods } from "./BottomSheet";
+import MediaBottomSheet from "./MediaBottomSheet";
 
 const ChatTextInput = (props: any) => {
   const {
@@ -21,7 +23,9 @@ const ChatTextInput = (props: any) => {
   } = props;
   const [inputText, setInputText] = useState("");
   const [showAttachmentPicker, setShowAttachmentPicker] = useState(false);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const theme = useContext(ThemeContext);
+  const sheetRef = useRef<BottomModalMethods>(null);
 
   const sendMe = () => {
     sendMessage(inputText);
@@ -43,7 +47,26 @@ const ChatTextInput = (props: any) => {
     setShowAttachmentPicker(false);
   };
   const bottomMargin = isAndroid ? (Platform.Version >= "35" ? 30 : 0) : 30;
+
+    //keyboard state detection and attachment picker management
+    useEffect(() => {
+      const keyboardDidShowListener = Keyboard.addListener("keyboardDidShow", () => {
+        setIsKeyboardOpen(true);
+        // Don't auto-hide attachment picker when keyboard opens
+      });
+      
+      const keyboardDidHideListener = Keyboard.addListener("keyboardDidHide", () => {
+        setIsKeyboardOpen(false);
+      });
+
+      return () => {
+        keyboardDidShowListener.remove();
+        keyboardDidHideListener.remove();
+      };
+    }, []);
+  
   return (
+    <>
     <AppView
       isRow
       style={{
@@ -69,7 +92,9 @@ const ChatTextInput = (props: any) => {
         />
         <TouchableOpacity
           style={{ marginRight: 15 }}
-          onPress={() => setShowAttachmentPicker(true)}
+           onPress={()=>{
+              setShowAttachmentPicker(!showAttachmentPicker);  
+          }}
         >
           <Paperclip />
         </TouchableOpacity>
@@ -88,7 +113,7 @@ const ChatTextInput = (props: any) => {
       >
         <Send />
       </TouchableOpacity>
-      <ImagePickerBottomSheet
+      {/* <ImagePickerBottomSheet
         type="chat"
         isDocument
         onImagePicked={handleImagePicked}
@@ -96,8 +121,23 @@ const ChatTextInput = (props: any) => {
         onClose={() => setShowAttachmentPicker(false)}
         onImagePickedVideo={handleImagePickedVideo}
         onDocumentPicked={handleDocumentPicked}
-      />
+      /> */}
     </AppView>
+    
+    {/* Render MediaBottomSheet outside the main container for better positioning */}
+
+    {!showAttachmentPicker ? null : (
+      <KeyboardAvoidingView>
+      <MediaBottomSheet 
+        ref={sheetRef} 
+        visible={showAttachmentPicker} 
+        onClose={()=>{setShowAttachmentPicker(false)}}
+        isKeyboardOpen={isKeyboardOpen}
+      />
+      </KeyboardAvoidingView>
+    )}
+
+    </>
   );
 };
 
@@ -112,6 +152,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E2DFED",
     borderRadius: 8,
+    
   },
   input: {
     flex: 1,

@@ -8,6 +8,7 @@ import {
   Alert,
   ImageBackground,
   FlatList,
+  View,
 } from "react-native";
 import {
   AppList,
@@ -76,6 +77,7 @@ import { reset } from "../../../res/navigation/rootNavigation";
 import { RouteNames } from "../../../res/navigation/routenames";
 import MultiMediaPreview from "../MediaPreview";
 import { useMultiMediaUpload } from "../../../res/hooks/useMultiMediaUpload";
+import MediaBottomSheet from "../../../res/components/MediaBottomSheet";
 
 let messagesList: any[] = [];
 
@@ -754,6 +756,9 @@ const ChatMessages = ({ route, navigation }: any) => {
       onPressMedia={onPressMedia}
     />
   );
+
+
+
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
       <ImageBackground
@@ -780,7 +785,7 @@ const ChatMessages = ({ route, navigation }: any) => {
           profileImage={isGroup ? groupImage : image}
           isGroup={isGroup}
         />
-        <KeyboardAvoidingView
+          <KeyboardAvoidingView
           behavior="padding"
           keyboardVerticalOffset={headerHeight}
           style={{ flex: 1 }}
@@ -795,14 +800,19 @@ const ChatMessages = ({ route, navigation }: any) => {
               inverted
             />
           </AppView>
+
           {isBlocked || userBlocked ? null : (
+            
             <ChatTextInput
               sendMessage={sendMessage}
               handleImagePickedVideo={handleImagePickedVideo}
               handleImagePicked={handleImagePicked}
               handleDocumentPicked={handleDocumentPicked}
             />
+
+            
           )}
+
         </KeyboardAvoidingView>
       </ImageBackground>
       <MultiMediaPreview
@@ -819,7 +829,9 @@ const ChatMessages = ({ route, navigation }: any) => {
         isChatMessage={showSendButton}
         type={fileType || ""}
       />
+
     </AppSafeArea>
+    
   );
 };
 
@@ -832,7 +844,7 @@ const styles = StyleSheet.create({
   },
   messagesContainer: {
     //flex: isIOS ? 0.9 : 1,
-    flex: 0.9,
+    flex: 0.99,
     padding: 10,
   },
   contentContainer: {
