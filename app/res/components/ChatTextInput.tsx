@@ -71,7 +71,7 @@ const ChatTextInput = (props: any) => {
     <AppView
       isRow
       style={{
-        alignItems: "center",
+        // alignItems: "center",
         //alignSelf: "center",
 
         marginBottom: bottomMargin,
@@ -82,7 +82,7 @@ const ChatTextInput = (props: any) => {
         <TextInput
           cursorColor={theme.themeColor}
           placeholderTextColor={theme.color89}
-          style={[styles.input,{ height: Math.min(inputHeight, 140) }]}
+          style={[styles.input,{flex:0.75, height: Math.min(inputHeight, 140) }]}
           placeholder="Type something"
           value={inputText}
           onFocus={onFocus}
@@ -96,7 +96,7 @@ const ChatTextInput = (props: any) => {
   
         />
         <TouchableOpacity
-          style={{ marginRight: 15}}
+          style={{ marginRight: 15,bottom:8,position:'absolute',right:40}}
            onPress={()=>{
               setShowAttachmentPicker(!showAttachmentPicker);  
           }}
@@ -104,7 +104,7 @@ const ChatTextInput = (props: any) => {
           <Paperclip />
         </TouchableOpacity>
         <TouchableOpacity
-          style={{ marginRight: 15}}
+          style={{ marginRight: 15,bottom:8,position:'absolute',right:0}}
           onPress={() => handleCamera()}
         >
           <Camera />
@@ -113,7 +113,7 @@ const ChatTextInput = (props: any) => {
 
       <TouchableOpacity
         disabled={inputText == "" ? true : false}
-        style={[styles.sendButton, { backgroundColor: theme.themeColor }]}
+        style={[styles.sendButton, { backgroundColor: theme.themeColor,bottom:2,position:'absolute',right: 10}]}
         onPress={sendMe}
       >
         <Send />
@@ -156,9 +156,10 @@ export default ChatTextInput;
 
 const styles = StyleSheet.create({
   inputContainer: {
-    width: phoneWidth - 85,
+    width: phoneWidth - 70,
+    right:20,
     // height: 44,
-    alignItems: "center",
+    // alignItems: "center",
     backgroundColor: "#FFFF",
     borderWidth: 1,
     borderColor: "#E2DFED",

@@ -1,67 +1,41 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { Socket } from "socket.io-client";
 import {
   StyleSheet,
-  TextInput,
   TouchableOpacity,
-  Image,
-  Alert,
   ImageBackground,
   FlatList,
-  View,
 } from "react-native";
 import {
   AppList,
   AppSafeArea,
-  AppText,
   AppView,
-  AppIcon,
-  ImagePickerBottomSheet,
-  AppImage,
-  AppFastImage,
 } from "../../../res/components/commonComponents";
 import RenderMessages from "../../../res/components/RenderMessages";
 import ChatHeader from "../../../res/components/ChatHeader";
-import { apptheme } from "../../../res/Theme/theme";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useHeaderHeight } from "@react-navigation/elements";
 import {
-  attatchmentIcon,
-  downlaodIcon,
   homeBG,
 } from "../../../res/assets/Assets";
 import Utility, {
   addQueryParamsToUrl,
   decrypt,
-  decryptChatKey,
-  decryptMessageWithChatKey,
-  deriveAesKey,
   encrypt,
-  encryptChatMessage,
-  encryptMessageWithChatKey,
   MasterDecrypt,
 } from "../../utils/Utility";
 import {
-  isAndroid,
-  isIOS,
   Logger,
   phoeHeight,
   phoneWidth,
 } from "../../../res/Helper";
-import Paperclip from "../../../res/assets/svg/paperclip.svg";
-import Camera from "../../../res/assets/svg/chatcamera.svg";
-import Send from "../../../res/assets/svg/send.svg";
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
-import SingleTick from "../../../res/assets/svg/singletick.svg";
-import DoubleTick from "../../../res/assets/svg/doubletick.svg";
 import { DocumentPickerResponse } from "@react-native-documents/picker";
 import ChatTextInput from "../../../res/components/ChatTextInput";
 import { disconnectSocket, initSocket } from "../../utils/socket";
 import {
-  ASSET_URL,
   BLOCK_UNBLOCK,
   CHAT_MESSAGES,
-  CREATE_ROOM,
   PARTICIPANT_LIST,
   ROOM_DETAILS,
   SOCKET_URL,
@@ -77,7 +51,8 @@ import { reset } from "../../../res/navigation/rootNavigation";
 import { RouteNames } from "../../../res/navigation/routenames";
 import MultiMediaPreview from "../MediaPreview";
 import { useMultiMediaUpload } from "../../../res/hooks/useMultiMediaUpload";
-import MediaBottomSheet from "../../../res/components/MediaBottomSheet";
+import { ChatSelectionHeader } from "../../../res/components/ChatSelectionHeader";
+import Clipboard from "@react-native-clipboard/clipboard";
 
 let messagesList: any[] = [];
 
@@ -154,6 +129,9 @@ const ChatMessages = ({ route, navigation }: any) => {
   const [selectedMedia, setSelectedMedia] = useState<any>();
   const [userBlocked, setUserBlocked] = useState(false);
   const [userDetails, setUserDetails] = useState<any>();
+  const [showChatSelectionHeader, setChatSelectionHeader] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
   const roomActiveUsers = useRef<any>([]);
   useEffect(() => {
     if (isConnected && pendingMessagesRef.current.length > 0) {
@@ -202,14 +180,14 @@ const ChatMessages = ({ route, navigation }: any) => {
       prev.map((msg) =>
         msg.type === "message" && msg.message.localId === localId
           ? {
-              ...msg,
-              message: {
-                ...msg.message,
-                seen_details: msg.message.seen_details.map((d: any) =>
-                  d.userId === userId ? { ...d, status: status } : d
-                ),
-              },
-            }
+            ...msg,
+            message: {
+              ...msg.message,
+              seen_details: msg.message.seen_details.map((d: any) =>
+                d.userId === userId ? { ...d, status: status } : d
+              ),
+            },
+          }
           : msg
       )
     );
@@ -284,16 +262,16 @@ const ChatMessages = ({ route, navigation }: any) => {
             prev.map((msg) =>
               msg.type === "message" && msg.message.localId
                 ? {
-                    ...msg,
-                    message: {
-                      ...msg.message,
-                      seen_details: msg.message.seen_details.map((d: any) =>
-                        d.userId === data?.senderId
-                          ? { ...d, status: "delivered" }
-                          : d
-                      ),
-                    },
-                  }
+                  ...msg,
+                  message: {
+                    ...msg.message,
+                    seen_details: msg.message.seen_details.map((d: any) =>
+                      d.userId === data?.senderId
+                        ? { ...d, status: "delivered" }
+                        : d
+                    ),
+                  },
+                }
                 : msg
             )
           );
@@ -335,15 +313,15 @@ const ChatMessages = ({ route, navigation }: any) => {
           prev.map((msg) =>
             msg.type === "message" && msg.message.localId
               ? {
-                  ...msg,
+                ...msg,
 
-                  message: {
-                    ...msg.message,
-                    seen_details: msg?.message?.seen_details?.map((d: any) =>
-                      d.userId === data?.joinedBy ? { ...d, status: "seen" } : d
-                    ),
-                  },
-                }
+                message: {
+                  ...msg.message,
+                  seen_details: msg?.message?.seen_details?.map((d: any) =>
+                    d.userId === data?.joinedBy ? { ...d, status: "seen" } : d
+                  ),
+                },
+              }
               : msg
           )
         );
@@ -743,18 +721,95 @@ const ChatMessages = ({ route, navigation }: any) => {
     }
   };
 
+
+  const toggleSelect = (message: string) => {
+    if (selectedIds.length == 0) {
+      setChatSelectionHeader(false);
+    }
+    if (selectedIds.includes(message)) {
+      setSelectedIds(selectedIds.filter((msgId) => msgId !== message));
+    } else {
+      setSelectedIds([...selectedIds, message]);
+    }
+    selectedMesageTextType();
+
+  };
+
+  const handleLongPress = (message: string) => {
+    if (selectedIds.length === 0) {
+      setSelectedIds([message]); // start selection
+      selectedMesageTextType();
+    }
+    
+  };
+
+  const clearSelection = () => setSelectedIds([]);
+
+  const deleteSelected = () => {
+    setMessages(messages.filter((m) => !selectedIds.includes(m.type === 'message' ? m.message.message : '')));
+    clearSelection();
+    setChatSelectionHeader(false);
+  };
+  const copySelectedMessage = () =>{
+    if(!checkSelectMessageAreText){
+      Utility.sharedInstance.showToast("Multiple message type can't be copied!")
+      return
+    }
+    const textMessage = messages.filter((m)=> selectedIds.includes(m.type === 'message' && m.message.messageType === 'text' ? m.message.message : ''))
+    const message =  textMessage.map(msg => msg.type === 'message' ? decrypt(msg.message.message,chatKey) : '').join("\n\n");
+    copyToClipboard(message);
+    clearSelection();
+    setChatSelectionHeader(false);
+
+  }
+
+  const [checkSelectMessageAreText, setSelectedMessageAreText] = useState(false);
+
+  const selectedMesageTextType = ()=>{
+      const textMessage = messages.filter((m)=> selectedIds.includes(m.type === 'message' && m.message.messageType === 'text' ? m.message.message : ''))
+      setSelectedMessageAreText(textMessage.length === selectedIds.length)
+  }
+
+  const forwordSelectedMessage =()=>{
+    const selectedMessage = messages.filter((m)=> selectedIds.includes(m.type === 'message' && m.message.messageType === 'text' ? m.message.message : ''))
+    
+    clearSelection();
+    setChatSelectionHeader(false);
+  }
+
+
+
+  const copyToClipboard = (message:string) => {
+    Clipboard.setString(message);
+     Utility.sharedInstance.showToast('Message Copied!')
+ };
+
+
   const renderMessage = ({
     item,
   }: {
     item: { type: "message"; message: Message } | { type: "date"; _id: string };
   }) => (
-    <RenderMessages
-      isGroup={isGroup}
-      item={item}
-      chatKey={chatKey}
-      isConnected={isConnected}
-      onPressMedia={onPressMedia}
-    />
+    <TouchableOpacity
+      onLongPress={() => {
+        //  Alert.alert('okay'); 
+        handleLongPress(item.type === 'message' && item.message.message ? item.message.message : '');
+        setChatSelectionHeader(true)
+      }
+      }
+      onPress={() => {
+        toggleSelect(item.type === 'message' && item.message.message ? item.message.message : '')
+      }}
+      style={{ backgroundColor: showChatSelectionHeader && selectedIds.includes(item.type === 'message' && item.message.message ? item.message.message : "") ? "#F4EFFF" : 'transparent' }}
+    >
+      <RenderMessages
+        isGroup={isGroup}
+        item={item}
+        chatKey={chatKey}
+        isConnected={isConnected}
+        onPressMedia={onPressMedia}
+      />
+    </TouchableOpacity>
   );
 
 
@@ -770,7 +825,8 @@ const ChatMessages = ({ route, navigation }: any) => {
           right: 0,
         }}
       >
-        <ChatHeader
+
+        {!showChatSelectionHeader ? <ChatHeader
           navigation={navigation}
           groupId={roomId}
           onPressBlock={() => _blockUser(isBlocked)}
@@ -784,8 +840,16 @@ const ChatMessages = ({ route, navigation }: any) => {
           onlineStatus={userOnlineStatus}
           profileImage={isGroup ? groupImage : image}
           isGroup={isGroup}
-        />
-          <KeyboardAvoidingView
+        /> 
+        : 
+        <ChatSelectionHeader
+          onPressBack={() => setChatSelectionHeader(false)}
+          onPressDeleteChat={() => deleteSelected()} 
+          isCopyVisible={checkSelectMessageAreText}
+          onPressCopyChat={()=>copySelectedMessage()}
+          />}
+
+        <KeyboardAvoidingView
           behavior="padding"
           keyboardVerticalOffset={headerHeight}
           style={{ flex: 1 }}
@@ -802,7 +866,7 @@ const ChatMessages = ({ route, navigation }: any) => {
           </AppView>
 
           {isBlocked || userBlocked ? null : (
-            
+
             <ChatTextInput
               sendMessage={sendMessage}
               handleImagePickedVideo={handleImagePickedVideo}
@@ -829,7 +893,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       />
 
     </AppSafeArea>
-    
+
   );
 };
 

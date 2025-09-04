@@ -393,7 +393,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   : styles.receivedMessage),
               }}
             >
-             <TouchableOpacity onLongPress={()=>{copyToClipboard(chatMessage.toString())}}>
+             {/* <TouchableOpacity onLongPress={()=>{copyToClipboard(chatMessage.toString())}}> */}
               <AppText
                 style={{
                   ...apptheme.h15,
@@ -404,7 +404,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               >
                 {chatMessage.toString()}
               </AppText>
-              </TouchableOpacity>
+              {/* </TouchableOpacity> */}
             </AppView>
           )}
         </>
