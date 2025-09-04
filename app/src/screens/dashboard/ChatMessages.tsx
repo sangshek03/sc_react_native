@@ -772,7 +772,6 @@ const ChatMessages = ({ route, navigation }: any) => {
 
   const forwordSelectedMessage =()=>{
     const selectedMessage = messages.filter((m)=> selectedIds.includes(m.type === 'message' && m.message.messageType === 'text' ? m.message.message : ''))
-    
     clearSelection();
     setChatSelectionHeader(false);
   }
@@ -847,6 +846,7 @@ const ChatMessages = ({ route, navigation }: any) => {
           onPressDeleteChat={() => deleteSelected()} 
           isCopyVisible={checkSelectMessageAreText}
           onPressCopyChat={()=>copySelectedMessage()}
+          onPressforwordChat={()=>forwordSelectedMessage()}
           />}
 
         <KeyboardAvoidingView

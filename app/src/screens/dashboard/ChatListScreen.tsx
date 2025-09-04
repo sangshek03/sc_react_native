@@ -30,6 +30,7 @@ import {
 import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
 import keys from "../../utils/keys";
 import { withImagePreview } from "../../../res/HOC/withImagePreview";
+import { navigateToScreen } from "../../../res/navigation/rootNavigation";
 
 const ChatListScreen = (props: any) => {
   const { navigation, chatData, searchValue } = props;
@@ -48,14 +49,17 @@ const ChatListScreen = (props: any) => {
   const [refreshing, setrefreshing] = useState(false);
   const { isForeground } = useAppVisibility();
 
+  Logger.log("All chat data", allchat);
+
   useFocusEffect(
     React.useCallback(() => {
-      if (searchValue && tabIndex == 0) {
-        _getContactList();
-      } else {
-        tabIndex == 0 && _getUserDetails();
-      }
-    }, [searchValue, tabIndex])
+      // if (searchValue && tabIndex == 0) {
+        // _getContactList();
+      // } else {
+        // tabIndex == 0 &&
+         _getUserDetails();
+      // }
+    }, [])
   );
 
   useEffect(() => {
@@ -68,7 +72,7 @@ const ChatListScreen = (props: any) => {
   const _getContactList = async () => {
     try {
       const response = await NetworkManager.networkManagerInstance?.get(
-        `${ROOMLIST}?isGroup=false&search=${searchValue}`,
+        `${ROOMLIST}?isGroup=false&search=${searchValue ?? ""}`,
         undefined,
         false
       );

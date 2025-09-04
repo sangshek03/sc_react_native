@@ -10,6 +10,7 @@ import {
   AppIcon,
   AppInput,
   AppSafeArea,
+  AuthHeader,
 } from "../../../res/components/commonComponents";
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
 import { useTranslation } from "react-i18next";
@@ -34,6 +35,7 @@ import { ASSET_URL, BASE_URL, USERDETAILS } from "../../../res/Network/URL";
 import { Logger } from "../../../res/Helper";
 import useStore from "../../zustand/store";
 import { useImagePreview } from "../../../res/HOC/withImagePreview";
+import BackIcon from '../../../res/assets/svg/circleback.svg'
 
 const ProfileScreen = ({ navigation }: any) => {
   const { control } = useForm();
@@ -63,18 +65,31 @@ const ProfileScreen = ({ navigation }: any) => {
       : image?.startsWith("/")
       ? ASSET_URL + image
       : ASSET_URL + `/${image}`;
+      const onBack = () => {
+        navigation.goBack();
+      };   
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
+      {/* <AppView isRow> 
+      <TouchableOpacity
+            onPress={onBack}
+            // style={styles.headerLeft}
+          >
+            <BackIcon />
+          </TouchableOpacity>
       <AppText
         style={{
           ...apptheme.h18,
           color: theme.primaryBlack,
           textAlign: "center",
-          marginTop: 20,
+          //marginTop: 20,
         }}
       >
         {t("myprofile")}
-      </AppText>
+      </AppText> 
+      </AppView> */}
+       
+      <AuthHeader title={t("myprofile")}></AuthHeader>
       <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
         <AppView
           style={{

@@ -23,6 +23,7 @@ import FeedChat from "../../src/screens/dashboard/FeedChat";
 import AllChatMedia from "../../src/screens/dashboard/AllChatMedia";
 import MediaPreviewScreen from "../../src/screens/MediaPreview";
 import Notification from "../../src/screens/Notification";
+import HomeNavigator from "./homeNavigator";
 const DashboardStack = createNativeStackNavigator();
 
 export type RootTabParamList = {
@@ -55,7 +56,7 @@ const BottomTabNavigator: React.FC = () => {
         headerShown: false,
       }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} />
+      {/* <Tab.Screen name="Home" component={HomeScreen} /> */}
       <Tab.Screen name="Plan" component={PlanScreen} />
       <Tab.Screen name="Setting" component={SettingScreen} />
       <Tab.Screen name="Profile" component={ProfileStackScreen} />
@@ -73,7 +74,8 @@ const ParentNavigator = () => {
     >
       <DashboardStack.Screen
         name="tab"
-        component={BottomTabNavigator}
+        // component={BottomTabNavigator}
+        component={HomeNavigator}
         options={{ headerShown: false }}
       />
       <DashboardStack.Screen name="Group" component={Group} />

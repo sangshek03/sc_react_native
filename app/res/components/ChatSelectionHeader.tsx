@@ -41,7 +41,7 @@ export const ChatSelectionHeader: React.FC<ChatSelectionProps> = ({
         </TouchableOpacity>
 
         {/* Forword Button */}
-        <TouchableOpacity style={styles.backButton} onPress={ ()=>onPressforwordChat}>
+        <TouchableOpacity style={styles.backButton} onPress={onPressforwordChat}>
             
             <AppText style={{width:40}}>{"↪️"}</AppText>
         </TouchableOpacity>
