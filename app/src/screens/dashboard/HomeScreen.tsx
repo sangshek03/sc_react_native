@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   Pressable,
   TouchableWithoutFeedback,
+  ScrollView,
 } from "react-native";
 import Skeleton from "react-native-reanimated-skeleton";
 import {
@@ -53,6 +54,7 @@ import ChatBox from "../../../res/assets/svg/chatbox.svg";
 import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import Line from "../../../res/assets/svg/Line.svg";
+import Group from "./Group";
 
 const HomeScreen: React.FC = ({ navigation }: any) => {
   //const navigation = useNavigation();
@@ -115,9 +117,10 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
   };
 
   return (
-
-    <TouchableWithoutFeedback style={{ flex: 1, backgroundColor: theme.white }}
-    onPress={()=>setMenuPopUp(false)}>
+    <TouchableWithoutFeedback
+      style={{ flex: 1, backgroundColor: theme.white }}
+      onPress={() => setMenuPopUp(false)}
+    >
       <ImageBackground
         source={homeBG}
         style={{
@@ -127,7 +130,6 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           right: 0,
         }}
       >
-        
         <AppView
           isRow
           style={{
@@ -180,7 +182,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
             <Pressable
               style={{}}
               onPress={() => {
-                 setMenuPopUp(!showMenuPopup);
+                setMenuPopUp(!showMenuPopup);
               }}
             >
               <ThreeDot style={{ marginLeft: 10 }} />
@@ -213,7 +215,6 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
               </Tooltip>
             )} */}
           </AppView>
-
         </AppView>
         <HomerSearchBar
           onChangeText={(text: string) => {
@@ -226,54 +227,76 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           chatData={allchat}
           searchValue={searchText}
         /> */}
+        <ScrollView>
+          <ChatListScreen tabIndex={0} navigation={navigation} />
+          <Group />
+          <Feed />
+        </ScrollView>
 
-
-        <ChatListScreen tabIndex={0}
-          navigation={navigation} />
-
-       {!showMenuPopup ? null : <AppView style={styles.menuContainer}>
-          <TouchableOpacity onPress={()=>{
-              setMenuPopUp(false);
-              navigation.navigate(RouteNames.createGroup)
-            }}>
-          <View>
-          <AppText style={{ marginLeft:10, marginBottom: 10,marginTop:10 }}>Create New Group</AppText>
-          <Line style={{width:140,alignSelf:'center',right:10}} />
-          </View>
-          </TouchableOpacity>
-          
-          <TouchableOpacity onPress={()=>{
-            setMenuPopUp(false);
-            navigation.navigate(RouteNames.plan)
-          }
-            }>
+        {!showMenuPopup ? null : (
+          <AppView style={styles.menuContainer}>
+            <TouchableOpacity
+              onPress={() => {
+                setMenuPopUp(false);
+                navigation.navigate(RouteNames.createGroup);
+              }}
+            >
               <View>
-          <AppText style={{marginLeft:10,  marginBottom: 10,marginTop:10}}>Plan</AppText>
-          <Line style={{right:10,width:140,alignSelf:'center'}} />
-            </View>
-          </TouchableOpacity>
+                <AppText
+                  style={{ marginLeft: 10, marginBottom: 10, marginTop: 10 }}
+                >
+                  Create New Group
+                </AppText>
+                <Line style={{ width: 140, alignSelf: "center", right: 10 }} />
+              </View>
+            </TouchableOpacity>
 
-          <TouchableOpacity onPress={()=>{
-            setMenuPopUp(false);
-            navigation.navigate(RouteNames.setting)
-            }}>
+            <TouchableOpacity
+              onPress={() => {
+                setMenuPopUp(false);
+                navigation.navigate(RouteNames.plan);
+              }}
+            >
               <View>
-          <AppText style={{marginLeft:10,  marginBottom: 10,marginTop:10 }}>Setting</AppText>
-          <Line style={{alignSelf:'center',right:85,width:140}} />
+                <AppText
+                  style={{ marginLeft: 10, marginBottom: 10, marginTop: 10 }}
+                >
+                  Plan
+                </AppText>
+                <Line style={{ right: 10, width: 140, alignSelf: "center" }} />
+              </View>
+            </TouchableOpacity>
 
-            </View>
-          </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                setMenuPopUp(false);
+                navigation.navigate(RouteNames.setting);
+              }}
+            >
+              <View>
+                <AppText
+                  style={{ marginLeft: 10, marginBottom: 10, marginTop: 10 }}
+                >
+                  Setting
+                </AppText>
+                <Line style={{ alignSelf: "center", right: 85, width: 140 }} />
+              </View>
+            </TouchableOpacity>
 
-          <TouchableOpacity onPress={()=>{
-            setMenuPopUp(false);
-            navigation.navigate(RouteNames.profile)
-            }}>
-          <AppText style={{marginLeft:10,  marginBottom: 10,marginTop:10  }}>Profile</AppText>
-          
-          </TouchableOpacity>
-          
-        </AppView>
-}
+            <TouchableOpacity
+              onPress={() => {
+                setMenuPopUp(false);
+                navigation.navigate(RouteNames.profile);
+              }}
+            >
+              <AppText
+                style={{ marginLeft: 10, marginBottom: 10, marginTop: 10 }}
+              >
+                Profile
+              </AppText>
+            </TouchableOpacity>
+          </AppView>
+        )}
 
         {user && user?.loginKey == 2 ? null : (
           <AppView
@@ -354,21 +377,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   menuContainer: {
-    position: 'absolute',
+    position: "absolute",
     // height: 200,
     width: 160,
-    backgroundColor: 'white',
-    alignItems:'flex-start',
+    backgroundColor: "white",
+    alignItems: "flex-start",
     right: 15,
     top: 70,
-    padding:10,
+    padding: 10,
     borderRadius: 16,
-    shadowColor: 'black',
+    shadowColor: "black",
     shadowRadius: 16,
     shadowOpacity: 0.1,
     shadowOffset: { height: 10, width: 10 },
-    elevation: 16
-  }
+    elevation: 16,
+  },
 });
 
 export default HomeScreen;

@@ -64,10 +64,10 @@ const ChatListScreen = (props: any) => {
   useFocusEffect(
     React.useCallback(() => {
       // if (searchValue && tabIndex == 0) {
-        // _getContactList();
+      // _getContactList();
       // } else {
-        // tabIndex == 0 &&
-         _getUserDetails();
+      // tabIndex == 0 &&
+      _getUserDetails();
       // }
     }, [])
   );
@@ -120,11 +120,12 @@ const ChatListScreen = (props: any) => {
       Logger.log("allchat response", response);
       if (response != undefined) {
         setAllChat(response?.data?.list);
-      if (user?._id && realm) {
-        // Load chat rooms from Realm instead of API
-        await loadChatRooms(realm);
-      } else {
-        Logger.log("No user ID or realm available, skipping chat room load");
+        if (user?._id && realm) {
+          // Load chat rooms from Realm instead of API
+          await loadChatRooms(realm);
+        } else {
+          Logger.log("No user ID or realm available, skipping chat room load");
+        }
       }
     } catch (error) {
       Logger.log("error loading chat rooms from Realm", error);
@@ -205,8 +206,6 @@ const ChatListScreen = (props: any) => {
         contentContainerStyle={{ paddingTop: isAndroid ? 2 : 5 }}
         renderItem={_renderItem}
       />
-
-      <Feed />
     </AppView>
   );
 };
