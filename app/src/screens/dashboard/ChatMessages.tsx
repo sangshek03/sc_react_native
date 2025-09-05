@@ -723,32 +723,51 @@ const ChatMessages = ({ route, navigation }: any) => {
 
 
   const toggleSelect = (message: string) => {
-
-    if (selectedIds.includes(message)) {
-      setSelectedIds(selectedIds.filter((msgId) => msgId !== message));
-    } else {
-      setSelectedIds([...selectedIds, message]);
-    }
-    selectedMesageTextType();
-    if (selectedIds.length == 0) {
-      setChatSelectionHeader(false);
-    }else{
-      setChatSelectionHeader(true)
-    }
-
+    setSelectedIds((prevSelected) => {
+      let updatedSelected;
+      if (prevSelected.includes(message)) {
+        updatedSelected = prevSelected.filter((msgId) => msgId !== message);
+      } else {
+        updatedSelected = [...prevSelected, message];
+      }
+  
+      // update text-type check immediately
+      selectedMesageTextType(updatedSelected);
+  
+      setChatSelectionHeader(updatedSelected.length > 0);
+  
+      return updatedSelected;
+    });
   };
-
+  
   const handleLongPress = (message: string) => {
     if (selectedIds.length === 0) {
-      setSelectedIds([message]); // start selection
-      selectedMesageTextType();
-      setChatSelectionHeader(true)
+      setSelectedIds(() => {
+        const updated = [message];
+        selectedMesageTextType(updated);
+        setChatSelectionHeader(true);
+        return updated;
+      });
     }
-    
   };
-
-  const clearSelection = () => setSelectedIds([]);
-
+  
+  const clearSelection = () => {
+    setSelectedIds([]);
+    setChatSelectionHeader(false);
+  };
+  
+  const selectedMesageTextType = (updatedSelected: string[]) => {
+    const textMessage = messages.filter((m) =>
+      updatedSelected.includes(
+        m.type === "message" && m.message.messageType === "text"
+          ? m.message.message
+          : ""
+      )
+    );
+    setSelectedMessageAreText(textMessage.length === updatedSelected.length);
+  };
+  
+  
   const deleteSelected = () => {
     setMessages(messages.filter((m) => !selectedIds.includes(m.type === 'message' ? m.message.message : '')));
     clearSelection();
@@ -769,11 +788,6 @@ const ChatMessages = ({ route, navigation }: any) => {
   }
 
   const [checkSelectMessageAreText, setSelectedMessageAreText] = useState(false);
-
-  const selectedMesageTextType = ()=>{
-      const textMessage = messages.filter((m)=> selectedIds.includes(m.type === 'message' && m.message.messageType === 'text' ? m.message.message : ''))
-      setSelectedMessageAreText(textMessage.length === selectedIds.length)
-  }
 
   const forwordSelectedMessage =()=>{
     const selectedMessage = messages.filter((m)=> selectedIds.includes(m.type === 'message' && m.message.messageType === 'text' ? m.message.message : ''))
