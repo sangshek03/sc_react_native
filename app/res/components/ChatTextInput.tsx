@@ -109,7 +109,6 @@ const ChatTextInput = (props: any) => {
           cursorColor={theme.themeColor}
           placeholderTextColor={theme.color89}
           style={[styles.input,{flex:0.75, height: Math.min(inputHeight, 140) }]}
-          style={styles.input}
           placeholder={
             isRecording
               ? `Recording ${formatTime(recordTime)}`
@@ -165,7 +164,7 @@ const ChatTextInput = (props: any) => {
                <Send />
              </TouchableOpacity>
       )}
-      <ImagePickerBottomSheet
+     {/* <ImagePickerBottomSheet
         type="chat"
         isDocument
         onImagePicked={handleImagePicked}
@@ -173,7 +172,7 @@ const ChatTextInput = (props: any) => {
         onClose={() => setShowAttachmentPicker(false)}
         onImagePickedVideo={handleImagePickedVideo}
         onDocumentPicked={handleDocumentPicked}
-      /> */}
+      />*/}
     </AppView>
 
     {/* Render MediaBottomSheet outside the main container for better positioning */}
