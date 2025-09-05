@@ -224,13 +224,13 @@ export const createOneOnOneChatRoom = (
   realm: any,
   userId: string,
   participantDetails: ParticipantDetailsData,
+  roomId: string,
   initialMessage?: string
 ): any => {
   Logger.log("Starting createOneOnOneChatRoom");
   Logger.log("userId:", userId);
   Logger.log("participantDetails:", participantDetails);
 
-  const roomId = generateRoomId();
   const chatEncryptedId = generateChatEncryptedId();
   const currentTime = Math.floor(Date.now() / 1000);
 
@@ -287,17 +287,17 @@ export const createGroupChatRoom = async (
   groupName: string,
   participants: ParticipantData[],
   groupImage?: string,
+  roomId?: string,
   initialMessage?: string
 ): Promise<ChatRoom> => {
-  const roomId = generateRoomId();
   const chatEncryptedId = generateChatEncryptedId();
   const currentTime = Math.floor(Date.now() / 1000);
 
   const chatRoomData: ChatRoomData = {
-    _id: roomId,
+    _id: roomId ?? "",
     userId: userId,
     roomDetails: {
-      _id: roomId,
+      _id: roomId ?? "",
       chat_encryptedId: chatEncryptedId,
       groupName: groupName,
       isGroup: true,

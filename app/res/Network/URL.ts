@@ -1,5 +1,5 @@
-export const BASE_URL = "http://13.204.67.134:3001";
-//export const BASE_URL = "https://7947499db7c5.ngrok-free.app";
+//export const BASE_URL = "http://13.204.67.134:3001";
+export const BASE_URL = "https://1f46962d7dec.ngrok-free.app";
 export const ASSET_URL = "https://astro-dev01.s3.ap-south-1.amazonaws.com";
 export const SOCKET_URL = BASE_URL + "/hi_astro_tecorb25";
 export const API_VERSION = "/api/v1/";

@@ -45,6 +45,7 @@ export const useChatRooms = (realm: any, userId: string) => {
     async (
       realm: any,
       participantDetails: ParticipantDetailsData,
+      roomId: any,
       initialMessage?: string
     ): Promise<any | null> => {
       if (!userId) return null;
@@ -57,6 +58,7 @@ export const useChatRooms = (realm: any, userId: string) => {
           realm,
           userId,
           participantDetails,
+          roomId,
           initialMessage
         );
         await loadChatRooms(realm); // Refresh the list

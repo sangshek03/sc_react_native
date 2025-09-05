@@ -160,8 +160,13 @@ const Group = (props: any) => {
           navigation.navigate(RouteNames.chatmessages, {
             roomId: item?.item?._id,
             userId: item?.item?.userId,
-            isGroup: true,
-            participantDetails: item?.item?.roomDetails,
+            roomDetails: item?.item?.roomDetails,
+            participantList: item?.item?.roomDetails?.participant_list,
+            participantDetails: {
+              ...item?.item?.roomDetails?.participant_list[0]
+                .participant_details,
+              isBlocked: item?.item?.roomDetails?.participant_list[0].isBlocked,
+            },
           })
         }
       />

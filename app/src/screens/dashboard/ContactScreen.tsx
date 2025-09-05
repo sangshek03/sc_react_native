@@ -20,7 +20,7 @@ import { ThemeContext } from "../../../res/Theme/ThemeContext";
 import { apptheme } from "../../../res/Theme/theme";
 import ContactIcon from "../../../res/assets/svg/contactpic.svg";
 import NetworkManager from "../../../res/Network/NetworkManager";
-import { CHECKUSER, CONTACT_LIST } from "../../../res/Network/URL";
+import { CHECKUSER, CONTACT_LIST, CREATE_ROOM } from "../../../res/Network/URL";
 import {
   getBestNumber,
   isAndroid,
@@ -156,8 +156,7 @@ const ContactScreen = ({ navigation }: any) => {
       Logger.log("check user res", res);
       if (res != undefined) {
         if (res?.userExists) {
-          handleContactPress(res?.userDetails);
-          //_createRoom(res?.userDetails);
+          _createRoom(res?.userDetails);
         } else {
           Alert.alert(
             "Invite to Siren",
@@ -172,6 +171,52 @@ const ContactScreen = ({ navigation }: any) => {
               },
             ]
           );
+        }
+      }
+    } catch (error) {
+      Logger.log("error", error);
+    }
+  };
+
+  const _createRoom = async (userDetails: any) => {
+    const param = {
+      participantId: userDetails?._id, // Required
+    };
+
+    try {
+      const response = await NetworkManager.networkManagerInstance?.post(
+        CREATE_ROOM,
+        param,
+        true
+      );
+      Logger.log("create room response", response);
+      if (response != undefined) {
+        if (response?.code == 201) {
+          handleContactPress(userDetails, response?.data?.uniqueId);
+          navigation.replace(RouteNames.chatmessages, {
+            chat_encryptedId: response?.data?.chat_encryptedId,
+            roomId: response?.data?.uniqueId,
+            participantDetails: userDetails,
+            userId: response?.data?.created_by,
+          });
+        } else {
+          const existingRoom = checkOneOnOneRoomExists(
+            realm,
+            userId,
+            userDetails._id
+          );
+          if (!existingRoom) {
+            handleContactPress(userDetails, response?.data?.uniqueId);
+          }
+
+          navigation.replace(RouteNames.chatmessages, {
+            chat_encryptedId: response?.data?.chat_encryptedId,
+            roomId: response?.data?.roomId,
+            participantDetails: userDetails,
+            userId: response?.data?.created_by,
+          });
+
+          //Utility.sharedInstance.showToast(response?.message);
         }
       }
     } catch (error) {
@@ -222,7 +267,7 @@ const ContactScreen = ({ navigation }: any) => {
   };
 
   // Example: Create a one-on-one chat room when user taps on a contact
-  const handleContactPress = async (contact: any) => {
+  const handleContactPress = async (contact: any, roomId: any) => {
     Logger.log("contact", contact);
 
     if (!contact._id) {
@@ -249,41 +294,10 @@ const ContactScreen = ({ navigation }: any) => {
     Logger.log("userId", userId);
 
     try {
-      // First, check if a room already exists between these users
-      const existingRoom = checkOneOnOneRoomExists(realm, userId, contact._id);
-
-      if (existingRoom) {
-        Logger.log("Using existing room:", existingRoom._id);
-        // Navigate to existing chat room
-        navigation.replace(RouteNames.chatmessages, {
-          userId: existingRoom?.userId,
-          roomDetails: existingRoom?.roomDetails,
-          participantList: existingRoom?.roomDetails?.participant_list,
-          participantDetails: {
-            ...existingRoom?.roomDetails?.participant_list[0]
-              .participant_details,
-            isBlocked: existingRoom?.roomDetails?.participant_list[0].isBlocked,
-          },
-        });
-        return;
-      }
-
-      // If no existing room, create a new one
-      Logger.log("No existing room found, creating new one...");
-      const room = await createOneOnOneRoom(realm, participantDetails);
+      const room = await createOneOnOneRoom(realm, participantDetails, roomId);
       Logger.log("room result:", room);
 
       if (room) {
-        // Navigate to chat screen
-        navigation.replace(RouteNames.chatmessages, {
-          userId: room?.userId,
-          roomDetails: room?.roomDetails,
-          participantList: room?.roomDetails?.participant_list,
-          participantDetails: {
-            ...room?.roomDetails?.participant_list[0].participant_details,
-            isBlocked: room?.roomDetails?.participant_list[0].isBlocked,
-          },
-        });
         console.log("Created chat room:", room._id);
       } else {
         Logger.log("Room creation failed - room is null/undefined");

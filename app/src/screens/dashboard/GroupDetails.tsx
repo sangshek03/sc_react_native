@@ -54,7 +54,7 @@ const GroupDetails = ({ navigation, route }: any) => {
   const { groupName, image, _id, participant_list } =
     route?.params?.roomDetails;
   const [groupDetails, setGroupDetails] = useState<any>({});
-  const [participantList, setParticipantList] = useState<any>([]);
+  const [participantList, setParticipantList] = useState<any>(participant_list);
   const [participantId, setParticipantId] = useState<any>("");
   const bottomSheetRef = useRef<BottomModalMethods>(null);
   const exitGroupBottomSheetRef = useRef<BottomModalMethods>(null);
@@ -70,7 +70,7 @@ const GroupDetails = ({ navigation, route }: any) => {
   );
 
   useEffect(() => {
-    _getMediaList();
+    //_getMediaList();
   }, []);
 
   const _getMediaList = async () => {

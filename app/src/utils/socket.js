@@ -15,7 +15,7 @@ export const initSocket = (
     reconnectionDelayMax: 5000,
     timeout: 20000,
     transports: ["websocket"],
-    parser: customParser,
+    //parser: customParser,
   }
 ) => {
   Logger.log("Socket url", url);

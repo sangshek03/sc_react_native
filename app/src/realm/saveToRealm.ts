@@ -29,7 +29,7 @@ export const markSeenByLocalId = (
         ? (m.seen_details as any[])
         : [];
       const idx = existing.findIndex(
-        (d: any) => String(d?.userId) === String(seenByUserId)
+        (d: any) => String(d?.participantId) === String(seenByUserId)
       );
       if (idx >= 0) {
         const copy = existing.slice();
@@ -38,7 +38,7 @@ export const markSeenByLocalId = (
       } else if (createIfMissing) {
         m.seen_details = [
           ...existing,
-          { userId: String(seenByUserId), status: "seen" },
+          { participantId: String(seenByUserId), status: "seen" },
         ] as any;
       }
     });
@@ -64,7 +64,7 @@ export const markDeliveredInRoomForRecipient = (
     realmMessages.forEach((m: any) => {
       if (!Array.isArray(m.seen_details)) return;
       const updated = m.seen_details.map((d: any) => {
-        if (String(d?.userId) !== String(recipientUserId)) return d;
+        if (String(d?.participantId) !== String(recipientUserId)) return d;
         if (d?.status === "seen") return d;
         if (d?.status === "un_delivered" || d?.status === "pending")
           return { ...d, status: "delivered" };

@@ -300,7 +300,6 @@ const ChatMessages = ({ route, navigation }: any) => {
           Utility.sharedInstance.showToast("You have been removed by admin");
           navigation.goBack();
         } else if (data.messageType == "online") {
-          const onlineUserId = data?.senderId || data?.actionId || data?.userId;
           // Only upgrade my messages in this room where recipient's status is pending/un_delivered
           setMessages((prev) =>
             prev.map((msg) =>
@@ -310,7 +309,7 @@ const ChatMessages = ({ route, navigation }: any) => {
                     message: {
                       ...msg.message,
                       seen_details: msg.message.seen_details.map((d: any) =>
-                        d.userId === data?.senderId &&
+                        d.participantId === data?.senderId &&
                         d.status === "un_delivered"
                           ? { ...d, status: "delivered" }
                           : d
@@ -370,7 +369,9 @@ const ChatMessages = ({ route, navigation }: any) => {
                   message: {
                     ...msg.message,
                     seen_details: msg?.message?.seen_details?.map((d: any) =>
-                      d.userId === data?.joinedBy ? { ...d, status: "seen" } : d
+                      d.participantId === data?.joinedBy
+                        ? { ...d, status: "seen" }
+                        : d
                     ),
                   },
                 }
@@ -388,7 +389,9 @@ const ChatMessages = ({ route, navigation }: any) => {
             realmMessages.forEach((m: any) => {
               if (Array.isArray(m.seen_details)) {
                 const updated = m.seen_details.map((d: any) =>
-                  d?.userId === data?.joinedBy ? { ...d, status: "seen" } : d
+                  d?.participantId === data?.joinedBy
+                    ? { ...d, status: "seen" }
+                    : d
                 );
                 // assign back to trigger Realm update
                 m.seen_details = updated as any;
@@ -623,7 +626,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       if (isGroup) {
         // group case: build seen_details for all participants
         seen_details = participantList.map((p: any) => ({
-          userId: p?.participant_details?._id,
+          participantId: p?.participant_details?._id,
           status: isConnected
             ? p?.participant_details?.onlineStatus
               ? "delivered"
@@ -638,7 +641,7 @@ const ChatMessages = ({ route, navigation }: any) => {
             : "un_delivered"
           : "pending";
 
-        seen_details = [{ userId: String(_id), status: String(status) }];
+        seen_details = [{ participantId: String(_id), status: String(status) }];
       }
 
       const encryptedMessage = encrypt(text);
@@ -663,7 +666,9 @@ const ChatMessages = ({ route, navigation }: any) => {
         roomName: isGroup ? groupName : user?.name || receiverName,
         senderId: userId,
         message: encryptedMessage,
-        messageType: "text", // text,image,video,voice, doc, sticker
+        messageType: "text",
+        seen_details,
+        // text,image,video,voice, doc, sticker
       };
       if (isConnected) {
         setMessages((prev) => [

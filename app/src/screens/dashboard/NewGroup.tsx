@@ -33,10 +33,13 @@ import {
   ParticipantData,
   ParticipantDetailsData,
 } from "../../realm/chatRoomUtils";
+import { useUpload } from "../../../res/hooks/useUpload";
 
 type FormData = {
   groupName: string;
 };
+let imageUrl = "";
+
 const NewGroup = ({ navigation, route }: any) => {
   const { t } = useTranslation();
   const { control, handleSubmit, setValue } = useForm<FormData>();
@@ -50,6 +53,7 @@ const NewGroup = ({ navigation, route }: any) => {
   const realm = useRealm();
   const { user } = useStore();
   const { createGroupRoom } = useChatRooms(realm, user?._id || "");
+  const { uploadImage } = useUpload();
 
   const handleImagePicked = async (result: any) => {
     Logger.log("result", result);
@@ -63,35 +67,71 @@ const NewGroup = ({ navigation, route }: any) => {
 
   const onSubmit = async (data: FormData): Promise<void> => {
     Logger.log("data", data);
+    const participantIds = route?.params?.selectedContacts?.map(
+      (item: any) => item._id
+    );
+    const formData = new FormData();
+    const profileImageFile = {
+      uri: profileImage,
+      type: imageType,
+      name: imageName,
+    };
+    if (profileImage) {
+      formData.append("image", profileImageFile);
+    }
+    formData.append("groupName", data.groupName);
+    formData.append("participantIds", participantIds);
     try {
-      const selected = route?.params?.selectedContacts || [];
-      const participants: ParticipantData[] = selected.map((item: any) => {
-        const details: ParticipantDetailsData = {
-          _id: String(item._id),
-          name: String(item.name || ""),
-          countryCode: String(item.countryCode || ""),
-          phoneNumber: String(item.phoneNumber || ""),
-          onlineStatus: Boolean(item.onlineStatus ?? false),
-          isDelete: Boolean(item.isDelete ?? false),
-          image: String(item.image || ""),
-        };
-        return {
-          _id: String(item._id),
-          isBlocked: Boolean(item.isBlocked ?? false),
-          participant_details: details,
-        };
-      });
-
-      const created = await createGroupRoom(
-        realm,
-        data.groupName,
-        participants,
-        profileImage || undefined,
-        ""
+      const res = await NetworkManager.networkManagerInstance?.multipartPost(
+        CREATE_GROUP,
+        formData,
+        true
       );
+      Logger.log("create group res", res);
+      if (res?.code == 201) {
+        if (profileImage) {
+          const uploadedPath = await uploadImage({
+            fileUri: profileImage || "",
+            fileName: imageName || "",
+            fileType: imageType || "",
+            mediaType: "image",
+            type: "profle-image",
+            userId: user?._id,
+          });
+          Logger.log("uploadedPath", uploadedPath);
+          imageUrl = uploadedPath || "";
+        }
 
-      Logger.log("realm group created", created?._id);
-      reset(RouteNames.bottomTab);
+        const selected = route?.params?.selectedContacts || [];
+        const participants: ParticipantData[] = selected.map((item: any) => {
+          const details: ParticipantDetailsData = {
+            _id: String(item._id),
+            name: String(item.name || ""),
+            countryCode: String(item.countryCode || ""),
+            phoneNumber: String(item.phoneNumber || ""),
+            onlineStatus: Boolean(item.onlineStatus ?? false),
+            isDelete: Boolean(item.isDelete ?? false),
+            image: String(item.image || ""),
+          };
+          return {
+            _id: String(item._id),
+            isBlocked: Boolean(item.isBlocked ?? false),
+            participant_details: details,
+          };
+        });
+
+        const created = await createGroupRoom(
+          realm,
+          data.groupName,
+          participants,
+          imageUrl || undefined,
+          res?.data?.uniqueId,
+          ""
+        );
+
+        Logger.log("realm group created", created?._id);
+        reset(RouteNames.bottomTab);
+      }
     } catch (error) {
       Logger.log("create group error", error);
     }
