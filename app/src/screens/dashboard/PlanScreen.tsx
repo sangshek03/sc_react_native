@@ -1,6 +1,6 @@
-import {StyleSheet,ScrollView, FlatList } from "react-native";
+import {StyleSheet,ScrollView, FlatList, TouchableOpacity } from "react-native";
 import React, { useContext, useEffect } from "react";
-import { AppSafeArea, AppText, AppView} from "../../../res/components/commonComponents";
+import { AppSafeArea, AppText, AppView, AuthHeader,CommonHeader} from "../../../res/components/commonComponents";
 import { apptheme } from "../../../res/Theme/theme";
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
 import { t } from "i18next";
@@ -10,6 +10,7 @@ import { Logger } from "../../../res/Helper";
 import NetworkManager from "../../../res/Network/NetworkManager";
 import { SUBSCRIPTION_LIST } from "../../../res/Network/URL";
 import useStore from "../../zustand/store";
+import BackIcon from "../../../res/assets/svg/circleback.svg"
 
 
 
@@ -64,16 +65,7 @@ const PlanScreen = () => {
 
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-       <AppText
-        style={{
-          ...apptheme.h18,
-          color: theme.primaryBlack,
-          textAlign: "center",
-          marginTop: 20,
-        }}
-      >
-        {t("Pick Your Plan")}
-      </AppText>
+        <CommonHeader title={"Pick Your Plan"}></CommonHeader>
       <AppView>
           <AppView style={{flexDirection:'row',paddingTop:30,paddingLeft:8,paddingRight:8,paddingBottom:4}}>
             <AppText style={{

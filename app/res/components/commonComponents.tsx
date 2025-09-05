@@ -52,6 +52,7 @@ import LinearGradient from "react-native-linear-gradient";
 import { POPPINS_MEDIUM, POPPINS_REGULAR } from "../assets/fonts/fonts";
 import { buttonBG, dobIcon } from "../assets/Assets";
 import Buttonbg from "../assets/svg/buttonbg.svg";
+import Chatback from "../assets/svg/chatback.svg"
 import {
   DocumentPickerResponse,
   pick,
@@ -59,6 +60,7 @@ import {
 } from "@react-native-documents/picker";
 import DatePicker from "react-native-date-picker";
 import { useTranslation } from "react-i18next";
+import { t } from "i18next";
 
 const { width } = Dimensions.get("window");
 
@@ -867,6 +869,44 @@ interface CardProps {
 
 export const Card: React.FC<CardProps> = ({ children, style }) => {
   return <View style={[styles.card, style]}>{children}</View>;
+};
+interface CommonHeaderProps {
+  title: string;
+  onBackPress?: () => void;
+  
+}
+
+export const CommonHeader:React.FC<CommonHeaderProps>=({title,onBackPress})=>{
+  const navigation = useNavigation();
+  const onBack = () => {
+    navigation.goBack();
+  };
+  const theme = useContext(ThemeContext);
+
+  return (
+    <AppView isRow style={{marginLeft:10}}>
+    <AppView style={{flex:0.5,justifyContent:'flex-start',alignItems:'flex-start',marginTop:10,marginLeft:10}}> 
+      <TouchableOpacity 
+      onPress={onBackPress || onBack}>
+      <Chatback/>
+      </TouchableOpacity>
+    </AppView>
+
+   <AppText
+    style={{
+      flex:1,
+      ...apptheme.h18,
+      color: theme.primaryBlack,
+      textAlign: "center",
+      marginTop: 20,
+      // marginLeft:15       
+    }}
+  >
+    {t(title)}
+  </AppText>
+  <AppView style={{flex:0.5}}/>
+   </AppView>
+  );
 };
 
 interface HeaderProps {

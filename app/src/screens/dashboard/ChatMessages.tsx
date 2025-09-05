@@ -723,15 +723,18 @@ const ChatMessages = ({ route, navigation }: any) => {
 
 
   const toggleSelect = (message: string) => {
-    if (selectedIds.length == 0) {
-      setChatSelectionHeader(false);
-    }
+
     if (selectedIds.includes(message)) {
       setSelectedIds(selectedIds.filter((msgId) => msgId !== message));
     } else {
       setSelectedIds([...selectedIds, message]);
     }
     selectedMesageTextType();
+    if (selectedIds.length == 0) {
+      setChatSelectionHeader(false);
+    }else{
+      setChatSelectionHeader(true)
+    }
 
   };
 
@@ -739,6 +742,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     if (selectedIds.length === 0) {
       setSelectedIds([message]); // start selection
       selectedMesageTextType();
+      setChatSelectionHeader(true)
     }
     
   };
@@ -750,6 +754,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     clearSelection();
     setChatSelectionHeader(false);
   };
+  
   const copySelectedMessage = () =>{
     if(!checkSelectMessageAreText){
       Utility.sharedInstance.showToast("Multiple message type can't be copied!")
@@ -793,11 +798,15 @@ const ChatMessages = ({ route, navigation }: any) => {
       onLongPress={() => {
         //  Alert.alert('okay'); 
         handleLongPress(item.type === 'message' && item.message.message ? item.message.message : '');
-        setChatSelectionHeader(true)
+        // setChatSelectionHeader(true)
       }
       }
       onPress={() => {
+        if(selectedIds.length !== 0){
         toggleSelect(item.type === 'message' && item.message.message ? item.message.message : '')
+        }else{
+          setChatSelectionHeader(false);
+        }
       }}
       style={{ backgroundColor: showChatSelectionHeader && selectedIds.includes(item.type === 'message' && item.message.message ? item.message.message : "") ? "#F4EFFF" : 'transparent' }}
     >

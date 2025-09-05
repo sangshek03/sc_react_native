@@ -4,6 +4,7 @@ import {
   AppSafeArea,
   AppText,
   AppView,
+  CommonHeader,
 } from "../../../res/components/commonComponents";
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
 import { useTranslation } from "react-i18next";
@@ -69,16 +70,8 @@ const SettingScreen = () => {
   };
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-      <AppText
-        style={{
-          ...apptheme.h18,
-          color: theme.primaryBlack,
-          textAlign: "center",
-          marginTop: 20,
-        }}
-      >
-        {t("setting")}
-      </AppText>
+      <CommonHeader title={"setting"}></CommonHeader>       
+
       <AppView
         isRow
         style={{ marginTop: 20, marginHorizontal: 15, alignItems: "center" }}

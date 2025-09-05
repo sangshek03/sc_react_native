@@ -52,6 +52,8 @@ import Feed from "./Feed";
 import ChatBox from "../../../res/assets/svg/chatbox.svg";
 import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import Line from "../../../res/assets/svg/Line.svg";
+
 const HomeScreen: React.FC = ({ navigation }: any) => {
   //const navigation = useNavigation();
   const {
@@ -230,20 +232,44 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           navigation={navigation} />
 
        {!showMenuPopup ? null : <AppView style={styles.menuContainer}>
-          <TouchableOpacity onPress={()=>navigation.navigate(RouteNames.createGroup)}>
-          <AppText style={{ marginLeft:10, marginBottom: 10,marginTop:15 }}>Create New Group</AppText>
+          <TouchableOpacity onPress={()=>{
+              setMenuPopUp(false);
+              navigation.navigate(RouteNames.createGroup)
+            }}>
+          <View>
+          <AppText style={{ marginLeft:10, marginBottom: 10,marginTop:10 }}>Create New Group</AppText>
+          <Line style={{width:140,alignSelf:'center',right:10}} />
+          </View>
           </TouchableOpacity>
           
-          <TouchableOpacity onPress={()=>navigation.navigate(RouteNames.plan)}>
-          <AppText style={{marginLeft:10,  marginBottom: 10,marginTop:10  }}>Plan</AppText>
+          <TouchableOpacity onPress={()=>{
+            setMenuPopUp(false);
+            navigation.navigate(RouteNames.plan)
+          }
+            }>
+              <View>
+          <AppText style={{marginLeft:10,  marginBottom: 10,marginTop:10}}>Plan</AppText>
+          <Line style={{right:10,width:140,alignSelf:'center'}} />
+            </View>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={()=>navigation.navigate(RouteNames.setting)}>
-          <AppText style={{marginLeft:10,  marginBottom: 10,marginTop:10  }}>Setting</AppText>
+          <TouchableOpacity onPress={()=>{
+            setMenuPopUp(false);
+            navigation.navigate(RouteNames.setting)
+            }}>
+              <View>
+          <AppText style={{marginLeft:10,  marginBottom: 10,marginTop:10 }}>Setting</AppText>
+          <Line style={{alignSelf:'center',right:85,width:140}} />
+
+            </View>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={()=>navigation.navigate(RouteNames.profile)}>
+          <TouchableOpacity onPress={()=>{
+            setMenuPopUp(false);
+            navigation.navigate(RouteNames.profile)
+            }}>
           <AppText style={{marginLeft:10,  marginBottom: 10,marginTop:10  }}>Profile</AppText>
+          
           </TouchableOpacity>
           
         </AppView>
@@ -329,7 +355,7 @@ const styles = StyleSheet.create({
   },
   menuContainer: {
     position: 'absolute',
-    height: 200,
+    // height: 200,
     width: 160,
     backgroundColor: 'white',
     alignItems:'flex-start',
