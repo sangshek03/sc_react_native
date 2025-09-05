@@ -40,6 +40,8 @@ import { reset } from "../../../res/navigation/rootNavigation";
 import Utility, { deleteHiAstroFolders } from "../../utils/Utility";
 import { _storeData, getData, saveData } from "../../utils/storage";
 import useStore from "../../zustand/store";
+import { useRealm } from "@realm/react";
+
 type FormData = {
   phoneNumber: string;
   password: string;
@@ -60,6 +62,7 @@ const LoginScreen: React.FC<
   const [isSecureTextEntry, setIsSecureTextEntry] = useState(true);
   const [storePhoneNumber, setStorePhoneNumber] = useState("");
   const [isOnboardingCompleted, setIsOnboardingCompleted] = useState(false);
+  const realm = useRealm();
 
   useEffect(() => {
     getData("phonenumber").then((res) => {
@@ -90,9 +93,16 @@ const LoginScreen: React.FC<
       Logger.log("signin res", res);
       if (res != undefined) {
         if (res?.code == 200) {
-          res?.data?.loginKey && res?.data?.loginKey == 2
-            ? deleteHiAstroFolders()
-            : null;
+          if (res?.data?.loginKey && res?.data?.loginKey == 2) {
+            try {
+              // Safely clear all Realm data while instance is open
+              realm.write(() => {
+                realm.deleteAll();
+              });
+            } catch (e) {
+              Logger.log("Realm wipe error", e);
+            }
+          }
           setUser(res?.data);
           _storeData(
             "text",

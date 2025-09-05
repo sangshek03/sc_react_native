@@ -3,5 +3,5 @@ module.exports = {
     ios: {},
     android: {},
   },
-  assets: ['./app/res/assets/fonts'],
+  assets: ["./app/res/assets/fonts"],
 };

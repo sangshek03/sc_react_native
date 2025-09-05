@@ -14,8 +14,9 @@ import { AppText, AppView } from "./commonComponents";
 import { apptheme } from "../Theme/theme";
 import { ThemeContext } from "../Theme/ThemeContext";
 import { useContext } from "react";
-import { Logger } from "../Helper";
-
+import { downloadDocs, getDocumentMeta, getMimeType, Logger } from "../Helper";
+import { viewDocument } from "@react-native-documents/viewer";
+import Utility from "../../src/utils/Utility";
 type Props = {
   uri: string; // file path (file://...) OR remote URL (https://...)
   name?: string;
@@ -25,7 +26,9 @@ const DocumentPreview: React.FC<Props> = ({ uri, name }) => {
   const theme = useContext(ThemeContext);
   const [thumbnail, setThumbnail] = useState<string | null>(null);
   const isPdf = name?.toLowerCase().endsWith(".pdf");
-
+  const extension = name?.split(".").pop();
+  const [pageCount, setPageCount] = useState(0);
+  const [size, setSize] = useState("");
   useEffect(() => {
     const generateThumbnail = async () => {
       if (isPdf) {
@@ -37,12 +40,29 @@ const DocumentPreview: React.FC<Props> = ({ uri, name }) => {
           console.error("PDF thumbnail error:", err);
         }
       }
+      const documentMeta = await getDocumentMeta(uri);
+      setPageCount(documentMeta.pageCount);
+      setSize(documentMeta.size);
     };
     generateThumbnail();
   }, [uri]);
 
+  const viewDoc = async (uri: string) => {
+    const localPath = await downloadDocs(uri, name || "");
+    const mimeType = getMimeType(name || "");
+    viewDocument({
+      uri: `file://${localPath}`,
+      mimeType: mimeType,
+    }).catch((error) =>
+      Alert.alert(
+        "No App Found",
+        "You don't have an app installed to open this file type."
+      )
+    );
+  };
+
   return (
-    <>
+    <TouchableOpacity onPress={() => viewDoc(uri)}>
       {isPdf && thumbnail ? (
         <Image source={{ uri: thumbnail }} style={styles.preview} />
       ) : (
@@ -77,7 +97,7 @@ const DocumentPreview: React.FC<Props> = ({ uri, name }) => {
                 color: theme.color89,
               }}
             >
-              {"2 page"}
+              {extension === "pdf" ? `${pageCount} page` : ""}
             </AppText>
             <AppText
               style={{
@@ -85,7 +105,7 @@ const DocumentPreview: React.FC<Props> = ({ uri, name }) => {
                 color: theme.color89,
               }}
             >
-              {"1.8mb"}
+              {extension === "pdf" ? `${size} mb` : ""}
             </AppText>
             <AppText
               style={{
@@ -93,13 +113,13 @@ const DocumentPreview: React.FC<Props> = ({ uri, name }) => {
                 color: theme.color89,
               }}
             >
-              {"PDF"}
+              {extension === "pdf" ? "PDF" : ""}
             </AppText>
             <Document width={16} height={16} />
           </AppView>
         </AppView>
       ) : null}
-    </>
+    </TouchableOpacity>
   );
 };
 

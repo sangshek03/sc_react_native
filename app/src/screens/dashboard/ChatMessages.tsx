@@ -76,6 +76,14 @@ import { reset } from "../../../res/navigation/rootNavigation";
 import { RouteNames } from "../../../res/navigation/routenames";
 import MultiMediaPreview from "../MediaPreview";
 import { useMultiMediaUpload } from "../../../res/hooks/useMultiMediaUpload";
+import { useRealm } from "@realm/react";
+import {
+  saveIncomingMessage,
+  upsertMessage,
+  markSeenByLocalId,
+  markDeliveredInRoomForRecipient,
+} from "../../realm/saveToRealm";
+import { updateChatRoomMessage } from "../../realm/chatRoomUtils";
 
 let messagesList: any[] = [];
 
@@ -84,6 +92,7 @@ interface Message {
   message: string;
   messageType: string;
   send_timeStamp: number;
+  roomId: string;
   senderDetails?: any;
   createdAt?: string;
   isSendByUser?: boolean;
@@ -109,8 +118,12 @@ const dummyMessages: Message[] = [
 //let roomActiveUsers: any[] = [];
 const ChatMessages = ({ route, navigation }: any) => {
   Logger.log("route", route?.params);
+  const realm = useRealm();
+
   const { name, senderName, receiverName, image, onlineStatus, _id } =
     route?.params?.participantDetails;
+  const { isGroup, chat_encryptedId } = route?.params?.roomDetails;
+  const { participantList } = route?.params?.participantList;
   const roomId = route?.params?.roomId;
   const userId = route?.params?.userId;
   const headerHeight = useHeaderHeight();
@@ -122,8 +135,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     user,
     isBlocked,
     setChatroomId,
-    participantList,
-    setParticipantList,
+
     setIsBlocked,
   } = useStore();
   const [messages, setMessages] = useState<ChatListItem[]>([]);
@@ -136,17 +148,19 @@ const ChatMessages = ({ route, navigation }: any) => {
   const isConnected = useNetworkStatus();
   const pendingMessagesRef = useRef<ChatListItem[]>([]);
   const messagesRef = useRef<ChatListItem[]>([]);
-  const [isActionPerformed, setIsActionPerformed] = useState(false);
-  const [actionPerformedData, setActionPerformedData] = useState<any>();
   const [previewVisible, setPreviewVisible] = React.useState(false);
   const [multiPreviewVisible, setMultiPreviewVisible] = React.useState(false);
   const [previewImage, setPreviewImage] = React.useState<string | null>(null);
   const [fileType, setFileType] = React.useState<string | null>(null);
   const [fileName, setFileName] = React.useState<string | null>(null);
   const [groupDetails, setGroupDetails] = useState<any>();
-  const [isGroup, setIsGroup] = useState(false);
-  const [groupName, setGroupName] = useState("");
-  const [groupImage, setGroupImage] = useState("");
+  //const [isGroup, setIsGroup] = useState(false);
+  const [groupName, setGroupName] = useState(
+    route?.params?.roomDetails?.groupName
+  );
+  const [groupImage, setGroupImage] = useState(
+    route?.params?.roomDetails?.image
+  );
   const [showSendButton, setShowSendButton] = useState(false);
   const [userOnlineStatus, setUserOnlineStatus] = useState(onlineStatus);
   const [selectedMedia, setSelectedMedia] = useState<any>();
@@ -215,9 +229,12 @@ const ChatMessages = ({ route, navigation }: any) => {
 
   useFocusEffect(
     React.useCallback(() => {
+      _socketConnect(isGroup);
+      _loadMessagesFromRealm();
+      //_getChatKey(chat_encryptedId);
+
       setGroupImage("");
-      _getGroupDetails(roomId);
-      _getMessages();
+      //_getGroupDetails(roomId);
     }, [])
   );
 
@@ -244,7 +261,13 @@ const ChatMessages = ({ route, navigation }: any) => {
     socketRef.current?.emit("messageSeen", seen_data);
     console.log("receive_messages", data);
 
-    setMessages((prev) => [{ type: "message", message: data }, ...prev]);
+    // Persist received message to Realm; live listener will update UI
+    try {
+      saveIncomingMessage(realm, data);
+      setMessages((prev) => [{ type: "message", message: data }, ...prev]);
+    } catch (e) {
+      Logger.log("realm save receive error", e);
+    }
     _scrollToBottom();
   };
   const _socketConnect = (isGroup: boolean) => {
@@ -271,13 +294,14 @@ const ChatMessages = ({ route, navigation }: any) => {
     socketRef.current?.on("receive_messages", handleReceiveMessage);
     socketRef.current?.on("user_notification", (data) => {
       Logger.log("user_notification", data);
-      setIsActionPerformed(true);
-      setActionPerformedData(data);
+
       if (data?.roomId == roomId) {
         if (data.messageType == "removed" && data.actionId == userId) {
           Utility.sharedInstance.showToast("You have been removed by admin");
           navigation.goBack();
         } else if (data.messageType == "online") {
+          const onlineUserId = data?.senderId || data?.actionId || data?.userId;
+          // Only upgrade my messages in this room where recipient's status is pending/un_delivered
           setMessages((prev) =>
             prev.map((msg) =>
               msg.type === "message" && msg.message.localId
@@ -286,7 +310,8 @@ const ChatMessages = ({ route, navigation }: any) => {
                     message: {
                       ...msg.message,
                       seen_details: msg.message.seen_details.map((d: any) =>
-                        d.userId === data?.senderId
+                        d.userId === data?.senderId &&
+                        d.status === "un_delivered"
                           ? { ...d, status: "delivered" }
                           : d
                       ),
@@ -295,6 +320,13 @@ const ChatMessages = ({ route, navigation }: any) => {
                 : msg
             )
           );
+          // Persist delivered in Realm for my messages in this room only
+
+          try {
+            // do not blanket-update to seen here; keep logic in markSeenByLocalId for specific message events
+          } catch (e) {
+            Logger.log("realm update seen_details error", e);
+          }
           setUserOnlineStatus(true);
         } else if (data.messageType == "offline") {
           setUserOnlineStatus(false);
@@ -345,12 +377,45 @@ const ChatMessages = ({ route, navigation }: any) => {
               : msg
           )
         );
+
+        // Persist seen status to Realm for all messages in this room
+        try {
+          realm.write(() => {
+            const realmMessages: any = realm
+              .objects("Message")
+              .filtered("roomId == $0", roomId);
+
+            realmMessages.forEach((m: any) => {
+              if (Array.isArray(m.seen_details)) {
+                const updated = m.seen_details.map((d: any) =>
+                  d?.userId === data?.joinedBy ? { ...d, status: "seen" } : d
+                );
+                // assign back to trigger Realm update
+                m.seen_details = updated as any;
+              }
+            });
+          });
+        } catch (e) {
+          Logger.log("realm update seen_details error", e);
+        }
       }
     });
 
     const handleSeen = (data: any) => {
       Logger.log("messageSeenByUser", data);
       updateMessageStatus(data, data?.localId, data?.seenBy, "seen");
+      // Persist seen status in Realm for this message/localId
+      try {
+        // In one-to-one chats we create the entry if missing; in groups we don't
+        markSeenByLocalId(
+          realm,
+          String(data?.localId),
+          String(data?.seenBy),
+          !isGroup
+        );
+      } catch (e) {
+        Logger.log("realm update seen error", e);
+      }
     };
 
     socketRef.current.on("messageSeenByUser", handleSeen);
@@ -371,7 +436,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       if (res?.code == 200) {
         setUserBlocked(res?.user_details[0]?.isBlocked);
         setUserDetails(res?.user_details);
-        setIsGroup(res?.data?.isGroup);
+        //setIsGroup(res?.data?.isGroup);
         setGroupImage(res?.data?.image);
         setGroupName(res?.data?.groupName);
         _getParticipantList(roomId);
@@ -379,7 +444,6 @@ const ChatMessages = ({ route, navigation }: any) => {
           ? null
           : _socketConnect(res?.data?.isGroup);
         setGroupDetails(res?.data);
-        _getChatKey(res?.data?.chat_encryptedId);
       }
     } catch (error) {
       Logger.log("error", error);
@@ -394,7 +458,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       );
       Logger.log("participant list response", res);
       if (res != undefined) {
-        setParticipantList(res?.data?.participant_list);
+        //setParticipantList(res?.data?.participant_list);
       }
     } catch (error) {
       Logger.log("error", error);
@@ -412,32 +476,60 @@ const ChatMessages = ({ route, navigation }: any) => {
     }
   };
 
-  const _getMessages = async () => {
-    try {
-      const response = await NetworkManager.networkManagerInstance?.get(
-        `${CHAT_MESSAGES}/${roomId}`,
-        undefined,
-        false
+  // Build API-like flattened structure grouped by date
+  const _buildDateGroupedList = (msgs: any[]): ChatListItem[] => {
+    const groups: Record<string, Message[]> = {};
+    msgs.forEach((m: any) => {
+      const ts = Number(m.send_timeStamp || 0) * 1000;
+      const d = new Date(ts);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+        2,
+        "0"
+      )}-${String(d.getDate()).padStart(2, "0")}`;
+      if (!groups[key]) groups[key] = [] as any;
+      groups[key].push(m as Message);
+    });
+
+    // Sort dates descending to mimic server order, then flatten
+    const sortedDates = Object.keys(groups).sort((a, b) => (a < b ? 1 : -1));
+    const flattened: ChatListItem[] = [];
+    sortedDates.forEach((dateKey) => {
+      flattened.push({ type: "date", _id: dateKey });
+      // sort messages within a day ascending by time, so that final reverse mirrors previous behavior
+      const dayMsgs = groups[dateKey].sort(
+        (x: any, y: any) => Number(x.send_timeStamp) - Number(y.send_timeStamp)
       );
-      Logger.log("chat messages response", response);
-      if (response != undefined) {
-        const groupedMessages = response.data;
+      dayMsgs.forEach((msg: any) => {
+        flattened.push({ type: "message", message: msg });
+      });
+    });
 
-        const flattened: ChatListItem[] = [];
+    return flattened.reverse();
+  };
 
-        groupedMessages.forEach((group: any) => {
-          flattened.push({ type: "date", _id: group._id });
+  // Realm-backed loader with live updates
+  const _loadMessagesFromRealm = () => {
+    try {
+      const results = realm
+        .objects("Message")
+        .filtered("roomId == $0", roomId)
+        .sorted("send_timeStamp", true);
 
-          group.messages.forEach((msg: Message) => {
-            flattened.push({ type: "message", message: msg });
-            messagesList.push({ type: "message", message: msg });
-          });
-        });
+      // Initial load
+      setMessages(_buildDateGroupedList(Array.from(results)));
 
-        setMessages(flattened.reverse());
-      }
+      // Live updates
+      const listener = () => {
+        setMessages(_buildDateGroupedList(Array.from(results)));
+      };
+      //results.addListener(listener);
+
+      // Cleanup on unmount/room change
+      return () => {
+        results.removeListener(listener);
+      };
     } catch (error) {
-      Logger.log("error", error);
+      Logger.log("realm load error", error);
     }
   };
 
@@ -457,7 +549,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     const files = selectedMedia.map((img: any) => ({
       uri: img.uri!,
       name: img.fileName ?? `file_${Date.now()}`,
-      type: img.type ?? "image/jpeg",
+      type: img.type,
     }));
     addToChatAndQueue(files);
   };
@@ -487,28 +579,42 @@ const ChatMessages = ({ route, navigation }: any) => {
 
   const handleDocumentPicked = async (result: any) => {
     Logger.log("result", result);
-    const encryptedMessage = encrypt(result[0].uri, chatKey);
+    const files = result.map((img: any) => ({
+      uri: img.uri!,
+      name: img.name ?? `file_${Date.now()}`,
+      type: img.type,
+    }));
+    addToChatAndQueue(files);
+  };
+
+  const onStopRecording = (path: string) => {
+    Logger.log("path", path);
+    let audioMimeType = "audio/m4a";
+    let audioExtension = ".m4a";
+    if (path.endsWith(".mp4")) {
+      audioMimeType = "audio/mp4";
+      audioExtension = ".mp4";
+    }
     const tempId = generateLocalId();
-    const newMessage: any = {
-      localId: tempId,
-      roomId: roomId,
-      message: encryptedMessage, // local path
-      messageType: "documents",
-      senderId: userId,
-      media_name: result[0].name,
-      sender_name: user?.name || receiverName,
-      roomName: isGroup ? groupName : user?.name || receiverName,
-      send_timeStamp: Math.floor(Date.now() / 1000),
-      uploadStatus: "uploading", // show loader
-    };
-    setMessages((prev) => [{ type: "message", message: newMessage }, ...prev]);
+    const encryptedMessage = encrypt(path);
+
+    // setMessages((prev) => {
+    //   return [{ type: "message", message: newMessage }, ...prev];
+    // });
+    addToChatAndQueue([
+      {
+        uri: path,
+        name: `file_${Date.now()}${audioExtension}`,
+        type: audioMimeType,
+      },
+    ]);
     _scrollToBottom();
   };
 
   const generateLocalId = () =>
     `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 
-  const sendMessage = (text: string) => {
+  const sendMessage = async (text: string) => {
     setIsNotificationReceived(false);
     keys.isNotificationReceived = false;
     if (text.trim()) {
@@ -532,9 +638,11 @@ const ChatMessages = ({ route, navigation }: any) => {
             : "un_delivered"
           : "pending";
 
-        seen_details = [{ userId: _id, status }];
+        seen_details = [{ userId: String(_id), status: String(status) }];
       }
-      const encryptedMessage = encrypt(text, chatKey);
+
+      const encryptedMessage = encrypt(text);
+
       const localId = generateLocalId();
       const newMessage: any = {
         localId: localId,
@@ -547,7 +655,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         send_timeStamp: Math.floor(Date.now() / 1000), // In seconds
         seen_details,
       };
-      Logger.log("newMessage", newMessage);
+      Logger.log("newMessage", newMessage, seen_details);
       const socketMessage: any = {
         localId: localId,
         roomId: roomId,
@@ -565,8 +673,21 @@ const ChatMessages = ({ route, navigation }: any) => {
         socketRef.current?.emit("send_messages", socketMessage, (ack: any) => {
           Logger.log("ack", ack);
         });
+        try {
+          upsertMessage(realm, newMessage);
+          updateChatRoomMessage(realm, roomId, {
+            lastMessageTime: Math.floor(Date.now() / 1000),
+            senderId: userId,
+            message: encryptedMessage, // same encrypted message you saved
+            messageType: "text", // "text" | "images" | "videos" | "audios" | "doc" ...
+            unRead_count: 0, // for sender; receiver increments on their side
+            senderName: user?.name || "",
+            actionName: "", // optional; keep "" unless you use action labels
+          });
+        } catch (error) {
+          Logger.log("Realm write error:", error);
+        }
       } else {
-        newMessage.localId = generateLocalId();
         setMessages((prev) => [
           { type: "message", message: newMessage },
           ...prev,
@@ -594,13 +715,19 @@ const ChatMessages = ({ route, navigation }: any) => {
   ) => {
     const newMessages = files.map((file) => {
       const tempId = Date.now().toString() + Math.random();
-      const encryptedMessage = encrypt(file.uri, chatKey);
+      const encryptedMessage = encrypt(file.uri);
       return {
         localId: tempId,
         roomId: roomId,
         message: encryptedMessage, // local path
         media_name: file.name,
-        messageType: file.type.startsWith("image") ? "images" : "videos",
+        messageType: file.type.startsWith("image")
+          ? "images"
+          : file.type.startsWith("video")
+          ? "videos"
+          : file.type.startsWith("audio")
+          ? "audios"
+          : "documents",
         senderId: userId,
         sender_name: user?.name || receiverName,
         roomName: isGroup ? groupName : user?.name || receiverName,
@@ -639,7 +766,13 @@ const ChatMessages = ({ route, navigation }: any) => {
         fileUri: item.file.uri,
         fileName: item.file.name,
         fileType: item.file.type,
-        mediaType: item.file.type.startsWith("image") ? "images" : "videos",
+        mediaType: item.file.type.startsWith("image")
+          ? "images"
+          : item.file.type.startsWith("video")
+          ? "videos"
+          : item.file.type.startsWith("audio")
+          ? "audios"
+          : "documents",
         type: isGroup ? "group" : "single",
         roomId: roomId,
         userId: userId,
@@ -647,7 +780,7 @@ const ChatMessages = ({ route, navigation }: any) => {
 
       if (!uploadedPath) throw new Error("Upload failed");
 
-      const encryptedMessage = encrypt(uploadedPath, chatKey);
+      const encryptedMessage = encrypt(uploadedPath);
       let seen_details: any[] = [];
 
       if (isGroup) {
@@ -687,7 +820,7 @@ const ChatMessages = ({ route, navigation }: any) => {
           Logger.log("ack", ack);
         }
       );
-
+      upsertMessage(realm, finalMessage);
       // Update in UI (replace temp)
       setMessages((prev) =>
         prev.map((m: any) =>
@@ -801,6 +934,7 @@ const ChatMessages = ({ route, navigation }: any) => {
               handleImagePickedVideo={handleImagePickedVideo}
               handleImagePicked={handleImagePicked}
               handleDocumentPicked={handleDocumentPicked}
+              onStopRecording={onStopRecording}
             />
           )}
         </KeyboardAvoidingView>

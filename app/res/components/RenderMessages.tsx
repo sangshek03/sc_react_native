@@ -23,6 +23,8 @@ import VideoPlayer from "../../src/screens/VideoPlayer";
 import PlayIcon from "../assets/svg/playicon.svg";
 import Delivered from "../assets/svg/delivered.svg";
 import DocumentMessage from "./DocumentMessage";
+import AudioMessage from "./AudioMessage";
+import { AudioPlayerProvider } from "./AudioPlayerProvider";
 interface Message {
   senderId: string;
   message: string;
@@ -33,11 +35,11 @@ interface Message {
   read_status?: string;
   readStatus?: boolean;
   uploadStatus?: string;
-
   addedTo_name?: string;
   sender_name?: string;
   seen_details?: any;
   media_name?: string;
+  localId?: string;
 }
 
 // interface RenderMessagesProps {
@@ -170,6 +172,9 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   const theme = useContext(ThemeContext);
   const { user } = useStore();
   const [fullscreen, setFullscreen] = useState(false);
+  const [currentPlayingId, setCurrentPlayingId] = useState<string | null>(null);
+  const [positions, setPositions] = useState<{ [id: string]: number }>({});
+
   if (item.type === "date") {
     // 🔹 Render date separator
     return (
@@ -235,16 +240,19 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
       ? "images"
       : message.messageType === "videos"
       ? "videos"
+      : message.messageType === "audios"
+      ? "audios"
       : "documents";
+
   const chatMessage =
     message?.messageType == "left" ||
     message?.messageType == "added" ||
     message?.messageType == "removed"
       ? ""
       : message
-      ? decrypt(message?.message ?? item.message, chatKey)
+      ? decrypt(message?.message ?? item.message)
       : "";
-
+  Logger.log("message", message?.message);
   return (
     <AppView style={{ flex: 1 }}>
       {fileType === "images" ? (
@@ -361,9 +369,40 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
           }}
         >
           <DocumentMessage
-            uri={chatMessage.toString()}
+            uri={`${ASSET_URL}${chatMessage}`}
             name={message.media_name}
           />
+          {message.uploadStatus === "uploading" && (
+            <AppView
+              style={{
+                position: "absolute",
+                right: 0,
+                bottom: 0,
+                top: 0,
+                left: 0,
+                alignSelf: "center",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ActivityIndicator size="large" color={theme.themeColor} />
+            </AppView>
+          )}
+        </AppView>
+      ) : fileType === "audios" ? (
+        <AppView
+          isRow
+          style={{
+            ...styles.audioContainer,
+            alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
+          }}
+        >
+          <AudioPlayerProvider>
+            <AudioMessage
+              path={`${ASSET_URL}${chatMessage}`}
+              messageId={message.media_name}
+            />
+          </AudioPlayerProvider>
         </AppView>
       ) : fileType === "text" ? (
         <>
@@ -473,6 +512,14 @@ const styles = StyleSheet.create({
     height: 136,
     borderWidth: 1,
     borderColor: "#E9E4F3",
+  },
+  audioContainer: {
+    width: 224,
+    height: 58,
+    borderWidth: 1,
+    borderRadius: 6,
+    borderColor: "#E9E4F3",
+    alignItems: "center",
   },
   image: {
     width: 174,

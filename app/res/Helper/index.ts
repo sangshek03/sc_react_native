@@ -2,6 +2,9 @@ import { useCallback } from "react";
 import { Dimensions, Keyboard, Platform, Share } from "react-native";
 const { width, height } = Dimensions.get("window");
 import { parsePhoneNumberFromString } from "libphonenumber-js";
+import { PDFDocument } from "pdf-lib";
+import RNFS from "react-native-fs";
+import BlobUtil from "react-native-blob-util";
 
 const isLogEnabled: boolean = true;
 
@@ -99,3 +102,84 @@ export function sendInvite(number: string, name: string) {
     message: `Hey ${name}, join me on Siren app! Download here: https://play.google.com/store/apps/details?id=com.siren`,
   });
 }
+
+export const getDocumentMeta = async (uri: string) => {
+  let filePath = uri;
+  // Case 1: Remote URL (download first)
+  if (uri.startsWith("http")) {
+    const dest = `${RNFS.CachesDirectoryPath}/temp_${Date.now()}.pdf`;
+    await BlobUtil.config({ path: dest }).fetch("GET", uri);
+    filePath = dest;
+  }
+
+  // Case 2: content:// URI (copy first)
+  else if (uri.startsWith("content://")) {
+    const dest = `${RNFS.CachesDirectoryPath}/temp_${Date.now()}.pdf`;
+    await BlobUtil.fs.cp(uri, dest);
+    filePath = dest;
+  }
+
+  // Now filePath is a real path
+  const file = await RNFS.readFile(filePath, "base64");
+  const pdfDoc = await PDFDocument.load(Buffer.from(file, "base64"));
+
+  const stat = await RNFS.stat(filePath);
+  const sizeInMB = (stat.size / (1024 * 1024)).toFixed(2);
+
+  return {
+    pageCount: pdfDoc.getPageCount(),
+    size: sizeInMB,
+    path: filePath,
+  };
+};
+
+export const downloadDocs = async (remoteUrl: string, fileName: string) => {
+  const localPath = `${RNFS.CachesDirectoryPath}/${fileName}`;
+
+  const res = await RNFS.downloadFile({
+    fromUrl: remoteUrl,
+    toFile: localPath,
+  }).promise;
+
+  if (res.statusCode === 200) {
+    return localPath;
+  }
+  throw new Error("Download failed");
+};
+
+export const getMimeType = (filename: string): string => {
+  const extension = filename.split(".").pop()?.toLowerCase();
+
+  const mimeTypes: Record<string, string> = {
+    pdf: "application/pdf",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    xls: "application/vnd.ms-excel",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ppt: "application/vnd.ms-powerpoint",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    txt: "text/plain",
+    csv: "text/csv",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    mp4: "video/mp4",
+    mp3: "audio/mpeg",
+  };
+
+  return mimeTypes[extension || ""] || "application/octet-stream";
+};
+
+export const formatTime = (milliseconds: number) => {
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
+};
+
+export const toBoolean = (value: any): boolean => {
+  if (typeof value === "string") {
+    return value.toLowerCase() === "true";
+  }
+  return Boolean(value);
+};

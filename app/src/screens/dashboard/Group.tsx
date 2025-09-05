@@ -29,33 +29,8 @@ import {
 } from "../../utils/Utility";
 import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
 import { withImagePreview } from "../../../res/HOC/withImagePreview";
-
-const chats = [
-  {
-    id: "1",
-    name: "John Doe",
-    lastMessage: "Hey, how are you?",
-    imageUrl: "https://i.pravatar.cc/150?u=a042581f4e29026704d",
-    time: "3:45 PM",
-    unreadCount: 2,
-  },
-  {
-    id: "2",
-    name: "Jane Smith",
-    lastMessage: "Let's catch up tomorrow.",
-    imageUrl: "https://i.pravatar.cc/150?u=a042581f4e29026704e",
-    time: "1:30 PM",
-    unreadCount: 0,
-  },
-  {
-    id: "3",
-    name: "Sam Wilson",
-    lastMessage: "See you at the meeting.",
-    imageUrl: "https://i.pravatar.cc/150?u=a042581f4e29026704f",
-    time: "Yesterday",
-    unreadCount: 5,
-  },
-];
+import { useRealm } from "@realm/react";
+import { useChatRooms } from "../../hooks/useChatRooms";
 
 const Group = (props: any) => {
   const { navigation, chatData, searchValue } = props;
@@ -75,10 +50,18 @@ const Group = (props: any) => {
   const [refreshing, setrefreshing] = useState(false);
   const { isForeground } = useAppVisibility();
 
+  const realm = useRealm();
+  const { chatRooms, loading, loadChatRooms } = useChatRooms(
+    realm,
+    user?._id || ""
+  );
+
   useFocusEffect(
     React.useCallback(() => {
       clearGroupList();
-      tabIndex == 1 && _getContactList();
+      if (tabIndex == 1) {
+        _getContactList();
+      }
     }, [searchValue, tabIndex])
   );
 
@@ -89,20 +72,32 @@ const Group = (props: any) => {
     }
   }, [isGroupNotificationReceived, isForeground]);
 
+  // Update groupList from realm groups
+  useEffect(() => {
+    if (!chatRooms) {
+      setGroupList([]);
+      return;
+    }
+    let groups = chatRooms.filter((room: any) => room.roomDetails.isGroup);
+    if (searchValue) {
+      const q = String(searchValue).toLowerCase();
+      groups = groups.filter((room: any) =>
+        String(room.roomDetails.groupName || "")
+          .toLowerCase()
+          .includes(q)
+      );
+    }
+    setGroupList(groups);
+  }, [chatRooms, searchValue, setGroupList]);
+
   const _getContactList = async () => {
     try {
-      const response = await NetworkManager.networkManagerInstance?.get(
-        `${ROOMLIST}?isGroup=true&search=${searchValue}`,
-        undefined,
-        false
-      );
-      Logger.log("group response", response);
-      if (response != undefined) {
-        setGroupList(response?.data?.list);
-      } else {
+      if (user?._id && realm) {
+        await loadChatRooms(realm);
       }
     } catch (error) {
       Logger.log("error", error);
+    } finally {
       setrefreshing(false);
     }
   };
@@ -138,7 +133,7 @@ const Group = (props: any) => {
       senderName,
       actionName,
     } = message_details || {};
-    const chatKey = MasterDecrypt(item?.item?.roomDetails?.chat_encryptedId);
+    //const chatKey = MasterDecrypt(item?.item?.roomDetails?.chat_encryptedId);
     const encryptedMessage = message;
     const decryptedMessage =
       messageType == "left" ||
@@ -146,7 +141,7 @@ const Group = (props: any) => {
       messageType == "removed"
         ? message
         : message
-        ? decrypt(encryptedMessage, chatKey)
+        ? decrypt(encryptedMessage)
         : "";
     const { groupName, image } = item?.item?.roomDetails || {};
     return (

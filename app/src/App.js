@@ -22,7 +22,7 @@ import {
   navigationRef,
   reset,
 } from "../res/navigation/rootNavigation";
-import { Logger } from "../res/Helper";
+import { Logger, toBoolean } from "../res/Helper";
 import { REGENERATE_ACCESS_TOKEN } from "../res/Network/URL";
 import "react-native-get-random-values";
 import { Buffer } from "buffer";
@@ -33,15 +33,25 @@ import isAndroid from "../res/Helper";
 global.Buffer = global.Buffer || Buffer;
 import { atob, btoa } from "react-native-quick-base64";
 import useStore from "./zustand/store";
-import keys from "./utils/keys";
 import Preview from "../res/components/Preview";
 import { withImagePreview } from "../res/HOC/withImagePreview";
+import { initDB } from "./Sqlite/initailizeDB";
 global.atob = atob;
 global.btoa = btoa;
+import { useRealm } from "@realm/react";
+import {
+  markSeenByLocalId,
+  saveIncomingMessage,
+  upsertMessage,
+} from "./realm/saveToRealm";
+import { realmConfig } from "./realm/realm";
+import { Realm } from "realm";
+import { updateChatRoomMessage, getChatRoomById } from "./realm/chatRoomUtils";
 const Stack = createNativeStackNavigator();
 NetworkManager.networkManagerInstance = new NetworkManager();
 
 const App = () => {
+  const realm = useRealm();
   const [isLoading, setIsLoading] = useState(true);
   const [showProgressBar, setShowProgressBar] = useState(false);
   const [loginToken, setLoginToken] = useState(null);
@@ -54,6 +64,8 @@ const App = () => {
   const [previewImage, setPreviewImage] = useState(null);
   const [fileType, setFileType] = useState(null);
   useEffect(() => {
+    //Realm.deleteFile(realmConfig);
+    //testRealmChat();
     getData("isOnboardingCompleted").then((res) => {
       console.log("isOnboardingCompleted", res);
       setIsOnboardingCompleted(res);
@@ -151,12 +163,62 @@ const App = () => {
     );
   };
 
+  const _saveNotificationMessage = (message) => {
+    const {
+      isGroup,
+      roomId,
+      sender_name,
+      roomName,
+      sendBy,
+      encrypted_message,
+      receiverId,
+      messageType,
+      send_timeStamp,
+    } = message?.data;
+    const receivedMessage = {
+      localId: "1756999316876-63734",
+      roomId: roomId,
+      sender_name: sender_name,
+      roomName: roomName,
+      senderId: sendBy,
+      message: encrypted_message,
+      messageType: messageType,
+      send_timeStamp: Number(send_timeStamp),
+      seen_details: [],
+    };
+    try {
+      saveIncomingMessage(realm, receivedMessage);
+      markSeenByLocalId(
+        realm,
+        receivedMessage.localId,
+        sendBy,
+        toBoolean(isGroup)
+      );
+
+      // Update chat room last message details and unread count
+      const chatRoom = getChatRoomById(realm, roomId);
+      const currentUnread =
+        chatRoom?.roomDetails?.message_details?.unRead_count || 0;
+      updateChatRoomMessage(realm, roomId, {
+        lastMessageTime: Number(send_timeStamp),
+        senderId: String(sendBy),
+        message: String(encrypted_message),
+        messageType: String(messageType),
+        unRead_count: currentUnread + 1,
+        senderName: String(sender_name || ""),
+        actionName: "",
+      });
+    } catch (error) {
+      Logger.log("Realm write error:", error);
+    }
+  };
   const notificationListner = async () => {
     messaging().onNotificationOpenedApp((remoteMessage) => {
       Logger.log(
         "Notification caused app to open from background state:",
         remoteMessage
       );
+      _saveNotificationMessage(remoteMessage);
       _navigationOnTap(remoteMessage);
     });
 
@@ -166,6 +228,7 @@ const App = () => {
         Logger.log("remote", remoteMessage);
 
         if (remoteMessage) {
+          _saveNotificationMessage(remoteMessage);
           Logger.log(
             "Notification caused app to open from quit state:",
             remoteMessage
@@ -175,6 +238,7 @@ const App = () => {
       });
     messaging().onMessage(async (message) => {
       Logger.log("message", message);
+      _saveNotificationMessage(message);
       if (message?.data?.isGroup == "true") {
         setIsGroupNotificationReceived(true);
       } else {
@@ -183,6 +247,7 @@ const App = () => {
     });
     //setMessagingUnsubscribe(unsubscribe);
     messaging().setBackgroundMessageHandler(async (remoteMessage) => {
+      _saveNotificationMessage(remoteMessage);
       Logger.log("Message handled in the background!===>", remoteMessage);
       _navigationOnTap(remoteMessage);
     });

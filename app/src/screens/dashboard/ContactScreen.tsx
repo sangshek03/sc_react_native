@@ -20,7 +20,7 @@ import { ThemeContext } from "../../../res/Theme/ThemeContext";
 import { apptheme } from "../../../res/Theme/theme";
 import ContactIcon from "../../../res/assets/svg/contactpic.svg";
 import NetworkManager from "../../../res/Network/NetworkManager";
-import { CHECKUSER, CONTACT_LIST, CREATE_ROOM } from "../../../res/Network/URL";
+import { CHECKUSER, CONTACT_LIST } from "../../../res/Network/URL";
 import {
   getBestNumber,
   isAndroid,
@@ -33,14 +33,41 @@ import Contacts from "react-native-contacts";
 import { RouteNames } from "../../../res/navigation/routenames";
 import HomerSearchBar from "../../../res/components/HomerSearchBar";
 import { reset } from "../../../res/navigation/rootNavigation";
+import { useChatRooms } from "../../hooks/useChatRooms";
+import useStore from "../../zustand/store";
+import {
+  testRealmConnection,
+  checkRoomExists,
+  getAllRooms,
+  checkOneOnOneRoomExists,
+} from "../../realm/chatRoomUtils";
+import { useRealm } from "@realm/react";
 
+// Example usage in your component:
 const ContactScreen = ({ navigation }: any) => {
+  const realm = useRealm();
   const theme = useContext(ThemeContext);
   const [contacts, setContacts] = useState<any>([]);
+  const { user } = useStore();
+  const userId = user?._id; // Get this from your auth state
+  const {
+    chatRooms,
+    loading,
+    error,
+    createOneOnOneRoom,
+    createGroupRoom,
+    updateMessage,
+    updateUnread,
+  } = useChatRooms(realm, userId);
 
   useEffect(() => {
     _getContactList();
-  }, []);
+
+    // Debug: Check current rooms in database
+    if (realm) {
+      getAllRooms(realm);
+    }
+  }, [realm]);
 
   const _getContactList = async () => {
     if (isAndroid) {
@@ -115,42 +142,6 @@ const ContactScreen = ({ navigation }: any) => {
     }
   };
 
-  const _createRoom = async (userDetails: any) => {
-    const param = {
-      participantId: userDetails?._id, // Required
-    };
-
-    try {
-      const response = await NetworkManager.networkManagerInstance?.post(
-        CREATE_ROOM,
-        param,
-        true
-      );
-      Logger.log("create room response", response);
-      if (response != undefined) {
-        if (response?.code == 201) {
-          navigation.replace(RouteNames.chatmessages, {
-            chat_encryptedId: response?.data?.chat_encryptedId,
-            roomId: response?.data?.uniqueId,
-            participantDetails: userDetails,
-            userId: response?.data?.created_by,
-          });
-        } else {
-          navigation.replace(RouteNames.chatmessages, {
-            chat_encryptedId: response?.data?.chat_encryptedId,
-            roomId: response?.data?.roomId,
-            participantDetails: userDetails,
-            userId: response?.data?.created_by,
-          });
-
-          //Utility.sharedInstance.showToast(response?.message);
-        }
-      }
-    } catch (error) {
-      Logger.log("error", error);
-    }
-  };
-
   const _checkUser = async (item: any) => {
     const params = {
       countryCode: item?.countryCode?.split("+")[1],
@@ -165,7 +156,8 @@ const ContactScreen = ({ navigation }: any) => {
       Logger.log("check user res", res);
       if (res != undefined) {
         if (res?.userExists) {
-          _createRoom(res?.userDetails);
+          handleContactPress(res?.userDetails);
+          //_createRoom(res?.userDetails);
         } else {
           Alert.alert(
             "Invite to Siren",
@@ -228,6 +220,103 @@ const ContactScreen = ({ navigation }: any) => {
       setContacts(filteredContacts);
     }
   };
+
+  // Example: Create a one-on-one chat room when user taps on a contact
+  const handleContactPress = async (contact: any) => {
+    Logger.log("contact", contact);
+
+    if (!contact._id) {
+      Logger.log("Error: Contact has no _id");
+      return;
+    }
+
+    if (!userId) {
+      Logger.log("Error: Current user has no _id");
+      return;
+    }
+
+    const participantDetails = {
+      _id: contact._id,
+      name: contact.name,
+      countryCode: contact.countryCode,
+      phoneNumber: contact.phoneNumber,
+      onlineStatus: contact.onlineStatus, // Default to true
+      isDelete: false,
+      image: contact.image || "",
+    };
+
+    Logger.log("participantDetails", participantDetails);
+    Logger.log("userId", userId);
+
+    try {
+      // First, check if a room already exists between these users
+      const existingRoom = checkOneOnOneRoomExists(realm, userId, contact._id);
+
+      if (existingRoom) {
+        Logger.log("Using existing room:", existingRoom._id);
+        // Navigate to existing chat room
+        navigation.replace(RouteNames.chatmessages, {
+          userId: existingRoom?.userId,
+          roomDetails: existingRoom?.roomDetails,
+          participantList: existingRoom?.roomDetails?.participant_list,
+          participantDetails: {
+            ...existingRoom?.roomDetails?.participant_list[0]
+              .participant_details,
+            isBlocked: existingRoom?.roomDetails?.participant_list[0].isBlocked,
+          },
+        });
+        return;
+      }
+
+      // If no existing room, create a new one
+      Logger.log("No existing room found, creating new one...");
+      const room = await createOneOnOneRoom(realm, participantDetails);
+      Logger.log("room result:", room);
+
+      if (room) {
+        // Navigate to chat screen
+        navigation.replace(RouteNames.chatmessages, {
+          userId: room?.userId,
+          roomDetails: room?.roomDetails,
+          participantList: room?.roomDetails?.participant_list,
+          participantDetails: {
+            ...room?.roomDetails?.participant_list[0].participant_details,
+            isBlocked: room?.roomDetails?.participant_list[0].isBlocked,
+          },
+        });
+        console.log("Created chat room:", room._id);
+      } else {
+        Logger.log("Room creation failed - room is null/undefined");
+      }
+    } catch (error) {
+      Logger.log("Error in handleContactPress:", error);
+      // You might want to show a user-friendly error message here
+    }
+  };
+
+  // Example: Update message when new message arrives
+  const handleNewMessage = async (
+    roomId: string,
+    message: string,
+    senderId: string,
+    senderName: string
+  ) => {
+    await updateMessage(realm, roomId, {
+      lastMessageTime: Math.floor(Date.now() / 1000),
+      senderId: senderId,
+      message: message,
+      messageType: "text",
+      unRead_count: 1,
+      senderName: senderName,
+      actionName: "",
+    });
+  };
+
+  // Example: Mark messages as read
+  const handleMarkAsRead = async (roomId: string) => {
+    await updateUnread(realm, roomId, 0);
+  };
+
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
       <TouchableOpacity

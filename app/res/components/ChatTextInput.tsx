@@ -1,14 +1,18 @@
 import { Platform, StyleSheet, Text, View } from "react-native";
 import React, { useContext, useState } from "react";
 import { AppView, ImagePickerBottomSheet } from "./commonComponents";
-import { isAndroid, Logger, phoneWidth } from "../Helper";
+import { formatTime, isAndroid, Logger, phoneWidth } from "../Helper";
 import { TextInput } from "react-native";
 import { TouchableOpacity } from "react-native";
 import Paperclip from "../assets/svg/paperclip.svg";
 import Camera from "../assets/svg/chatcamera.svg";
 import Send from "../assets/svg/send.svg";
+import Record from "../assets/svg/record.svg";
 import { ThemeContext } from "../Theme/ThemeContext";
 import ImageCropPicker from "react-native-image-crop-picker";
+import Utility from "../../src/utils/Utility";
+import { requestAudioPermission } from "../../src/utils/permissionHandler";
+import { startRecording, stopRecording } from "../../src/utils/audioUtils";
 
 const ChatTextInput = (props: any) => {
   const {
@@ -17,12 +21,15 @@ const ChatTextInput = (props: any) => {
     handleImagePicked,
     handleDocumentPicked,
     onFocus,
+    onStopRecording,
     activeOpacity,
   } = props;
   const [inputText, setInputText] = useState("");
   const [showAttachmentPicker, setShowAttachmentPicker] = useState(false);
   const theme = useContext(ThemeContext);
-
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordTime, setRecordTime] = useState(0);
+  const [audioPath, setAudioPath] = useState("");
   const sendMe = () => {
     sendMessage(inputText);
     setInputText("");
@@ -37,11 +44,28 @@ const ChatTextInput = (props: any) => {
         Logger.log("result", result);
         handleImagePicked?.(result);
       }
-    } catch (error) {
-      // Handle cancellation or error
-    }
+    } catch (error) {}
     setShowAttachmentPicker(false);
   };
+
+  const _startRecording = async () => {
+    setIsRecording(true);
+    const path = await startRecording((pos: any) => {
+      setRecordTime(pos); // update state every tick
+    });
+    setAudioPath(path!);
+  };
+
+  const _stopRecording = async () => {
+    if (isRecording) {
+      const res = await stopRecording();
+      Logger.log("resssss", res);
+      setIsRecording(false);
+      setRecordTime(0);
+      onStopRecording?.(audioPath);
+    }
+  };
+
   const bottomMargin = isAndroid ? (Platform.Version >= "35" ? 30 : 0) : 30;
   return (
     <AppView
@@ -56,10 +80,15 @@ const ChatTextInput = (props: any) => {
     >
       <AppView isRow style={styles.inputContainer}>
         <TextInput
+          caretHidden={isRecording}
           cursorColor={theme.themeColor}
           placeholderTextColor={theme.color89}
           style={styles.input}
-          placeholder="Type something"
+          placeholder={
+            isRecording
+              ? `Recording ${formatTime(recordTime)}`
+              : "Type something"
+          }
           value={inputText}
           onFocus={onFocus}
           onChangeText={setInputText}
@@ -80,14 +109,29 @@ const ChatTextInput = (props: any) => {
           <Camera />
         </TouchableOpacity>
       </AppView>
-
-      <TouchableOpacity
-        disabled={inputText == "" ? true : false}
-        style={[styles.sendButton, { backgroundColor: theme.themeColor }]}
-        onPress={sendMe}
-      >
-        <Send />
-      </TouchableOpacity>
+      {inputText == "" ? (
+        <TouchableOpacity
+          style={[styles.recordButton, { backgroundColor: theme.themeColor }]}
+          onPressIn={() => {
+            if (isAndroid) {
+              requestAudioPermission();
+            }
+            Utility.sharedInstance.showToast("Hold to record, release to send");
+          }}
+          delayLongPress={500}
+          onLongPress={_startRecording}
+          onPressOut={_stopRecording}
+        >
+          <Record width={26} height={26} />
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity
+          style={[styles.sendButton, { backgroundColor: theme.themeColor }]}
+          onPress={sendMe}
+        >
+          <Send />
+        </TouchableOpacity>
+      )}
       <ImagePickerBottomSheet
         type="chat"
         isDocument
@@ -124,6 +168,12 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   sendButton: {
+    padding: 7,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  recordButton: {
     padding: 7,
     borderRadius: 8,
     alignItems: "center",

@@ -49,6 +49,8 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
       ? "Video"
       : messageType == "documents"
       ? "Document"
+      : messageType == "audios"
+      ? "Audio"
       : messageType == "left" ||
         messageType == "added" ||
         messageType == "removed"
