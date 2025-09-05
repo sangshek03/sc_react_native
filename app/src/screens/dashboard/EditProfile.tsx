@@ -20,6 +20,8 @@ import {
   AppSafeArea,
   AppText,
   AppView,
+  AuthHeader,
+  CommonHeader,
   ImagePickerBottomSheet,
 } from "../../../res/components/commonComponents";
 import FlowerMask from "../../../res/components/FlowerMask";
@@ -136,16 +138,8 @@ const EditProfile = ({ navigation }: any) => {
 
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-      <AppText
-        style={{
-          ...apptheme.h18,
-          color: theme.primaryBlack,
-          textAlign: "center",
-          marginTop: 20,
-        }}
-      >
-        {t("editprofile")}
-      </AppText>
+        <CommonHeader title={"editprofile"}></CommonHeader>       
+
       <KeyboardAwareScrollView>
         <TouchableOpacity
           onPress={() => setIsImagePickerVisible(true)}

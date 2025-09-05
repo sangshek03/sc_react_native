@@ -1,5 +1,5 @@
 import React, { useContext, useState } from "react";
-import { ActivityIndicator, StyleSheet, TouchableOpacity } from "react-native";
+import { ActivityIndicator, Alert, StyleSheet, TouchableOpacity } from "react-native";
 import {
   AppView,
   AppText,
@@ -25,6 +25,8 @@ import Delivered from "../assets/svg/delivered.svg";
 import DocumentMessage from "./DocumentMessage";
 import AudioMessage from "./AudioMessage";
 import { AudioPlayerProvider } from "./AudioPlayerProvider";
+import Clipboard from "@react-native-clipboard/clipboard";
+
 interface Message {
   senderId: string;
   message: string;
@@ -172,6 +174,10 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   const theme = useContext(ThemeContext);
   const { user } = useStore();
   const [fullscreen, setFullscreen] = useState(false);
+  const copyToClipboard = (message:string) => {
+    Clipboard.setString(message);
+    // Utility.sharedInstance.showToast('Message Copied!')
+ };
   const [currentPlayingId, setCurrentPlayingId] = useState<string | null>(null);
   const [positions, setPositions] = useState<{ [id: string]: number }>({});
 
@@ -426,6 +432,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   : styles.receivedMessage),
               }}
             >
+             {/* <TouchableOpacity onLongPress={()=>{copyToClipboard(chatMessage.toString())}}> */}
               <AppText
                 style={{
                   ...apptheme.h15,
@@ -436,6 +443,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               >
                 {chatMessage.toString()}
               </AppText>
+              {/* </TouchableOpacity> */}
             </AppView>
           )}
         </>

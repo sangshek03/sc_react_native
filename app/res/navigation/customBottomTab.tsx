@@ -1,6 +1,6 @@
 // CustomBottomTabs.js
 import React, { useContext } from "react";
-import { View, TouchableOpacity, Text, StyleSheet } from "react-native";
+import { View, TouchableOpacity, Text, StyleSheet, Dimensions, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import HomeActive from "../assets/svg/homeactive.svg";
 import HomeInactive from "../assets/svg/homeinactive.svg";
@@ -10,19 +10,22 @@ import SettingActive from "../assets/svg/settingactive.svg";
 import SettingInactive from "../assets/svg/settinginactive.svg";
 import UserActive from "../assets/svg/useractive.svg";
 import UserInactive from "../assets/svg/userinactive.svg";
-import { POPPINS_REGULAR } from "../assets/fonts/fonts";
+import { POPPINS_MEDIUM, POPPINS_REGULAR, POPPINS_SEMIBOLD } from "../assets/fonts/fonts";
 import { isAndroid } from "../Helper";
 import useStore from "../../src/zustand/store";
 import { AppView } from "../components/commonComponents";
 import { RouteNames } from "./routenames";
 import { ThemeContext } from "../Theme/ThemeContext";
 import ChatBox from "../assets/svg/chatbox.svg";
+import { homeIcon, planIcon, settingIcon, userIcon } from "../assets/Assets";
 const tabs = [
   { name: "Home", icon: "home-outline" },
   { name: "Offers", icon: "pricetag-outline" },
   { name: "Settings", icon: "settings-outline" },
   { name: "Profile", icon: "person-outline" },
 ];
+
+const screenWidth = Dimensions.get("window").width;
 
 const CustomBottomTabs = ({ state, descriptors, navigation }: any) => {
   const insets = useSafeAreaInsets();
@@ -46,38 +49,61 @@ const CustomBottomTabs = ({ state, descriptors, navigation }: any) => {
           return (
             <TouchableOpacity
               key={label}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              // hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               onPress={onPress}
               style={styles.tabButton}
               activeOpacity={0.8}
+
             >
-              <View style={isFocused ? styles.activeTab : styles.inactiveTab}>
-                {index == 0 ? (
-                  isFocused ? (
-                    <HomeActive style={{ marginTop: 6 }} />
-                  ) : (
-                    <HomeInactive style={{}} />
-                  )
-                ) : index == 1 ? (
-                  isFocused ? (
-                    <PlanActive style={{ marginTop: 6 }} />
-                  ) : (
-                    <PlanInactive style={{}} />
-                  )
-                ) : index == 2 ? (
-                  isFocused ? (
-                    <SettingActive style={{ marginTop: 6 }} />
-                  ) : (
-                    <SettingInactive style={{}} />
-                  )
-                ) : index == 3 ? (
-                  isFocused ? (
-                    <UserActive style={{ marginTop: 6 }} />
-                  ) : (
-                    <UserInactive style={{}} />
-                  )
-                ) : null}
-                {isFocused && <Text style={styles.tabText}>{label}</Text>}
+              <View style={{
+                width: screenWidth / 4, alignItems: "center",
+                justifyContent: "center",
+              }}>
+                {/*  <HomeActive/> */}
+                <View style={isFocused ? styles.activeTab : styles.inactiveTab}>
+                  {index == 0 ? (
+                    isFocused ? (
+                      <Image
+                        source={homeIcon}
+                        resizeMode="contain"
+                      />
+                    ) : (
+                      <HomeInactive />
+                    )
+                  ) : index == 1 ? (
+                    isFocused ? (
+                      <Image
+                      source={planIcon}
+                      resizeMode="contain"
+                    />
+                      // <PlanActive />
+                    ) : (
+                      <PlanInactive />
+                    )
+                  ) : index == 2 ? (
+                    isFocused ? (
+                      <Image
+                      source={settingIcon}
+                      resizeMode="contain"
+                    />
+                      // <SettingActive />
+                    ) : (
+                      <SettingInactive />
+                    )
+                  ) : index == 3 ? (
+                    isFocused ? (
+                      <Image
+                      source={userIcon}
+                      resizeMode="contain"
+                    />
+                      // <UserActive />
+                    ) : (
+                      <UserInactive />
+                    )
+                  ) : null}
+
+                </View>
+                <Text style={isFocused ? styles.activeTabText : styles.inactiveTab}>{label}</Text>
               </View>
             </TouchableOpacity>
           );
@@ -104,33 +130,48 @@ const styles = StyleSheet.create({
   },
   activeTab: {
     //flexDirection: "row",
-    backgroundColor: "#6C4AB6",
+    backgroundColor: "#E9DFFF",
     //padding: 10,
-    height: 55,
-    width: 60,
+    height: 32,
+    width: 66,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 6,
+    borderRadius: 16,
+
   },
   inactiveTab: {
-    padding: 8,
+    padding: 5,
+    height: 30,
     alignItems: "center",
-  },
-  tabText: {
-    color: "#FFFFFF",
-    //marginLeft: 6,
-    fontSize: 14,
+    justifyContent: "center",
 
-    fontFamily: POPPINS_REGULAR,
   },
-  chatBox: {
+  activeTabText: {
+    color: "#000000",
+    //marginLeft: 6,
+    fontSize: 15,
+    textAlign: "center",
+    justifyContent: "center",
+    alignSelf: 'center',
+    fontFamily: POPPINS_SEMIBOLD,
+  },
+  inActiveTabText: {
+    color: "#000000",
+    //marginLeft: 6,
+    fontSize: 15,
+    textAlign: "center",
+    justifyContent: "center",
+    alignSelf: 'center',
+    fontFamily: POPPINS_SEMIBOLD,
+  },
+  /*chatBox: {
     width: 50,
     height: 50,
     borderRadius: 100,
 
     justifyContent: "center",
     alignItems: "center",
-  },
+  },*/
 });
 
 export default CustomBottomTabs;

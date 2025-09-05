@@ -1,66 +1,41 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { Socket } from "socket.io-client";
 import {
   StyleSheet,
-  TextInput,
   TouchableOpacity,
-  Image,
-  Alert,
   ImageBackground,
   FlatList,
 } from "react-native";
 import {
   AppList,
   AppSafeArea,
-  AppText,
   AppView,
-  AppIcon,
-  ImagePickerBottomSheet,
-  AppImage,
-  AppFastImage,
 } from "../../../res/components/commonComponents";
 import RenderMessages from "../../../res/components/RenderMessages";
 import ChatHeader from "../../../res/components/ChatHeader";
-import { apptheme } from "../../../res/Theme/theme";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useHeaderHeight } from "@react-navigation/elements";
 import {
-  attatchmentIcon,
-  downlaodIcon,
   homeBG,
 } from "../../../res/assets/Assets";
 import Utility, {
   addQueryParamsToUrl,
   decrypt,
-  decryptChatKey,
-  decryptMessageWithChatKey,
-  deriveAesKey,
   encrypt,
-  encryptChatMessage,
-  encryptMessageWithChatKey,
   MasterDecrypt,
 } from "../../utils/Utility";
 import {
-  isAndroid,
-  isIOS,
   Logger,
   phoeHeight,
   phoneWidth,
 } from "../../../res/Helper";
-import Paperclip from "../../../res/assets/svg/paperclip.svg";
-import Camera from "../../../res/assets/svg/chatcamera.svg";
-import Send from "../../../res/assets/svg/send.svg";
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
-import SingleTick from "../../../res/assets/svg/singletick.svg";
-import DoubleTick from "../../../res/assets/svg/doubletick.svg";
 import { DocumentPickerResponse } from "@react-native-documents/picker";
 import ChatTextInput from "../../../res/components/ChatTextInput";
 import { disconnectSocket, initSocket } from "../../utils/socket";
 import {
-  ASSET_URL,
   BLOCK_UNBLOCK,
   CHAT_MESSAGES,
-  CREATE_ROOM,
   PARTICIPANT_LIST,
   ROOM_DETAILS,
   SOCKET_URL,
@@ -76,6 +51,8 @@ import { reset } from "../../../res/navigation/rootNavigation";
 import { RouteNames } from "../../../res/navigation/routenames";
 import MultiMediaPreview from "../MediaPreview";
 import { useMultiMediaUpload } from "../../../res/hooks/useMultiMediaUpload";
+import { ChatSelectionHeader } from "../../../res/components/ChatSelectionHeader";
+import Clipboard from "@react-native-clipboard/clipboard";
 import { useRealm } from "@realm/react";
 import {
   saveIncomingMessage,
@@ -166,6 +143,9 @@ const ChatMessages = ({ route, navigation }: any) => {
   const [selectedMedia, setSelectedMedia] = useState<any>();
   const [userBlocked, setUserBlocked] = useState(false);
   const [userDetails, setUserDetails] = useState<any>();
+  const [showChatSelectionHeader, setChatSelectionHeader] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
   const roomActiveUsers = useRef<any>([]);
   useEffect(() => {
     if (isConnected && pendingMessagesRef.current.length > 0) {
@@ -879,19 +859,121 @@ const ChatMessages = ({ route, navigation }: any) => {
     }
   };
 
+
+  const toggleSelect = (message: string) => {
+    setSelectedIds((prevSelected) => {
+      let updatedSelected;
+      if (prevSelected.includes(message)) {
+        updatedSelected = prevSelected.filter((msgId) => msgId !== message);
+      } else {
+        updatedSelected = [...prevSelected, message];
+      }
+
+      // update text-type check immediately
+      selectedMesageTextType(updatedSelected);
+
+      setChatSelectionHeader(updatedSelected.length > 0);
+
+      return updatedSelected;
+    });
+  };
+
+  const handleLongPress = (message: string) => {
+    if (selectedIds.length === 0) {
+      setSelectedIds(() => {
+        const updated = [message];
+        selectedMesageTextType(updated);
+        setChatSelectionHeader(true);
+        return updated;
+      });
+    }
+  };
+
+  const clearSelection = () => {
+    setSelectedIds([]);
+    setChatSelectionHeader(false);
+  };
+
+  const selectedMesageTextType = (updatedSelected: string[]) => {
+    const textMessage = messages.filter((m) =>
+      updatedSelected.includes(
+        m.type === "message" && m.message.messageType === "text"
+          ? m.message.message
+          : ""
+      )
+    );
+    setSelectedMessageAreText(textMessage.length === updatedSelected.length);
+  };
+
+
+  const deleteSelected = () => {
+    setMessages(messages.filter((m) => !selectedIds.includes(m.type === 'message' ? m.message.message : '')));
+    clearSelection();
+    setChatSelectionHeader(false);
+  };
+
+  const copySelectedMessage = () =>{
+    if(!checkSelectMessageAreText){
+      Utility.sharedInstance.showToast("Multiple message type can't be copied!")
+      return
+    }
+    const textMessage = messages.filter((m)=> selectedIds.includes(m.type === 'message' && m.message.messageType === 'text' ? m.message.message : ''))
+    const message =  textMessage.map(msg => msg.type === 'message' ? decrypt(msg.message.message,chatKey) : '').join("\n\n");
+    copyToClipboard(message);
+    clearSelection();
+    setChatSelectionHeader(false);
+
+  }
+
+  const [checkSelectMessageAreText, setSelectedMessageAreText] = useState(false);
+
+  const forwordSelectedMessage =()=>{
+    const selectedMessage = messages.filter((m)=> selectedIds.includes(m.type === 'message' && m.message.messageType === 'text' ? m.message.message : ''))
+    clearSelection();
+    setChatSelectionHeader(false);
+  }
+
+
+
+  const copyToClipboard = (message:string) => {
+    Clipboard.setString(message);
+     Utility.sharedInstance.showToast('Message Copied!')
+ };
+
+
   const renderMessage = ({
     item,
   }: {
     item: { type: "message"; message: Message } | { type: "date"; _id: string };
   }) => (
-    <RenderMessages
-      isGroup={isGroup}
-      item={item}
-      chatKey={chatKey}
-      isConnected={isConnected}
-      onPressMedia={onPressMedia}
-    />
+    <TouchableOpacity
+      onLongPress={() => {
+        //  Alert.alert('okay');
+        handleLongPress(item.type === 'message' && item.message.message ? item.message.message : '');
+        // setChatSelectionHeader(true)
+      }
+      }
+      onPress={() => {
+        if(selectedIds.length !== 0){
+        toggleSelect(item.type === 'message' && item.message.message ? item.message.message : '')
+        }else{
+          setChatSelectionHeader(false);
+        }
+      }}
+      style={{ backgroundColor: showChatSelectionHeader && selectedIds.includes(item.type === 'message' && item.message.message ? item.message.message : "") ? "#F4EFFF" : 'transparent' }}
+    >
+      <RenderMessages
+        isGroup={isGroup}
+        item={item}
+        chatKey={chatKey}
+        isConnected={isConnected}
+        onPressMedia={onPressMedia}
+      />
+    </TouchableOpacity>
   );
+
+
+
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
       <ImageBackground
@@ -903,7 +985,8 @@ const ChatMessages = ({ route, navigation }: any) => {
           right: 0,
         }}
       >
-        <ChatHeader
+
+        {!showChatSelectionHeader ? <ChatHeader
           navigation={navigation}
           groupId={roomId}
           onPressBlock={() => _blockUser(isBlocked)}
@@ -918,6 +1001,15 @@ const ChatMessages = ({ route, navigation }: any) => {
           profileImage={isGroup ? groupImage : image}
           isGroup={isGroup}
         />
+        :
+        <ChatSelectionHeader
+          onPressBack={() => setChatSelectionHeader(false)}
+          onPressDeleteChat={() => deleteSelected()}
+          isCopyVisible={checkSelectMessageAreText}
+          onPressCopyChat={()=>copySelectedMessage()}
+          onPressforwordChat={()=>forwordSelectedMessage()}
+          />}
+
         <KeyboardAvoidingView
           behavior="padding"
           keyboardVerticalOffset={headerHeight}
@@ -933,7 +1025,9 @@ const ChatMessages = ({ route, navigation }: any) => {
               inverted
             />
           </AppView>
+
           {isBlocked || userBlocked ? null : (
+
             <ChatTextInput
               sendMessage={sendMessage}
               handleImagePickedVideo={handleImagePickedVideo}
@@ -942,6 +1036,7 @@ const ChatMessages = ({ route, navigation }: any) => {
               onStopRecording={onStopRecording}
             />
           )}
+
         </KeyboardAvoidingView>
       </ImageBackground>
       <MultiMediaPreview
@@ -958,7 +1053,9 @@ const ChatMessages = ({ route, navigation }: any) => {
         isChatMessage={showSendButton}
         type={fileType || ""}
       />
+
     </AppSafeArea>
+
   );
 };
 
@@ -971,7 +1068,7 @@ const styles = StyleSheet.create({
   },
   messagesContainer: {
     //flex: isIOS ? 0.9 : 1,
-    flex: 0.9,
+    flex: 0.99,
     padding: 10,
   },
   contentContainer: {

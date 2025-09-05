@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   TextInput,
   TouchableOpacity,
   Pressable,
+  TouchableWithoutFeedback,
 } from "react-native";
 import Skeleton from "react-native-reanimated-skeleton";
 import {
@@ -51,6 +52,8 @@ import Feed from "./Feed";
 import ChatBox from "../../../res/assets/svg/chatbox.svg";
 import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import Line from "../../../res/assets/svg/Line.svg";
+
 const HomeScreen: React.FC = ({ navigation }: any) => {
   //const navigation = useNavigation();
   const {
@@ -71,6 +74,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
   const [searchText, setSearchText] = React.useState("");
   const { isForeground } = useAppVisibility();
+  const [showMenuPopup, setMenuPopUp] = useState(false);
   const [unreadNotificationCount, setUnreadNotificationCount] =
     React.useState(0);
   useFocusEffect(
@@ -111,7 +115,9 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
   };
 
   return (
-    <AppView style={{ flex: 1, backgroundColor: theme.white }}>
+
+    <TouchableWithoutFeedback style={{ flex: 1, backgroundColor: theme.white }}
+    onPress={()=>setMenuPopUp(false)}>
       <ImageBackground
         source={homeBG}
         style={{
@@ -121,6 +127,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           right: 0,
         }}
       >
+        
         <AppView
           isRow
           style={{
@@ -170,7 +177,15 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
                   </AppView>
                 ))}
             </TouchableOpacity>
-            {tabIndex == 1 && (
+            <Pressable
+              style={{}}
+              onPress={() => {
+                 setMenuPopUp(!showMenuPopup);
+              }}
+            >
+              <ThreeDot style={{ marginLeft: 10 }} />
+            </Pressable>
+            {/* {tabIndex == 1 && (
               <Tooltip
                 isVisible={toolTipVisible}
                 contentStyle={{ width: 156, borderRadius: 5 }}
@@ -196,8 +211,9 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
                   <ThreeDot style={{ marginLeft: 10 }} />
                 </Pressable>
               </Tooltip>
-            )}
+            )} */}
           </AppView>
+
         </AppView>
         <HomerSearchBar
           onChangeText={(text: string) => {
@@ -205,17 +221,65 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
             debouncedSearch(text);
           }}
         />
-        <CustomTopTabView
+        {/* <CustomTopTabView
           navigation={navigation}
           chatData={allchat}
           searchValue={searchText}
-        />
+        /> */}
+
+
+        <ChatListScreen tabIndex={0}
+          navigation={navigation} />
+
+       {!showMenuPopup ? null : <AppView style={styles.menuContainer}>
+          <TouchableOpacity onPress={()=>{
+              setMenuPopUp(false);
+              navigation.navigate(RouteNames.createGroup)
+            }}>
+          <View>
+          <AppText style={{ marginLeft:10, marginBottom: 10,marginTop:10 }}>Create New Group</AppText>
+          <Line style={{width:140,alignSelf:'center',right:10}} />
+          </View>
+          </TouchableOpacity>
+          
+          <TouchableOpacity onPress={()=>{
+            setMenuPopUp(false);
+            navigation.navigate(RouteNames.plan)
+          }
+            }>
+              <View>
+          <AppText style={{marginLeft:10,  marginBottom: 10,marginTop:10}}>Plan</AppText>
+          <Line style={{right:10,width:140,alignSelf:'center'}} />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={()=>{
+            setMenuPopUp(false);
+            navigation.navigate(RouteNames.setting)
+            }}>
+              <View>
+          <AppText style={{marginLeft:10,  marginBottom: 10,marginTop:10 }}>Setting</AppText>
+          <Line style={{alignSelf:'center',right:85,width:140}} />
+
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={()=>{
+            setMenuPopUp(false);
+            navigation.navigate(RouteNames.profile)
+            }}>
+          <AppText style={{marginLeft:10,  marginBottom: 10,marginTop:10  }}>Profile</AppText>
+          
+          </TouchableOpacity>
+          
+        </AppView>
+}
 
         {user && user?.loginKey == 2 ? null : (
           <AppView
             style={{
               position: "absolute",
-              bottom: useBottomTabBarHeight() + 80,
+              bottom: 20,
               right: 20,
               //left: 0,
               justifyContent: "center",
@@ -267,7 +331,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           }
         />
       </ImageBackground>
-    </AppView>
+    </TouchableWithoutFeedback>
   );
 };
 
@@ -289,6 +353,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  menuContainer: {
+    position: 'absolute',
+    // height: 200,
+    width: 160,
+    backgroundColor: 'white',
+    alignItems:'flex-start',
+    right: 15,
+    top: 70,
+    padding:10,
+    borderRadius: 16,
+    shadowColor: 'black',
+    shadowRadius: 16,
+    shadowOpacity: 0.1,
+    shadowOffset: { height: 10, width: 10 },
+    elevation: 16
+  }
 });
 
 export default HomeScreen;

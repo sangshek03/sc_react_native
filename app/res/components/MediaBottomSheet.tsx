@@ -1,0 +1,221 @@
+import React, { useRef,useEffect } from "react";
+import { View, StyleSheet, Animated} from "react-native";
+import MediaOption from "./MediaOptions"
+import { cameraIcon, documentIcon, galleryIcon } from "../assets/Assets";
+import { DocumentPickerResponse, pick, types } from "@react-native-documents/picker";
+import ImageCropPicker, {
+  Image as PickerImage,
+} from "react-native-image-crop-picker";
+import { Logger } from "../Helper";
+import { TouchableOpacity } from "@gorhom/bottom-sheet";
+
+
+
+interface MediaPickerBottomSheetProps {
+  visible: boolean;
+  onClose: () => void;
+  type?: string;
+  isDocument?: boolean;
+  isKeyboardOpen?: boolean;
+  onImagePicked?: (result: PickerImage) => void;
+  onImagePickedVideo?: (result: DocumentPickerResponse[]) => void;
+  onDocumentPicked?: (result: DocumentPickerResponse[]) => void;
+  bottomHeight:number
+}
+
+const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({ 
+  visible,
+   onClose,
+    type,
+     isDocument, 
+     isKeyboardOpen = false,
+     onImagePicked,
+     onImagePickedVideo,
+     onDocumentPicked,
+     bottomHeight
+
+    }) => {
+
+  const slideAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      Animated.timing(slideAnim, {
+        toValue: 1,
+        duration: 250,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [visible]);
+
+  const translateY = slideAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [250, 0], // slides from bottom
+  });
+
+  const handleCamera = async () => {
+    try {
+      const result = await ImageCropPicker.openCamera({
+        mediaType: "photo",
+        cropping: true,
+        width: 400,
+        height: 400,
+      });
+      onImagePicked?.(result);
+    } catch (error) {
+      // Handle cancellation or error
+    }
+    onClose();
+  };
+
+  const handleGallery = async () => {
+    try {
+      const result = await ImageCropPicker.openPicker({
+        mediaType: "photo",
+        cropping: true,
+        
+        width: 400,
+        height: 400,
+      });
+      Logger.log("result",result)
+      onImagePicked?.(result);
+    } catch (error) {
+      Logger.log("error",error)
+      // Handle cancellation or error
+    }
+    //onClose();
+  };
+
+  const pickImageVideo = async () => {
+    try {
+      const pickerResult = await pick({
+        allowMultiSelection: true,
+        type: [types.images, types.video],
+        cropping: true,
+      });
+      console.log(pickerResult);
+      onImagePickedVideo?.(pickerResult);
+    } catch (error) {
+      // Handle cancellation or error
+    }
+    onClose();
+  };
+
+  const pickDocument = async () => {
+    try {
+      const pickerResult = await pick({
+        allowMultiSelection: true,
+        type: [
+          types.doc,
+          types.pdf,
+          types.docx,
+          types.xlsx,
+          types.xls,
+          types.csv,
+          types.plainText,
+        ],
+      });
+      console.log(pickerResult);
+      onDocumentPicked?.(pickerResult);
+    } catch (error) {
+      // Handle cancellation or error
+    }
+    onClose();
+  };
+
+
+  // Conditional positioning based on keyboard state
+  const containerStyle = isKeyboardOpen 
+    ? [styles.container, styles.keyboardLayerPosition]
+    : [styles.container, styles.inputTopPosition];
+
+  return (
+      
+    <View style={isKeyboardOpen ? styles.keyboardLayerWrapper : [styles.inputTopWrapper,{bottom: bottomHeight === undefined ? 50 : bottomHeight+5}]}>
+      <TouchableOpacity onPress={()=>onClose()}>
+      <Animated.View
+        style={[
+          containerStyle,
+          { transform: [{ translateY }] },
+          { opacity: slideAnim },
+          
+        ]}
+        pointerEvents={visible ? "auto" : "none"}
+      >      
+        <View style={styles.row}>
+          <MediaOption iconName={galleryIcon} label="Gallery" color="white" onPress={() => pickImageVideo()} />
+          <MediaOption iconName={cameraIcon} label="Camera" color="white" onPress={() => handleCamera()} />
+          <MediaOption iconName={documentIcon} label="Document" color="white" onPress={() => pickDocument()} />
+        </View>
+      </Animated.View>
+      </TouchableOpacity>
+
+    </View>
+    
+
+  );
+
+
+};
+
+const styles = StyleSheet.create({
+  container: {
+     backgroundColor: "rgba(247,247,247)",
+    borderTopWidth: 1,
+    borderTopColor: "#ddd",
+    paddingVertical: 20,
+    borderTopLeftRadius:20,
+    borderTopRightRadius:20,
+    justifyContent:'center',
+  },
+  // When keyboard is open - position on keyboard layer
+  keyboardLayerWrapper: {
+    position:'relative',
+     bottom: 0,
+    left: 0,
+    right: 0,
+    top:10,
+    zIndex: 9999, // Higher z-index to appear above keyboard
+    elevation: 9999, // For Android
+  },
+  keyboardLayerPosition: {
+    // Position above keyboard
+    marginBottom: 0,
+  },
+  // When keyboard is closed - position on top of ChatTextInput
+  inputTopWrapper: {
+    position: 'absolute',
+    //  bottom: 60, // Position above the ChatTextInput
+    left: 0,
+    right: 0,
+    zIndex: 999,
+    elevation: 9999, // For Android
+  },
+  inputTopPosition: {
+    // Position above input
+    marginBottom: 0,
+  },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    // marginBottom: 20,
+  },
+ 
+  iconWrapper: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  
+  
+});
+
+export default MediaBottomSheet;

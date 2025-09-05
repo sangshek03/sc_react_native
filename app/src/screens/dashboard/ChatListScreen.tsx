@@ -33,6 +33,7 @@ import keys from "../../utils/keys";
 import { withImagePreview } from "../../../res/HOC/withImagePreview";
 import { useRealm } from "@realm/react";
 import { useChatRooms } from "../../hooks/useChatRooms";
+import { navigateToScreen } from "../../../res/navigation/rootNavigation";
 
 const ChatListScreen = (props: any) => {
   const { navigation, chatData, searchValue } = props;
@@ -58,14 +59,17 @@ const ChatListScreen = (props: any) => {
     user?._id || ""
   );
 
+  Logger.log("All chat data", allchat);
+
   useFocusEffect(
     React.useCallback(() => {
-      if (searchValue && tabIndex == 0) {
-        _getContactList();
-      } else {
-        tabIndex == 0 && _getUserDetails();
-      }
-    }, [searchValue, tabIndex])
+      // if (searchValue && tabIndex == 0) {
+        // _getContactList();
+      // } else {
+        // tabIndex == 0 &&
+         _getUserDetails();
+      // }
+    }, [])
   );
 
   useEffect(() => {
@@ -108,6 +112,14 @@ const ChatListScreen = (props: any) => {
 
   const _getContactList = async () => {
     try {
+      const response = await NetworkManager.networkManagerInstance?.get(
+        `${ROOMLIST}?isGroup=false&search=${searchValue ?? ""}`,
+        undefined,
+        false
+      );
+      Logger.log("allchat response", response);
+      if (response != undefined) {
+        setAllChat(response?.data?.list);
       if (user?._id && realm) {
         // Load chat rooms from Realm instead of API
         await loadChatRooms(realm);
