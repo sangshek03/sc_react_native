@@ -31,6 +31,7 @@ import {
   SectionListProps,
   ImageBackground,
   StatusBar,
+  Touchable,
 } from "react-native";
 
 import { Controller, Control } from "react-hook-form";
@@ -872,11 +873,13 @@ export const Card: React.FC<CardProps> = ({ children, style }) => {
 };
 interface CommonHeaderProps {
   title: string;
+  isRightButtonVisible: boolean;
   onBackPress?: () => void;
-  
+  onRightPress?: () => void;
+
 }
 
-export const CommonHeader:React.FC<CommonHeaderProps>=({title,onBackPress})=>{
+export const CommonHeader: React.FC<CommonHeaderProps> = ({ title, onBackPress, isRightButtonVisible, onRightPress }) => {
   const navigation = useNavigation();
   const onBack = () => {
     navigation.goBack();
@@ -884,28 +887,42 @@ export const CommonHeader:React.FC<CommonHeaderProps>=({title,onBackPress})=>{
   const theme = useContext(ThemeContext);
 
   return (
-    <AppView isRow style={{marginLeft:10}}>
-    <AppView style={{flex:0.5,justifyContent:'flex-start',alignItems:'flex-start',marginTop:10,marginLeft:10}}> 
-      <TouchableOpacity 
-      onPress={onBackPress || onBack}>
-      <Chatback/>
-      </TouchableOpacity>
-    </AppView>
+    <AppView isRow style={{ marginLeft: 10 }}>
+      <AppView style={{ flex: 0.5, justifyContent: 'flex-start', alignItems: 'flex-start', marginTop: 10, marginLeft: 10 }}>
+        <TouchableOpacity
+          onPress={onBackPress || onBack}>
+          <Chatback />
+        </TouchableOpacity>
+      </AppView>
 
-   <AppText
-    style={{
-      flex:1,
-      ...apptheme.h18,
-      color: theme.primaryBlack,
-      textAlign: "center",
-      marginTop: 20,
-      // marginLeft:15       
-    }}
-  >
-    {t(title)}
-  </AppText>
-  <AppView style={{flex:0.5}}/>
-   </AppView>
+      <AppText
+        style={{
+          flex: 1,
+          ...apptheme.h18,
+          color: theme.primaryBlack,
+          textAlign: "center",
+          marginTop: 20,
+          // marginLeft:15       
+        }}
+      >
+        {t(title)}
+      </AppText>
+      <AppView style={{ flex: isRightButtonVisible ? 0.3 : 0.5 }} />
+      {isRightButtonVisible ?
+        <TouchableOpacity onPress={onRightPress}>
+          <AppText style={{
+            marginRight: 20,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginTop: 20,
+            textAlign: 'center'
+          }}>
+            {t("Clear All")}
+          </AppText>
+        </TouchableOpacity>
+        : null}
+
+    </AppView>
   );
 };
 

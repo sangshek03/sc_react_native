@@ -71,7 +71,7 @@ const ProfileScreen = ({ navigation }: any) => {
       };   
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-        <CommonHeader title={"myprofile"}></CommonHeader>       
+        <CommonHeader title={"myprofile"} isRightButtonVisible={false}></CommonHeader>       
       <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
         <AppView
           style={{
