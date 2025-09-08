@@ -25,7 +25,6 @@ import NotificationIcon from "../../../res/assets/svg/notification.svg";
 import Utility, { addQueryParamsToUrl } from "../../utils/Utility";
 import { NotificationPreview } from "../../../res/components/NotificationPreview/NotificationPreview";
 
-import { PanGestureHandler } from "react-native-gesture-handler";
 import { onDeletedMessages } from "@react-native-firebase/messaging";
 import { POPPINS_SEMIBOLD } from "../../../res/assets/fonts/fonts";
 
@@ -36,7 +35,6 @@ const Notification = () => {
   const [showNotificationDetail, setNotificationDetail] = useState(false);
   const SCREEN_WIDTH = phoneWidth; // already in your code
   const SWIPE_THRESHOLD = -SCREEN_WIDTH * 0.25; // swipe 25% left to delete
-  // const translateX = useSharedValue(0);
   
 
 
@@ -96,9 +94,7 @@ const Notification = () => {
   const _removeSingleNotification = async (item:any) =>{
     try{
       const param = {notId:item._id}
-      Logger.log('Delete param id', param.notId);
       const response = await NetworkManager.networkManagerInstance?.delete(`${addQueryParamsToUrl(USER_HOME_DELETE_NOTIFICATION,param)}`,undefined, true);;
-
       Logger.log("Remove Single Notification", response);
       if(response !== undefined && response.code === 200){
         const newupdatedList  = notificationList.filter((ntf:any) => ntf.id !== item.id);
@@ -111,100 +107,6 @@ const Notification = () => {
   }
 
   const _clearNotificationList = ()=>{setNotificationList([])}
-
-  /*const _renderItem = ({ item }: any) => {
-    return (
-      <TouchableOpacity
-        onPress={() => {
-          setNotificationDetail(true);
-          _readNotification(item);
-        }}
-        style={{
-          flexDirection: "row",
-          paddingVertical: 20,
-          marginHorizontal: 15,
-        }}
-      >
-        {item.image != "" ? (
-          <AppFastImage
-            source={{ uri: `${ASSET_URL}${item?.image}` }}
-            style={{ width: 50, height: 50, borderRadius: 100 }}
-          />
-        ) : (
-          <AppView>
-            <NotificationIcon style={{ width: 50, height: 50 }} />
-          </AppView>
-        )}
-        <AppView
-          style={{
-            marginLeft: 10,
-            flex: 1,
-          }}
-        >
-          <AppText
-            numberOfLines={1}
-            style={{ ...apptheme.h16, color: theme.primaryBlack }}
-          >
-            {item?.title}
-          </AppText>
-          <AppText style={{ ...apptheme.h15_600, marginTop: 5 }}>
-            {item?.des}
-          </AppText>
-        </AppView>
-        <AppText
-          style={{
-            ...apptheme.h14_600,
-
-            color: theme.color89,
-          }}
-        >
-          {new Date(item.sendTime_stamp * 1000).toLocaleString(undefined, {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: true,
-          })}
-        </AppText>
-        {!item.readStatus ? (
-          <AppView
-            style={{
-              width: 8,
-              height: 8,
-              backgroundColor: "red",
-              borderRadius: 100,
-              alignSelf: "flex-end",
-              right: 10,
-            }}
-          />
-        ) : null}
-        {
-          showNotificationDetail ?
-            <NotificationPreview
-              visible={showNotificationDetail}
-              imageUri={item.image}
-              onClose={() => setNotificationDetail(false)} title={item.title} message={item.des}
-            /> : null
-        }
-      </TouchableOpacity>
-    );
-  };*/
-
-  // const onGestureEvent = (event: any) => {
-  //   translateX.value = event.translationX;
-  // };
-
-  // const onEnd = (item:any) => {
-  //   if (translateX.value < SWIPE_THRESHOLD) {
-  //     translateX.value = withTiming(-SCREEN_WIDTH, {}, () => {
-  //       runOnJS(_removeSingleNotification)(item);
-  //     });
-  //   } else {
-  //     translateX.value = withSpring(0);
-  //   }
-  // };
-
-  // const animatedStyle = useAnimatedStyle(() => ({
-  //   transform: [{ translateX: translateX.value }],
-  // }));
 
   const translateX = useRef(new Animated.Value(0)).current;
     const panResponder =  useRef(PanResponder.create({
