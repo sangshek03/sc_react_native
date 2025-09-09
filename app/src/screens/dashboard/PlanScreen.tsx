@@ -83,7 +83,7 @@ const PlanScreen = () => {
 
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-      <CommonHeader title={"Pick Your Plan"}></CommonHeader>
+      <CommonHeader title={"Pick Your Plan"} isRightButtonVisible={false}></CommonHeader>
       <AppView>
         <AppView
           style={{

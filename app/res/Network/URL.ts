@@ -40,3 +40,4 @@ export const UNREAD_NOTIFICATION_COUNT =
 export const SUBSCRIPTION_LIST =
   API_VERSION + SUBSCRIPTION_PATH + "user_sub_list";
 export const USER_HOME_DELETE_NOTIFICATION = API_VERSION + HOME_PATH + "delete_notification";
+export const ENABLE_DISABLE_NOTIFICATION = API_VERSION+AUTH_PATH+'updateNotification';

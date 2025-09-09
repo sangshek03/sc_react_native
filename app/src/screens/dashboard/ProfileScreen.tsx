@@ -53,6 +53,7 @@ const ProfileScreen = ({ navigation }: any) => {
         false
       );
       if (response != undefined) {
+        Logger.log('getProfile detail', response)
         setUser(response?.data);
       }
     } catch (error) {

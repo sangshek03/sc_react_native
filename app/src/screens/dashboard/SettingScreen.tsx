@@ -1,5 +1,5 @@
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import React, { useContext } from "react";
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useContext, useState } from "react";
 import {
   AppSafeArea,
   AppText,
@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { apptheme } from "../../../res/Theme/theme";
 import { Logger, phoneWidth } from "../../../res/Helper";
 import NetworkManager from "../../../res/Network/NetworkManager";
-import { LOGOUT } from "../../../res/Network/URL";
+import { ENABLE_DISABLE_NOTIFICATION, LOGOUT } from "../../../res/Network/URL";
 import { removeData } from "../../utils/storage";
 import { asyncStorageKey } from "../../utils/constant";
 import { RouteNames } from "../../../res/navigation/routenames";
@@ -47,7 +47,9 @@ const menuItems = [
 const SettingScreen = () => {
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
-  const { setInitialRouteName } = useStore();
+  const {setUser ,user, setInitialRouteName } = useStore();
+  const { isNotification} = user || {};
+  const [showNotificationEnableDisable, setNotificationEnableDisable] = useState(isNotification);
 
   const _logout = async () => {
     try {
@@ -68,15 +70,39 @@ const SettingScreen = () => {
       Logger.log("error", error);
     }
   };
+
+  const _notificationEnableDisable = async () =>{
+    try{
+        const param = {
+          isNotification:!showNotificationEnableDisable
+        }
+        Logger.log("ppp",param)
+        const resp = await NetworkManager.networkManagerInstance?.patch(
+          `${ENABLE_DISABLE_NOTIFICATION}`,
+          param,
+          false);
+           Logger.log('Enable Notfication Response', resp);
+       if(resp !== undefined && resp.code === 200){
+        const status = resp.data.isNotification;
+        Logger.log('status', status);
+        setNotificationEnableDisable(!showNotificationEnableDisable);
+        setUser({...resp?.data,isNotification: status || isNotification} );
+       } 
+  
+    }catch (error){
+      Logger.log('Error Notification', error);
+    }
+  }
+
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-      <CommonHeader title={"setting"}></CommonHeader>       
+      <CommonHeader title={"setting"} isRightButtonVisible={false}></CommonHeader>       
 
       <AppView
         isRow
         style={{ marginTop: 20, marginHorizontal: 15, alignItems: "center" }}
       >
-        <AppView isRow style={{ alignItems: "center" }}>
+        <AppView isRow style={{ alignItems: "center"}}>
           <Notification />
 
           <AppText
@@ -89,7 +115,18 @@ const SettingScreen = () => {
             {"Notification"}
           </AppText>
         </AppView>
-        {/* <ON /> */}
+        <TouchableOpacity
+           style={{position:'absolute',right:0}}
+           onPress={()=>{
+            _notificationEnableDisable();
+           }}
+           >
+           <View style={styles.toggleShadow}>
+             <View style={styles.toggleContainer}>
+               { showNotificationEnableDisable ? <ON/> : <OFF/>}
+             </View>
+           </View>
+          </TouchableOpacity>
       </AppView>
       <Line style={{ alignSelf: "center", marginTop: 20 }} />
       {menuItems.map((item, index) => (
@@ -181,5 +218,23 @@ const styles = StyleSheet.create({
     marginVertical: 10,
     marginHorizontal: 15,
     paddingVertical: 10,
+  },
+  toggleShadow: {
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 20,
+    backgroundColor: 'transparent',
+    borderRadius: 20,
+    padding: 2,
+  },
+  toggleContainer: {
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    padding: 0,
   },
 });
