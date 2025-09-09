@@ -138,7 +138,7 @@ const EditProfile = ({ navigation }: any) => {
 
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-        <CommonHeader title={"editprofile"}></CommonHeader>       
+        <CommonHeader title={"editprofile"} isRightButtonVisible={false}></CommonHeader>       
 
       <KeyboardAwareScrollView>
         <TouchableOpacity

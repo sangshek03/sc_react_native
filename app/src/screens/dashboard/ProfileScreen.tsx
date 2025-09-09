@@ -53,6 +53,7 @@ const ProfileScreen = ({ navigation }: any) => {
         false
       );
       if (response != undefined) {
+        Logger.log('getProfile detail', response)
         setUser(response?.data);
       }
     } catch (error) {
@@ -71,7 +72,7 @@ const ProfileScreen = ({ navigation }: any) => {
       };   
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-        <CommonHeader title={"myprofile"}></CommonHeader>       
+        <CommonHeader title={"myprofile"} isRightButtonVisible={false}></CommonHeader>       
       <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
         <AppView
           style={{
