@@ -3,14 +3,14 @@ import Realm from "realm";
 
 // Define seen_details as embedded object
 export class SeenDetail extends Realm.Object {
-  userId!: string;
+  participantId!: string;
   status!: string;
 
   static schema = {
     name: "SeenDetail",
     embedded: true, // means no separate table, lives inside parent
     properties: {
-      userId: "string",
+      participantId: "string",
       status: "string",
     },
   };
@@ -60,13 +60,13 @@ export class Participant extends Realm.Object {
 
 // Message details embedded object
 export class MessageDetails extends Realm.Object {
-  lastMessageTime!: number;
-  senderId!: string;
-  message!: string;
-  messageType!: string;
-  unRead_count!: number;
-  senderName!: string;
-  actionName!: string;
+  lastMessageTime?: any;
+  senderId?: string;
+  message?: string;
+  messageType?: string;
+  unRead_count?: number;
+  senderName?: any;
+  actionName?: any;
 
   static schema = {
     name: "MessageDetails",
@@ -145,6 +145,7 @@ export class Message extends Realm.Object {
   actionDetails?: Realm.Mixed; // can hold any object
   senderDetails?: Realm.Mixed; // can hold any object
   seen_details?: SeenDetail[];
+  isDownloaded?: boolean;
 
   static schema = {
     name: "Message",
@@ -165,6 +166,7 @@ export class Message extends Realm.Object {
       actionDetails: "mixed",
       senderDetails: "mixed",
       seen_details: "SeenDetail[]",
+      isDownloaded: "bool?",
     },
   };
 }

@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
 } from "react-native";
-import React, { useContext, useEffect } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { AppFastImage, AppList, AppText, AppView } from "./commonComponents";
 import Gallery from "../assets/svg/gallery.svg";
 import Document from "../assets/svg/document.svg";
@@ -25,6 +25,8 @@ import Grid from "./Grid";
 import RenderMedia from "./RenderMedia";
 import { RouteNames } from "../navigation/routenames";
 import { navigateToScreen } from "../navigation/rootNavigation";
+import { useRealm } from "@realm/react";
+import { getDownloadedMediaMessages } from "../../src/realm/chatRoomUtils";
 const mediaData = [
   { id: "1", type: "image" },
   { id: "2", type: "image" },
@@ -63,14 +65,36 @@ const ChatMedia = (props: any) => {
 
   const theme = useContext(ThemeContext);
   const { chatMediaList, setChatMediaList, chatKey } = useStore();
+  const realm = useRealm();
+  const [realmMediaList, setRealmMediaList] = useState<any[]>([]);
+
+  // Load media messages from Realm database
+  useEffect(() => {
+    if (roomId && realm) {
+      try {
+        const mediaMessages = getDownloadedMediaMessages(realm, roomId);
+        setRealmMediaList(mediaMessages);
+        Logger.log(
+          `Loaded ${mediaMessages.length} downloaded media messages from Realm for room ${roomId}`
+        );
+      } catch (error) {
+        Logger.log("Error loading media from Realm:", error);
+        setRealmMediaList([]);
+      }
+    }
+  }, [roomId, realm]);
+
+  // Use Realm data if available, otherwise fall back to API data
+  const displayMediaList =
+    realmMediaList.length > 0 ? realmMediaList : chatMediaList;
 
   return (
     <AppView style={styles.container}>
       <TouchableOpacity
-        disabled={chatMediaList?.length > 12 ? false : true}
+        disabled={displayMediaList?.length > 12 ? false : true}
         onPress={() => {
           navigateToScreen(RouteNames.allChatMedia, {
-            chatMediaList: chatMediaList,
+            chatMediaList: displayMediaList,
             isGroup: isGroup,
             name: name,
           });
@@ -86,12 +110,14 @@ const ChatMedia = (props: any) => {
             style={{
               ...apptheme.h14_500,
               color: theme.color89,
-              paddingRight: chatMediaList.length > 12 ? 10 : 0,
+              paddingRight: displayMediaList.length > 12 ? 10 : 0,
             }}
           >
-            {chatMediaList.length > 0 ? chatMediaList.length : ""}
+            {displayMediaList.length > 0 ? displayMediaList.length : ""}
           </AppText>
-          {chatMediaList.length > 12 && <ArrowRight width={20} height={20} />}
+          {displayMediaList.length > 12 && (
+            <ArrowRight width={20} height={20} />
+          )}
         </AppView>
       </TouchableOpacity>
       {isGroup ? (
@@ -106,13 +132,13 @@ const ChatMedia = (props: any) => {
             }}
             style={{}}
           >
-            {chatMediaList.slice(0, 12)?.map((item: any, index: number) => {
+            {displayMediaList.slice(0, 12)?.map((item: any, index: number) => {
               return <RenderMedia item={item} index={index} />;
             })}
           </ScrollView>
         </AppView>
-      ) : chatMediaList.length > 0 ? (
-        <Grid data={chatMediaList} />
+      ) : displayMediaList.length > 0 ? (
+        <Grid data={displayMediaList} />
       ) : (
         <NoMedia />
       )}

@@ -48,17 +48,17 @@ const DocumentPreview: React.FC<Props> = ({ uri, name }) => {
   }, [uri]);
 
   const viewDoc = async (uri: string) => {
-    const localPath = await downloadDocs(uri, name || "");
+    // const localPath = await downloadDocs(uri, name || "");
     const mimeType = getMimeType(name || "");
     viewDocument({
-      uri: `file://${localPath}`,
+      uri: `${uri}`,
       mimeType: mimeType,
-    }).catch((error) =>
+    }).catch((error) => {
       Alert.alert(
         "No App Found",
         "You don't have an app installed to open this file type."
-      )
-    );
+      );
+    });
   };
 
   return (

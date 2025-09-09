@@ -27,6 +27,7 @@ import Notification from "../../../res/assets/svg/notification.svg";
 import OFF from "../../../res/assets/svg/off.svg";
 import ON from "../../../res/assets/svg/on.svg";
 import useStore from "../../zustand/store";
+import { disconnectSocket } from "../../utils/socket";
 const menuItems = [
   {
     title: "Invite a Friend",
@@ -47,7 +48,7 @@ const menuItems = [
 const SettingScreen = () => {
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
-  const { setInitialRouteName } = useStore();
+  const { setInitialRouteName, clearUser } = useStore();
 
   const _logout = async () => {
     try {
@@ -58,9 +59,12 @@ const SettingScreen = () => {
       );
       Logger.log("logout res", res);
       if (res != undefined) {
+        disconnectSocket();
+        clearUser();
         setInitialRouteName(RouteNames.login);
         removeData(asyncStorageKey.access_token);
         removeData(asyncStorageKey.refresh_token);
+        removeData("userData");
         NetworkManager.networkManagerInstance!.token = null;
         reset(RouteNames.auth);
       }
@@ -70,7 +74,7 @@ const SettingScreen = () => {
   };
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-      <CommonHeader title={"setting"}></CommonHeader>       
+      <CommonHeader title={"setting"}></CommonHeader>
 
       <AppView
         isRow

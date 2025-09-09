@@ -40,107 +40,103 @@ export const AudioPlayerProvider = ({
   const [isLocked, setIsLocked] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
 
-  // const bindListener = useCallback((id: string) => {
-  //   try {
-  //     AudioRecorderPlayer.removePlayBackListener();
-  //   } catch {}
-  //   AudioRecorderPlayer.addPlayBackListener((e) => {
-  //     if (!e) return;
-  //     if (e.duration > 0) {
-  //       setDurations((prev) => ({ ...prev, [id]: e.duration }));
-  //       setPositions((prev) => ({ ...prev, [id]: e.currentPosition }));
-  //     }
-  //     if (e.currentPosition >= e.duration) {
-  //       (async () => {
-  //         try {
-  //           await AudioRecorderPlayer.stopPlayer();
-  //         } catch {}
-  //         AudioRecorderPlayer.removePlayBackListener();
-  //         setIsPlaying(false);
-  //         setCurrentId(null);
-  //         setPositions((prev) => ({ ...prev, [id]: 0 }));
-  //       })();
-  //     }
-  //     return;
-  //   });
-  // }, []);
-
   const bindListener = useCallback((id: string) => {
+    try {
+      AudioRecorderPlayer.removePlayBackListener();
+    } catch {}
+
     AudioRecorderPlayer.addPlayBackListener((e) => {
+      if (!e) return;
+
       setDurations((prev) => ({ ...prev, [id]: e.duration }));
       setPositions((prev) => ({ ...prev, [id]: e.currentPosition }));
 
-      if (e.currentPosition >= e.duration) {
-        stop(); // auto stop on finish
+      // Auto stop when audio finishes
+      if (e.currentPosition >= e.duration && e.duration > 0) {
+        (async () => {
+          try {
+            await AudioRecorderPlayer.stopPlayer();
+          } catch {}
+          AudioRecorderPlayer.removePlayBackListener();
+          setIsPlaying(false);
+          setCurrentId(null);
+          setPositions((prev) => ({ ...prev, [id]: 0 }));
+        })();
       }
     });
   }, []);
 
   const play = useCallback(
     async (id: string, path: string) => {
-      Logger.log("currentId", currentId);
+      Logger.log("Playing audio:", id, "Current:", currentId);
       if (isLocked) return;
       setIsLocked(true);
+
       try {
-        // If switching audios
+        // If switching to a different audio, stop current one
         if (currentId && currentId !== id) {
           await AudioRecorderPlayer.stopPlayer();
           AudioRecorderPlayer.removePlayBackListener();
-          // setPositions((prev) => ({ ...prev, [currentId]: 0 }));
-          // setIsPlaying(false);
-          // setCurrentId(null);
+          setIsPlaying(false);
+          setIsPaused(false);
         }
 
-        // Resume same audio
-        // if (currentId === id && !isPlaying) {
-        //   await AudioRecorderPlayer.resumePlayer();
-        //   bindListener(id);
-        //   setIsPlaying(true);
-        //   return;
-        // }
+        // If resuming the same paused audio
         if (currentId === id && isPaused) {
           await AudioRecorderPlayer.resumePlayer();
           setIsPaused(false);
-          bindListener(id);
-          setIsLocked(false);
-          return;
-        }
-        if (currentId === id && positions[id] > 0) {
-          await AudioRecorderPlayer.resumePlayer();
+          setIsPlaying(true);
           bindListener(id);
           setIsLocked(false);
           return;
         }
 
-        // Start fresh
+        // If clicking the same audio that's already playing, pause it
+        if (currentId === id && isPlaying && !isPaused) {
+          await AudioRecorderPlayer.pausePlayer();
+          setIsPaused(true);
+          setIsLocked(false);
+          return;
+        }
+
+        // Start playing new audio or resume from saved position
         setCurrentId(id);
         setIsPaused(false);
+        setIsPlaying(true);
+
         await AudioRecorderPlayer.startPlayer(path);
-        if (positions[id]) {
+
+        // Seek to saved position if exists
+        if (positions[id] && positions[id] > 0) {
           await AudioRecorderPlayer.seekToPlayer(positions[id]);
         }
+
         bindListener(id);
-        setIsPlaying(true);
       } catch (err) {
         console.error("play error", err);
         setIsPlaying(false);
+        setIsPaused(false);
         setCurrentId(null);
       } finally {
         setTimeout(() => setIsLocked(false), 200);
       }
     },
-    [currentId, isPlaying, isPaused, bindListener, isLocked]
+    [currentId, isPlaying, isPaused, positions, bindListener, isLocked]
   );
 
-  const pause = useCallback(async (id: string) => {
-    try {
-      await AudioRecorderPlayer.pausePlayer();
-    } catch (err) {
-      console.log("pause error", err);
-    }
-    setIsPaused(true);
-    //setIsPlaying(false);
-  }, []);
+  const pause = useCallback(
+    async (id: string) => {
+      if (currentId !== id) return;
+
+      try {
+        await AudioRecorderPlayer.pausePlayer();
+        setIsPaused(true);
+      } catch (err) {
+        console.log("pause error", err);
+      }
+    },
+    [currentId]
+  );
 
   const stop = useCallback(
     async (reset = false) => {
@@ -150,9 +146,11 @@ export const AudioPlayerProvider = ({
       try {
         AudioRecorderPlayer.removePlayBackListener();
       } catch {}
-      // if (currentId && reset) {
-      //   setPositions((prev) => ({ ...prev, [currentId]: 0 }));
-      // }
+
+      if (currentId && reset) {
+        setPositions((prev) => ({ ...prev, [currentId]: 0 }));
+      }
+
       setIsPaused(false);
       setIsPlaying(false);
       setCurrentId(null);

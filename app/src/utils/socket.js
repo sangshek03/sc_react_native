@@ -1,6 +1,7 @@
 // socket.js
 import { io } from "socket.io-client";
 import { Logger } from "../../res/Helper";
+import NetworkManager from "../../res/Network/NetworkManager";
 const customParser = require("socket.io-msgpack-parser");
 //import { encode, decode } from "@msgpack/msgpack";
 
@@ -8,14 +9,19 @@ let socket = null;
 
 export const initSocket = (
   url,
+
   options = {
+    auth: {
+      token: NetworkManager.networkManagerInstance.token, // JWT token from login
+    },
     reconnection: true,
     reconnectionAttempts: 5,
     reconnectionDelay: 1000,
     reconnectionDelayMax: 5000,
     timeout: 20000,
     transports: ["websocket"],
-    //parser: customParser,
+
+    parser: customParser,
   }
 ) => {
   Logger.log("Socket url", url);

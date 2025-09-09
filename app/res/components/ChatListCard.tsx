@@ -14,6 +14,7 @@ interface ChatListCardProps {
   name: string;
   lastMessage: string;
   imageUrl: string;
+  groupImage?: string;
   time: number;
   unreadCount: number;
   onPress: () => void;
@@ -25,11 +26,14 @@ interface ChatListCardProps {
   senderName?: string;
 
   isGroup?: boolean;
+  groupName?: string;
 }
 
 const ChatListCard: React.FC<ChatListCardProps> = ({
   name,
   lastMessage,
+  groupName,
+  groupImage,
   imageUrl,
   time,
   unreadCount,
@@ -68,6 +72,7 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
         ? "You"
         : senderName
       : "";
+  Logger.log(" senderId == user?._id", senderId);
   const { showImagePreview } = useImagePreview();
 
   return (
@@ -99,7 +104,7 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
               top: message ? 0 : 12,
             }}
           >
-            {name}
+            {isGroup ? groupName : name}
           </AppText>
           {time && (
             <AppText style={styles.time}>

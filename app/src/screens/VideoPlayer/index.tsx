@@ -9,9 +9,11 @@ import BackIcon from "../../../res/components/assets/svg/circleback.svg";
 export const VideoPlayer = ({
   route,
   navigation,
+  controls,
   paused,
   background,
   fullscreen,
+  onFullscreenPlayerDidDismiss,
 }: any) => {
   const videoRef = useRef(null);
 
@@ -22,8 +24,9 @@ export const VideoPlayer = ({
         style={styles.video}
         fullscreen={fullscreen}
         paused={paused}
+        onFullscreenPlayerDidDismiss={onFullscreenPlayerDidDismiss}
         resizeMode="contain"
-        controls={true} // Adds play, pause, and other controls
+        controls={controls} // Adds play, pause, and other controls
       />
     </View>
   );

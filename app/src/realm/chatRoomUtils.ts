@@ -2,6 +2,8 @@ import Realm from "realm";
 import { realmConfig } from "./realm";
 import { ChatRoom } from "./realmSchema";
 import { Logger } from "../../res/Helper";
+import NetworkManager from "../../res/Network/NetworkManager";
+import { CREATE_ROOM } from "../../res/Network/URL";
 // Types for creating chat rooms
 export interface ParticipantDetailsData {
   _id: string;
@@ -45,6 +47,18 @@ export interface ChatRoomData {
   userId: string;
   roomDetails: RoomDetailsData;
   lastMessageTime: number;
+}
+
+// Unified params to create either one-on-one or group rooms
+export interface CreateRoomParams {
+  realm: any;
+  userId: string;
+  roomId: string;
+  chat_encryptedId: string;
+  isGroup: boolean;
+  groupName?: string;
+  groupImage?: string;
+  participants: ParticipantData[]; // one-on-one uses a single participant here
 }
 
 // Generate a unique room ID
@@ -141,6 +155,48 @@ export const createChatRoom = (realm: any, chatRoomData: ChatRoomData): any => {
   }
 };
 
+// Unified create room helper used by both one-on-one and group creation flows
+export const createRoom = (params: CreateRoomParams): any => {
+  const {
+    realm,
+    userId,
+    roomId,
+    chat_encryptedId,
+    isGroup,
+    groupName,
+    groupImage,
+    participants,
+  } = params;
+
+  const currentTime = Math.floor(Date.now() / 1000);
+
+  const chatRoomData: ChatRoomData = {
+    _id: roomId,
+    userId,
+    roomDetails: {
+      _id: roomId,
+      chat_encryptedId,
+      groupName: isGroup ? groupName || "" : "",
+      isGroup,
+      image: isGroup ? groupImage || "" : "",
+      created_timeStamp: currentTime,
+      participant_list: participants,
+      message_details: {
+        lastMessageTime: currentTime,
+        senderId: "",
+        message: "",
+        messageType: "text",
+        unRead_count: 0,
+        senderName: "",
+        actionName: "",
+      },
+    },
+    lastMessageTime: currentTime,
+  };
+
+  return createChatRoom(realm, chatRoomData);
+};
+
 // Get all chat rooms for a user - This function should be called from within a component
 export const getChatRoomsForUser = (realm: any, userId: string): any[] => {
   try {
@@ -225,54 +281,30 @@ export const createOneOnOneChatRoom = (
   userId: string,
   participantDetails: ParticipantDetailsData,
   roomId: string,
-  initialMessage?: string
+  chat_encryptedId: string
 ): any => {
   Logger.log("Starting createOneOnOneChatRoom");
   Logger.log("userId:", userId);
   Logger.log("participantDetails:", participantDetails);
 
-  const chatEncryptedId = generateChatEncryptedId();
-  const currentTime = Math.floor(Date.now() / 1000);
-
-  Logger.log("Generated roomId:", roomId);
-  Logger.log("Generated chatEncryptedId:", chatEncryptedId);
-  Logger.log("Current time:", currentTime);
-
-  const chatRoomData: ChatRoomData = {
-    _id: roomId,
-    userId: userId,
-    roomDetails: {
-      _id: roomId,
-      chat_encryptedId: chatEncryptedId,
-      groupName: "",
-      isGroup: false,
-      image: "",
-      created_timeStamp: currentTime,
-      participant_list: [
-        {
-          _id: participantDetails._id,
-          isBlocked: false,
-          participant_details: participantDetails,
-        },
-      ],
-      message_details: {
-        lastMessageTime: currentTime,
-        senderId: userId,
-        message: initialMessage || "",
-        messageType: "text",
-        unRead_count: 0,
-        senderName: "",
-        actionName: "",
-      },
+  const participants: ParticipantData[] = [
+    {
+      _id: participantDetails._id,
+      isBlocked: false,
+      participant_details: participantDetails,
     },
-    lastMessageTime: currentTime,
-  };
-
-  Logger.log("chatRoomData created:", chatRoomData);
+  ];
 
   try {
-    const result = createChatRoom(realm, chatRoomData);
-    Logger.log("createChatRoom result:", result);
+    const result = createRoom({
+      realm,
+      userId,
+      roomId,
+      chat_encryptedId,
+      isGroup: false,
+      participants,
+    });
+    Logger.log("createRoom (one-on-one) result:", result);
     return result;
   } catch (error) {
     Logger.log("Error in createOneOnOneChatRoom:", error);
@@ -288,36 +320,18 @@ export const createGroupChatRoom = async (
   participants: ParticipantData[],
   groupImage?: string,
   roomId?: string,
-  initialMessage?: string
+  chat_encryptedId?: string
 ): Promise<ChatRoom> => {
-  const chatEncryptedId = generateChatEncryptedId();
-  const currentTime = Math.floor(Date.now() / 1000);
-
-  const chatRoomData: ChatRoomData = {
-    _id: roomId ?? "",
-    userId: userId,
-    roomDetails: {
-      _id: roomId ?? "",
-      chat_encryptedId: chatEncryptedId,
-      groupName: groupName,
-      isGroup: true,
-      image: groupImage || "",
-      created_timeStamp: currentTime,
-      participant_list: participants,
-      message_details: {
-        lastMessageTime: currentTime,
-        senderId: userId,
-        message: initialMessage || "",
-        messageType: "text",
-        unRead_count: 0,
-        senderName: "",
-        actionName: "",
-      },
-    },
-    lastMessageTime: currentTime,
-  };
-
-  return await createChatRoom(realm, chatRoomData);
+  return await createRoom({
+    realm,
+    userId,
+    roomId: roomId ?? "",
+    chat_encryptedId: chat_encryptedId ?? "",
+    isGroup: true,
+    groupName,
+    groupImage,
+    participants,
+  });
 };
 
 // Function to check if a one-on-one room exists between two users
@@ -363,3 +377,97 @@ export const checkOneOnOneRoomExists = (
     return null;
   }
 };
+
+// Function to create room for recipient when first message is sent (WhatsApp-like behavior)
+export const createRoomForRecipient = (
+  realm: any,
+  recipientUserId: string,
+  senderDetails: ParticipantDetailsData,
+  roomId: string,
+  chat_encryptedId: string
+): any => {
+  Logger.log("Creating room for recipient:", recipientUserId);
+  Logger.log("Sender details:", senderDetails);
+  Logger.log("Room ID:", roomId);
+  Logger.log("Chat encrypted ID:", chat_encryptedId);
+
+  const participants: ParticipantData[] = [
+    {
+      _id: senderDetails._id,
+      isBlocked: false,
+      participant_details: senderDetails,
+    },
+  ];
+
+  try {
+    const result = createRoom({
+      realm,
+      userId: recipientUserId,
+      roomId,
+      chat_encryptedId,
+      isGroup: false,
+      participants,
+    });
+    Logger.log("Recipient room created successfully:", result);
+    return result;
+  } catch (error) {
+    Logger.log("Error creating room for recipient:", error);
+    throw error;
+  }
+};
+
+// Function to get media messages (images, videos, documents) from Realm where isDownloaded is true
+export const getDownloadedMediaMessages = (
+  realm: any,
+  roomId: string
+): any[] => {
+  try {
+    Logger.log(`Getting downloaded media messages for room: ${roomId}`);
+
+    const mediaMessages = realm
+      .objects("Message")
+      .filtered(
+        "roomId == $0 AND isDownloaded == true AND (messageType == 'image' OR messageType == 'images' OR messageType == 'video' OR messageType == 'videos' OR messageType == 'document' OR messageType == 'documents')",
+        roomId
+      )
+      .sorted("send_timeStamp", true); // Sort by timestamp, newest first
+
+    const mediaArray = Array.from(mediaMessages);
+    Logger.log(
+      `Found ${mediaArray.length} downloaded media messages for room ${roomId}`
+    );
+
+    return mediaArray;
+  } catch (error) {
+    Logger.log("Error getting downloaded media messages:", error);
+    return [];
+  }
+};
+
+// Function to get all media messages (downloaded and not downloaded) from Realm
+export const getAllMediaMessages = (realm: any, roomId: string): any[] => {
+  try {
+    Logger.log(`Getting all media messages for room: ${roomId}`);
+
+    const mediaMessages = realm
+      .objects("Message")
+      .filtered(
+        "roomId == $0 AND (messageType == 'image' OR messageType == 'images' OR messageType == 'video' OR messageType == 'videos' OR messageType == 'document' OR messageType == 'documents')",
+        roomId
+      )
+      .sorted("send_timeStamp", true); // Sort by timestamp, newest first
+
+    const mediaArray = Array.from(mediaMessages);
+    Logger.log(
+      `Found ${mediaArray.length} total media messages for room ${roomId}`
+    );
+
+    return mediaArray;
+  } catch (error) {
+    Logger.log("Error getting all media messages:", error);
+    return [];
+  }
+};
+
+// Note: Server sync is not needed here as rooms are already created on server in ContactScreen
+// This function is kept for potential future use but not currently used

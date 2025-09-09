@@ -229,43 +229,31 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
         /> */}
         <ScrollView>
           <ChatListScreen tabIndex={0} navigation={navigation} />
-          <Group />
+
           <Feed />
         </ScrollView>
 
         {!showMenuPopup ? null : (
           <AppView style={styles.menuContainer}>
             <TouchableOpacity
+              style={{ width: 160 }}
               onPress={() => {
                 setMenuPopUp(false);
                 navigation.navigate(RouteNames.createGroup);
               }}
             >
-              <View>
-                <AppText
-                  style={{ marginLeft: 10, marginBottom: 10, marginTop: 10 }}
-                >
-                  Create New Group
-                </AppText>
-                <Line style={{ width: 140, alignSelf: "center", right: 10 }} />
-              </View>
+              <AppText style={{ marginLeft: 10 }}>Create New Group</AppText>
             </TouchableOpacity>
-
+            <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
             <TouchableOpacity
               onPress={() => {
                 setMenuPopUp(false);
                 navigation.navigate(RouteNames.plan);
               }}
             >
-              <View>
-                <AppText
-                  style={{ marginLeft: 10, marginBottom: 10, marginTop: 10 }}
-                >
-                  Plan
-                </AppText>
-                <Line style={{ right: 10, width: 140, alignSelf: "center" }} />
-              </View>
+              <AppText style={{ marginLeft: 10, marginTop: 10 }}>Plan</AppText>
             </TouchableOpacity>
+            <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
 
             <TouchableOpacity
               onPress={() => {
@@ -273,15 +261,11 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
                 navigation.navigate(RouteNames.setting);
               }}
             >
-              <View>
-                <AppText
-                  style={{ marginLeft: 10, marginBottom: 10, marginTop: 10 }}
-                >
-                  Setting
-                </AppText>
-                <Line style={{ alignSelf: "center", right: 85, width: 140 }} />
-              </View>
+              <AppText style={{ marginLeft: 10, marginTop: 10 }}>
+                Setting
+              </AppText>
             </TouchableOpacity>
+            <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
 
             <TouchableOpacity
               onPress={() => {
@@ -309,15 +293,13 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
               alignItems: "center",
             }}
           >
-            {tabIndex == 1 ? null : (
-              <TouchableOpacity
-                activeOpacity={0.5}
-                onPress={() => navigation.navigate(RouteNames.contact)}
-                style={[styles.chatBox, { backgroundColor: theme.themeColor }]}
-              >
-                <ChatBox />
-              </TouchableOpacity>
-            )}
+            <TouchableOpacity
+              activeOpacity={0.5}
+              onPress={() => navigation.navigate(RouteNames.contact)}
+              style={[styles.chatBox, { backgroundColor: theme.themeColor }]}
+            >
+              <ChatBox />
+            </TouchableOpacity>
           </AppView>
         )}
         <BottomSheet
@@ -378,7 +360,7 @@ const styles = StyleSheet.create({
   },
   menuContainer: {
     position: "absolute",
-    // height: 200,
+    height: 160,
     width: 160,
     backgroundColor: "white",
     alignItems: "flex-start",

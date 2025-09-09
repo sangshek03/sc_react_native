@@ -45,6 +45,8 @@ import FastImage from "react-native-fast-image";
 import NoMedia from "../../../res/components/NoMedia";
 import ChatMedia from "../../../res/components/ChatMedia";
 import { addQueryParamsToUrl } from "../../utils/Utility";
+import { useRealm } from "@realm/react";
+import { getDownloadedMediaMessages } from "../../realm/chatRoomUtils";
 
 const UserChatDetails = ({ navigation, route }: any) => {
   Logger.log("route", route);
@@ -61,13 +63,30 @@ const UserChatDetails = ({ navigation, route }: any) => {
   const exitGroupBottomSheetRef = useRef<BottomModalMethods>(null);
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
   const [userDetails, setUserDetails] = useState<any>({});
+  const realm = useRealm();
+
   useFocusEffect(
     React.useCallback(() => {
       setGroupDetails({});
-      _getMediaList();
+      _getMediaListFromRealm();
       _getGroupDetails(roomId);
     }, [])
   );
+
+  const _getMediaListFromRealm = () => {
+    try {
+      if (realm && roomId) {
+        const mediaMessages = getDownloadedMediaMessages(realm, roomId);
+        setChatMediaList(mediaMessages);
+        Logger.log(
+          `Loaded ${mediaMessages.length} downloaded media messages from Realm for user chat ${roomId}`
+        );
+      }
+    } catch (error) {
+      Logger.log("Error loading media from Realm:", error);
+      setChatMediaList([]);
+    }
+  };
 
   const _getMediaList = async () => {
     try {

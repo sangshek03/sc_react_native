@@ -1,5 +1,5 @@
 /* eslint-disable react-native/no-inline-styles */
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -35,12 +35,13 @@ import Info from "../../../res/assets/svg/info.svg";
 import { Logger, phoneWidth } from "../../../res/Helper";
 import { RouteNames } from "../../../res/navigation/routenames";
 import NetworkManager from "../../../res/Network/NetworkManager";
-import { SIGNIN } from "../../../res/Network/URL";
+import { SIGNIN, SOCKET_URL } from "../../../res/Network/URL";
 import { reset } from "../../../res/navigation/rootNavigation";
 import Utility, { deleteHiAstroFolders } from "../../utils/Utility";
 import { _storeData, getData, saveData } from "../../utils/storage";
 import useStore from "../../zustand/store";
 import { useRealm } from "@realm/react";
+import { initSocket } from "../../utils/socket";
 
 type FormData = {
   phoneNumber: string;
@@ -117,6 +118,7 @@ const LoginScreen: React.FC<
             encryptionKey
           );
           saveData("phonenumber", res?.data?.phoneNumber);
+          saveData("userData", res?.data);
           NetworkManager.networkManagerInstance!.token = res?.data?.accessToken;
           reset(RouteNames.bottomTab);
         } else {

@@ -1,5 +1,12 @@
 import React from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Image, ImageSourcePropType } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Image,
+  ImageSourcePropType,
+} from "react-native";
 import { POPPINS_MEDIUM } from "../assets/fonts/fonts";
 // import Icon from "react-native-vector-icons/Ionicons";
 
@@ -10,20 +17,21 @@ type MediaOptionProps = {
   onPress: () => void;
 };
 
-const MediaOption: React.FC<MediaOptionProps> = ({ iconName, label, color, onPress }) => (
+const MediaOption: React.FC<MediaOptionProps> = ({
+  iconName,
+  label,
+  color,
+  onPress,
+}) => (
   <TouchableOpacity style={styles.option} onPress={onPress}>
     <View style={[styles.iconWrapper, { backgroundColor: color }]}>
-      <Image source={iconName}
-        resizeMode="contain"
-      />
+      <Image source={iconName} resizeMode="contain" />
     </View>
     <Text style={styles.label}>{label}</Text>
   </TouchableOpacity>
 );
 
 const styles = StyleSheet.create({
-
-
   option: {
     alignItems: "center",
   },
@@ -31,8 +39,8 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 8,
-    borderWidth:1,
-    borderColor:'lightgrey',
+    borderWidth: 1,
+    borderColor: "lightgrey",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -40,9 +48,8 @@ const styles = StyleSheet.create({
     marginTop: 6,
     fontSize: 12,
     color: "#000",
-    fontFamily:POPPINS_MEDIUM
+    fontFamily: POPPINS_MEDIUM,
   },
-
 });
 
 export default MediaOption;

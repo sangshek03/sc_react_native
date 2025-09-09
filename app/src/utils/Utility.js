@@ -226,7 +226,7 @@ export default class Utility {
             await RNFS.scanFile(localPath);
           }
           Utility.sharedInstance.showToast("Downloaded");
-          return;
+          return localPath;
         } else {
           Utility.sharedInstance.showToast("Failed to download");
           return;
@@ -743,50 +743,22 @@ export function decryptMessageWithChatKey(ciphertext, ivBase64, aesKeyBuffer) {
   return decrypted;
 }
 
-// export function encrypt(text) {
-//   const iv = crypto.randomBytes(16);
-//   const cipher = crypto.createCipheriv("aes-256-cbc", key, iv);
-//   let encrypted = cipher.update(text, "utf8", "hex");
-//   encrypted += cipher.final("hex");
-//   // Return iv + encrypted data (needed for decryption)
-//   return iv.toString("hex") + ":" + encrypted;
-// }
-
-export function encrypt(text) {
-  const algorithm = "aes-256-cbc"; // AES encryption algorithm
-  const iv = crypto.randomBytes(16); // Initialization vector
-  const cipher = crypto.createCipheriv(algorithm, MASTER_KEY, iv);
+export function encrypt(text, key) {
+  const iv = crypto.randomBytes(16);
+  const cipher = crypto.createCipheriv("aes-256-cbc", key, iv);
   let encrypted = cipher.update(text, "utf8", "hex");
   encrypted += cipher.final("hex");
   // Return iv + encrypted data (needed for decryption)
-  // console.log(iv.toString('hex') + ':' + encrypted);
   return iv.toString("hex") + ":" + encrypted;
 }
 
-// export function decrypt(encryptedText, key) {
-//   const [ivHex, encrypted] = encryptedText.split(":");
-//   const ivBuffer = Buffer.from(ivHex, "hex");
-//   const decipher = crypto.createDecipheriv("aes-256-cbc", key, ivBuffer);
-//   let decrypted = decipher.update(encrypted, "hex", "utf8");
-//   decrypted += decipher.final("utf8");
-//   return decrypted;
-// }
-
-export function decrypt(encryptedText) {
-  try {
-    const algorithm = "aes-256-cbc"; // AES encryption algorithm
-    const iv = crypto.randomBytes(16); // Initialization vector
-
-    const [ivHex, encrypted] = encryptedText.split(":");
-    const ivBuffer = Buffer.from(ivHex, "hex");
-    const decipher = crypto.createDecipheriv(algorithm, MASTER_KEY, ivBuffer);
-    let decrypted = decipher.update(encrypted, "hex", "utf8");
-    decrypted += decipher.final("utf8");
-
-    return decrypted;
-  } catch (err) {
-    console.log("Error decrypting:", err);
-  }
+export function decrypt(encryptedText, key) {
+  const [ivHex, encrypted] = encryptedText.split(":");
+  const ivBuffer = Buffer.from(ivHex, "hex");
+  const decipher = crypto.createDecipheriv("aes-256-cbc", key, ivBuffer);
+  let decrypted = decipher.update(encrypted, "hex", "utf8");
+  decrypted += decipher.final("utf8");
+  return decrypted;
 }
 
 export function MasterDecrypt(encryptedText) {

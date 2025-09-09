@@ -110,36 +110,39 @@ const ChatHeader = ({
           )}
         </TouchableOpacity>
       </AppView>
-      {isGroup && user?._id == creaded_by ? (
-        <Tooltip
-          isVisible={toolTipVisible}
-          contentStyle={{ borderRadius: 5 }}
-          content={
-            <TouchableOpacity
-              onPress={() => {
-                navigation.navigate(RouteNames.createGroup, {
-                  fromGroup: true,
-                  groupId,
-                });
-                setToolTipVisible(false);
-              }}
+      {isGroup
+        ? user?._id == creaded_by && (
+            <Tooltip
+              isVisible={toolTipVisible}
+              contentStyle={{ borderRadius: 5 }}
+              content={
+                <TouchableOpacity
+                  onPress={() => {
+                    navigation.navigate(RouteNames.createGroup, {
+                      fromGroup: true,
+                      groupId,
+                    });
+                    setToolTipVisible(false);
+                  }}
+                >
+                  <AppText>{"Add Member"}</AppText>
+                </TouchableOpacity>
+              }
+              placement={Placement.BOTTOM}
+              onClose={() => setToolTipVisible(false)}
             >
-              <AppText>{"Add Member"}</AppText>
-            </TouchableOpacity>
-          }
-          placement={Placement.BOTTOM}
-          onClose={() => setToolTipVisible(false)}
-        >
-          <Pressable
-            style={{}}
-            onPress={() => {
-              setToolTipVisible(true);
-            }}
-          >
-            <ThreeDot style={{ marginLeft: 10 }} />
-          </Pressable>
-        </Tooltip>
-      ) : (
+              <Pressable
+                style={{}}
+                onPress={() => {
+                  setToolTipVisible(true);
+                }}
+              >
+                <ThreeDot style={{ marginLeft: 10 }} />
+              </Pressable>
+            </Tooltip>
+          )
+        : null}
+      {isGroup ? null : (
         <Tooltip
           isVisible={toolTipVisible}
           contentStyle={{ borderRadius: 5 }}

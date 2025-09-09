@@ -108,7 +108,7 @@ const NewGroup = ({ navigation, route }: any) => {
             _id: String(item._id),
             name: String(item.name || ""),
             countryCode: String(item.countryCode || ""),
-            phoneNumber: String(item.phoneNumber || ""),
+            phoneNumber: String(item.number || ""),
             onlineStatus: Boolean(item.onlineStatus ?? false),
             isDelete: Boolean(item.isDelete ?? false),
             image: String(item.image || ""),
@@ -126,7 +126,7 @@ const NewGroup = ({ navigation, route }: any) => {
           participants,
           imageUrl || undefined,
           res?.data?.uniqueId,
-          ""
+          res?.data?.chat_encryptedId
         );
 
         Logger.log("realm group created", created?._id);

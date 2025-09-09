@@ -7,13 +7,16 @@ import {
   updateUnreadCount,
   deleteChatRoom,
   getChatRoomById,
+  createRoomForRecipient,
   ParticipantDetailsData,
   ParticipantData,
   MessageDetailsData,
 } from "../realm/chatRoomUtils";
 import { ChatRoom } from "../realm/realmSchema";
+import { Logger } from "../../res/Helper";
 
 export const useChatRooms = (realm: any, userId: string) => {
+  Logger.log("userIddddd", userId);
   const [chatRooms, setChatRooms] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,20 +49,21 @@ export const useChatRooms = (realm: any, userId: string) => {
       realm: any,
       participantDetails: ParticipantDetailsData,
       roomId: any,
-      initialMessage?: string
+      chat_encryptedId: any
     ): Promise<any | null> => {
+      Logger.log("userIddddddddddddd", userId);
       if (!userId) return null;
 
       setLoading(true);
       setError(null);
-
+      Logger.log("rommmmmmidddddd", roomId);
       try {
         const room = await createOneOnOneChatRoom(
           realm,
           userId,
           participantDetails,
           roomId,
-          initialMessage
+          chat_encryptedId
         );
         await loadChatRooms(realm); // Refresh the list
         return room;
@@ -83,7 +87,7 @@ export const useChatRooms = (realm: any, userId: string) => {
       participants: ParticipantData[],
       groupImage?: string,
       roomId?: string,
-      initialMessage?: string
+      chat_encryptedId?: string
     ): Promise<any | null> => {
       if (!userId) return null;
 
@@ -98,7 +102,7 @@ export const useChatRooms = (realm: any, userId: string) => {
           participants,
           groupImage,
           roomId,
-          initialMessage
+          chat_encryptedId
         );
         await loadChatRooms(realm); // Refresh the list
         return room;
@@ -188,6 +192,45 @@ export const useChatRooms = (realm: any, userId: string) => {
     []
   );
 
+  // Create room for recipient when first message is sent (WhatsApp-like behavior)
+  const createRoomForRecipientOnFirstMessage = useCallback(
+    async (
+      realm: any,
+      recipientUserId: string,
+      senderDetails: ParticipantDetailsData,
+      roomId: string,
+      chat_encryptedId: string
+    ): Promise<any | null> => {
+      if (!userId) return null;
+
+      setError(null);
+
+      try {
+        // Create room locally for recipient
+        const room = await createRoomForRecipient(
+          realm,
+          recipientUserId,
+          senderDetails,
+          roomId,
+          chat_encryptedId
+        );
+
+        // Note: Server sync not needed - room already created on server in ContactScreen
+
+        await loadChatRooms(realm); // Refresh the list
+        return room;
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to create room for recipient"
+        );
+        return null;
+      }
+    },
+    [userId, loadChatRooms]
+  );
+
   // Load chat rooms on mount and when userId changes
   useEffect(() => {
     loadChatRooms(realm);
@@ -209,6 +252,7 @@ export const useChatRooms = (realm: any, userId: string) => {
     updateUnread,
     deleteRoom,
     getRoom,
+    createRoomForRecipientOnFirstMessage,
     clearError: () => setError(null),
   };
 };

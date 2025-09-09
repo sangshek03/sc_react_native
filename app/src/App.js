@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { View, Text, StatusBar } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import AuthNavigator from "../res/navigation/authNavigator";
@@ -40,14 +40,25 @@ global.atob = atob;
 global.btoa = btoa;
 import { useRealm } from "@realm/react";
 import {
+  markDeliveredByLocalId,
   markSeenByLocalId,
   saveIncomingMessage,
   upsertMessage,
 } from "./realm/saveToRealm";
 import { realmConfig } from "./realm/realm";
 import { Realm } from "realm";
-import { updateChatRoomMessage, getChatRoomById } from "./realm/chatRoomUtils";
+import {
+  updateChatRoomMessage,
+  getChatRoomById,
+  createRoomForRecipient,
+} from "./realm/chatRoomUtils";
+import { AudioPlayerProvider } from "../res/components/AudioPlayerProvider";
+import { getSocket, initSocket } from "./utils/socket";
+import { SOCKET_URL } from "../res/Network/URL";
+
 const Stack = createNativeStackNavigator();
+import { Socket } from "socket.io-client";
+
 NetworkManager.networkManagerInstance = new NetworkManager();
 
 const App = () => {
@@ -56,6 +67,8 @@ const App = () => {
   const [showProgressBar, setShowProgressBar] = useState(false);
   const [loginToken, setLoginToken] = useState(null);
   const {
+    user,
+    setUser,
     setIsOnboardingCompleted,
     setIsNotificationReceived,
     setIsGroupNotificationReceived,
@@ -63,6 +76,8 @@ const App = () => {
   const [previewVisible, setPreviewVisible] = React.useState(false);
   const [previewImage, setPreviewImage] = useState(null);
   const [fileType, setFileType] = useState(null);
+  const socketRef = (useRef < Socket) | (null > null);
+
   useEffect(() => {
     //Realm.deleteFile(realmConfig);
     //testRealmChat();
@@ -82,6 +97,90 @@ const App = () => {
     notificationListner();
     return () => {};
   }, []);
+
+  // Initialize a global socket instance and listeners once user is available
+  useEffect(() => {
+    if (!user?._id && NetworkManager.networkManagerInstance.token == null)
+      return;
+    _initializeSocket();
+
+    return () => {};
+  }, [user?._id, NetworkManager.networkManagerInstance.token]);
+
+  const _initializeSocket = async () => {
+    try {
+      // Ensure singleton socket exists
+      const socket = initSocket(`${SOCKET_URL}?userId=${user?._id}`);
+      socketRef.current = socket;
+      socket.on("connect", () => {
+        Logger.log("Socket connected!");
+      });
+      socket.on("connect_error", (err) => {
+        Logger.log("Connection error:", err.message);
+        //_initializeSocket();
+      });
+      socket.on("error", (err) => {
+        Logger.log("Socket error from server:", err);
+      });
+      const data = {
+        roomId: user?._id,
+      };
+      socket.emit("join_global_room", data);
+      socket.on("user_global_notification", (data) => {
+        socket.emit("ack_global_messages", data);
+        try {
+          Logger.log("user_global_notification", data);
+
+          // Normalize incoming payload
+          const isGroup = toBoolean(data?.isGroup);
+          const roomId = data?.roomId;
+          const localId = data?.localId;
+          const senderId = data?.senderId;
+          const sender_name = data?.sender_name;
+          const messageType = data?.messageType;
+          const encrypted_message = data?.message;
+
+          const send_timeStamp = Number(data?.send_timeStamp);
+
+          if (!roomId || !localId) return;
+          // Update chat room last message + unread count
+          const chatRoom = getChatRoomById(realm, roomId);
+          const currentUnread =
+            chatRoom?.roomDetails?.message_details?.unRead_count || 0;
+          updateChatRoomMessage(realm, roomId, {
+            lastMessageTime: send_timeStamp,
+            senderId: senderId,
+            message: encrypted_message,
+            messageType: messageType,
+            unRead_count: currentUnread + 1,
+            senderName: sender_name || "",
+            actionName: "",
+          });
+          // Skip only if this is my own message echo AND it's already stored locally
+          const existing = realm.objectForPrimaryKey(
+            "Message",
+            String(localId)
+          );
+          if (existing && String(senderId) === String(user?._id)) return;
+
+          saveIncomingMessage(realm, data);
+        } catch (e) {
+          Logger.log("user_global_notification error", e);
+        }
+      });
+      socket.on("ack_user_global_receiver", (data) => {
+        Logger.log("ack_user_global_receiver", data);
+        markDeliveredByLocalId(
+          realm,
+          String(data?.localId),
+          String(data?.userId),
+          true
+        );
+      });
+    } catch (e) {
+      Logger.log("Global socket init error", e);
+    }
+  };
 
   Utility.sharedInstance.HOC = {
     generateAccessToken: () => {
@@ -147,6 +246,7 @@ const App = () => {
                 encryptionKey
               );
               NetworkManager.networkManagerInstance.token = res?.accessToken;
+              _initializeSocket();
             } else {
               removeData(asyncStorageKey.access_token);
               removeData(asyncStorageKey.refresh_token);
@@ -170,13 +270,16 @@ const App = () => {
       sender_name,
       roomName,
       sendBy,
+      localId,
       encrypted_message,
+      image,
       receiverId,
       messageType,
       send_timeStamp,
+      chat_encryptedId,
     } = message?.data;
     const receivedMessage = {
-      localId: "1756999316876-63734",
+      localId: localId,
       roomId: roomId,
       sender_name: sender_name,
       roomName: roomName,
@@ -187,13 +290,47 @@ const App = () => {
       seen_details: [],
     };
     try {
-      saveIncomingMessage(realm, receivedMessage);
-      markSeenByLocalId(
-        realm,
-        receivedMessage.localId,
-        sendBy,
-        toBoolean(isGroup)
+      // Check if room exists locally, if not create it (WhatsApp-like behavior)
+      const existingRoom = getChatRoomById(realm, roomId);
+      if (!existingRoom && !toBoolean(isGroup) && user?._id) {
+        Logger.log(
+          "Room not found locally, creating room for recipient via notification"
+        );
+
+        // Create room for recipient with sender's details
+        const senderDetails = {
+          _id: sendBy,
+          name: sender_name || "",
+          countryCode: "",
+          phoneNumber: "",
+          onlineStatus: true,
+          isDelete: false,
+          image: image,
+        };
+
+        createRoomForRecipient(
+          realm,
+          user._id, // recipient's user ID
+          senderDetails,
+          roomId,
+          chat_encryptedId || ""
+        );
+      }
+
+      // Skip only if this is my own message echo AND it's already stored locally
+      const existing = realm.objectForPrimaryKey(
+        "Message",
+        String(receivedMessage.localId)
       );
+      if (!(existing && String(sendBy) === String(user?._id))) {
+        saveIncomingMessage(realm, receivedMessage);
+      }
+      // markSeenByLocalId(
+      //   realm,
+      //   receivedMessage.localId,
+      //   sendBy,
+      //   toBoolean(isGroup)
+      // );
 
       // Update chat room last message details and unread count
       const chatRoom = getChatRoomById(realm, roomId);
@@ -254,43 +391,45 @@ const App = () => {
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <NavigationContainer ref={navigationRef}>
-        {isLoading ? (
-          <View
-            style={{
-              flex: 1,
-              justifyContent: "center",
-              backgroundColor: "white",
-              alignItems: "center",
-            }}
-          >
-            <Text>{"Loading..."}</Text>
-          </View>
-        ) : (
-          <>
-            <Stack.Navigator
-              initialRouteName={loginToken ? RouteNames.bottomTab : "auth"}
-              screenOptions={{ headerShown: false }}
+    <AudioPlayerProvider>
+      <View style={{ flex: 1 }}>
+        <NavigationContainer ref={navigationRef}>
+          {isLoading ? (
+            <View
+              style={{
+                flex: 1,
+                justifyContent: "center",
+                backgroundColor: "white",
+                alignItems: "center",
+              }}
             >
-              <Stack.Screen name={"auth"} component={AuthNavigator} />
-              <Stack.Screen
-                name={RouteNames.bottomTab}
-                component={ParentNavigator}
-              />
-            </Stack.Navigator>
-          </>
-        )}
-      </NavigationContainer>
-      <LoaderView animate={showProgressBar} />
-      {/* <Preview
-        visible={previewVisible}
-        imageUri={previewImage}
-        type={fileType || ""}
-        onClose={() => setPreviewVisible(false)}
-        onSend={() => {}}
-      /> */}
-    </View>
+              <Text>{"Loading..."}</Text>
+            </View>
+          ) : (
+            <>
+              <Stack.Navigator
+                initialRouteName={loginToken ? RouteNames.bottomTab : "auth"}
+                screenOptions={{ headerShown: false }}
+              >
+                <Stack.Screen name={"auth"} component={AuthNavigator} />
+                <Stack.Screen
+                  name={RouteNames.bottomTab}
+                  component={ParentNavigator}
+                />
+              </Stack.Navigator>
+            </>
+          )}
+        </NavigationContainer>
+        <LoaderView animate={showProgressBar} />
+        {/* <Preview
+          visible={previewVisible}
+          imageUri={previewImage}
+          type={fileType || ""}
+          onClose={() => setPreviewVisible(false)}
+          onSend={() => {}}
+        /> */}
+      </View>
+    </AudioPlayerProvider>
   );
 };
 

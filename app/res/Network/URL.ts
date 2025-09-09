@@ -1,5 +1,5 @@
-//export const BASE_URL = "http://13.204.67.134:3001";
-export const BASE_URL = "https://1f46962d7dec.ngrok-free.app";
+export const BASE_URL = "http://13.204.67.134:3001";
+//export const BASE_URL = "https://b4cd0d02172a.ngrok-free.app";
 export const ASSET_URL = "https://astro-dev01.s3.ap-south-1.amazonaws.com";
 export const SOCKET_URL = BASE_URL + "/hi_astro_tecorb25";
 export const API_VERSION = "/api/v1/";
@@ -39,3 +39,5 @@ export const UNREAD_NOTIFICATION_COUNT =
   API_VERSION + "user/home/un_read_notification";
 export const SUBSCRIPTION_LIST =
   API_VERSION + SUBSCRIPTION_PATH + "user_sub_list";
+export const UN_DELIVERED_MESAGES =
+  API_VERSION + "/user/chat_room/list_undelivered_msg";

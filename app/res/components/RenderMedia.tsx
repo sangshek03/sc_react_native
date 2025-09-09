@@ -17,30 +17,47 @@ import PlayIcon from "../assets/svg/playicon.svg";
 const ITEM_MARGIN = 6;
 const ITEM_SIZE = (Dimensions.get("window").width - ITEM_MARGIN * 8) / 3;
 const RenderMedia = (item: any) => {
-  const { message, messageType } = item?.item;
-  const { chatKey } = useStore();
+  const { message, messageType, isDownloaded } = item?.item;
+  const { chatKey, user } = useStore();
   const theme = useContext(ThemeContext);
   const decryptedMessage = decrypt(message, chatKey);
   const [previewVisible, setPreviewVisible] = useState(false);
   const [previewImage, setPreviewImage] = useState("");
   const [fileType, setFileType] = useState("");
   const [fullscreen, setFullscreen] = useState(false);
+
+  // Determine the correct media path based on download status
+  const getMediaPath = () => {
+    if (isDownloaded) {
+      // For downloaded media, use local file path
+      return item?.item?.senderId == user?._id
+        ? `${decryptedMessage}`
+        : `file:///${decryptedMessage}`;
+    } else {
+      // For non-downloaded media, use server URL
+      return `${ASSET_URL}${decryptedMessage}`;
+    }
+  };
+
+  const mediaPath = getMediaPath();
   return (
     <>
       <AppView style={{ ...styles.card, backgroundColor: theme.colorF9 }}>
-        {messageType === "image" && (
+        {messageType === "images" && (
           <TouchableOpacity
             onPress={() => {
               setPreviewVisible(true);
-              setPreviewImage(`${ASSET_URL}${decryptedMessage}`);
+              setPreviewImage(mediaPath);
               setFileType("image");
             }}
             style={{ width: ITEM_SIZE, height: ITEM_SIZE }}
           >
             <AppFastImage
               source={{
-                uri: `${ASSET_URL}${decryptedMessage}`,
-                cache: FastImage.cacheControl.web,
+                uri: mediaPath,
+                cache: isDownloaded
+                  ? FastImage.cacheControl.immutable
+                  : FastImage.cacheControl.web,
               }}
               style={{
                 width: "100%",
@@ -49,7 +66,7 @@ const RenderMedia = (item: any) => {
             />
           </TouchableOpacity>
         )}
-        {messageType === "document" && (
+        {messageType === "documents" && (
           <>
             <Document width={40} height={40} />
             <AppView
@@ -64,7 +81,7 @@ const RenderMedia = (item: any) => {
             </AppView>
           </>
         )}
-        {messageType === "video" && (
+        {messageType === "videos" && (
           <AppView
             style={{
               width: ITEM_SIZE,
@@ -91,7 +108,7 @@ const RenderMedia = (item: any) => {
               <PlayIcon />
             </TouchableOpacity>
             <VideoPlayer
-              background={`${ASSET_URL}${decryptedMessage}`}
+              background={mediaPath}
               fullscreen={fullscreen}
               paused={true}
               controls={false}

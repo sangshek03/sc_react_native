@@ -192,7 +192,11 @@ const ContactScreen = ({ navigation }: any) => {
       Logger.log("create room response", response);
       if (response != undefined) {
         if (response?.code == 201) {
-          handleContactPress(userDetails, response?.data?.uniqueId);
+          handleContactPress(
+            userDetails,
+            response?.data?.uniqueId,
+            response?.data?.chat_encryptedId
+          );
           navigation.replace(RouteNames.chatmessages, {
             chat_encryptedId: response?.data?.chat_encryptedId,
             roomId: response?.data?.uniqueId,
@@ -206,7 +210,11 @@ const ContactScreen = ({ navigation }: any) => {
             userDetails._id
           );
           if (!existingRoom) {
-            handleContactPress(userDetails, response?.data?.uniqueId);
+            handleContactPress(
+              userDetails,
+              response?.data?.roomId,
+              response?.data?.chat_encryptedId
+            );
           }
 
           navigation.replace(RouteNames.chatmessages, {
@@ -267,7 +275,11 @@ const ContactScreen = ({ navigation }: any) => {
   };
 
   // Example: Create a one-on-one chat room when user taps on a contact
-  const handleContactPress = async (contact: any, roomId: any) => {
+  const handleContactPress = async (
+    contact: any,
+    roomId: any,
+    chat_encryptedId: any
+  ) => {
     Logger.log("contact", contact);
 
     if (!contact._id) {
@@ -294,7 +306,12 @@ const ContactScreen = ({ navigation }: any) => {
     Logger.log("userId", userId);
 
     try {
-      const room = await createOneOnOneRoom(realm, participantDetails, roomId);
+      const room = await createOneOnOneRoom(
+        realm,
+        participantDetails,
+        roomId,
+        chat_encryptedId
+      );
       Logger.log("room result:", room);
 
       if (room) {
@@ -304,7 +321,6 @@ const ContactScreen = ({ navigation }: any) => {
       }
     } catch (error) {
       Logger.log("Error in handleContactPress:", error);
-      // You might want to show a user-friendly error message here
     }
   };
 

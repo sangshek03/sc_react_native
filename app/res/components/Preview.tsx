@@ -48,7 +48,7 @@ const Preview: React.FC<PreviewProps> = ({
         </TouchableOpacity>
 
         {/* Image Preview */}
-        {type?.split("/")[0] == "images" ? (
+        {type?.split("/")[0] == "image" || type?.split("/")[0] == "images" ? (
           <View style={styles.imageWrapper}>
             <Image
               source={{ uri: imageUri }}

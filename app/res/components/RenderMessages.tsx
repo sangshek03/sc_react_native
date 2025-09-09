@@ -1,5 +1,10 @@
 import React, { useContext, useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, TouchableOpacity } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  StyleSheet,
+  TouchableOpacity,
+} from "react-native";
 import {
   AppView,
   AppText,
@@ -8,7 +13,13 @@ import {
   AppIconTouchable,
 } from "./commonComponents";
 import { apptheme } from "../Theme/theme";
-import Utility, { decrypt, decryptChatMessage } from "../../src/utils/Utility";
+import Utility, {
+  decrypt,
+  decryptChatMessage,
+  encrypt,
+} from "../../src/utils/Utility";
+import { useRealm } from "@realm/react";
+import { markMessageDownloaded } from "../../src/realm/saveToRealm";
 import { clockIcon, downlaodIcon } from "../assets/Assets";
 import SingleTick from "../assets/svg/singletick.svg";
 import DoubleTick from "../assets/svg/doubletick.svg";
@@ -24,7 +35,6 @@ import PlayIcon from "../assets/svg/playicon.svg";
 import Delivered from "../assets/svg/delivered.svg";
 import DocumentMessage from "./DocumentMessage";
 import AudioMessage from "./AudioMessage";
-import { AudioPlayerProvider } from "./AudioPlayerProvider";
 import Clipboard from "@react-native-clipboard/clipboard";
 
 interface Message {
@@ -42,6 +52,7 @@ interface Message {
   seen_details?: any;
   media_name?: string;
   localId?: string;
+  isDownloaded?: boolean;
 }
 
 // interface RenderMessagesProps {
@@ -54,105 +65,6 @@ interface RenderMessagesProps {
   isGroup?: boolean;
   onPressMedia?: (url: string, fileType: string) => void;
 }
-// const RenderMessages: React.FC<RenderMessagesProps> = ({ item }) => {
-//   Logger.log("item", item);
-//   const theme = useContext(ThemeContext);
-//   const { user } = useStore();
-//   const senderId =
-//     item?.type === "message"
-//       ? item.message?.senderId ?? item.message?.senderDetails?.[0]?._id
-//       : undefined;
-//       if (item.type === "date") {
-//         // 🔹 Render date separator
-//         return (
-//           <AppView style={{ alignItems: "center", marginVertical: 10 }}>
-//             <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
-//               {item._id}
-//             </AppText>
-//           </AppView>
-//         );
-//       }
-//   return (
-//     <AppView style={{ flex: 1 }}>
-//       {item.type === "message" ? (
-//         item.message.messageType == "image" ? (
-//           <AppView
-//             style={{
-//               ...styles.mediaContainer,
-//               alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
-//             }}
-//           >
-//             <AppFastImage
-//               source={{ uri: item.message.message }}
-//               style={styles.image}
-//             />
-
-//             {item.message.messageType == "image" && (
-//               <AppIconTouchable
-//                 onPress={() => Utility.sharedInstance.download(item.message)}
-//                 source={downlaodIcon}
-//                 iconstyle={{
-//                   ...styles.downloadIcon,
-//                   alignSelf: "flex-end",
-//                 }}
-//               />
-//             )}
-//           </AppView>
-//         ) : (
-//           <AppView
-//             style={{
-//               ...styles.messageContainer,
-//               ...(senderId == user?._id
-//                 ? styles.sentMessage
-//                 : styles.receivedMessage),
-//             }}
-//           >
-//             <AppText
-//               style={{ ...apptheme.h15, padding: 5, color: theme.primaryBlack }}
-//             >
-//               {item.message.message}
-//             </AppText>
-
-//             <AppView
-//               isRow
-//               style={{
-//                 alignItems: "center",
-//                 alignSelf: "flex-end",
-//                 marginTop: 5,
-//               }}
-//             ></AppView>
-//           </AppView>
-//         )
-//       ) : null}
-//       <AppView
-//         isRow
-//         style={{
-//           marginTop: 5,
-//           alignItems: "center",
-//           alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
-//         }}
-//       >
-//         <AppText
-//           style={{
-//             ...apptheme.h13,
-//             flex: 0.16,
-//             color: theme.color89,
-//           }}
-//         >
-//           {new Date(item.message.send_timeStamp * 1000).toLocaleString(
-//             undefined,
-//             {
-//               hour: "2-digit",
-//               minute: "2-digit",
-//               hour12: true,
-//             }
-//           )}
-//         </AppText>
-//         {/* {item.senderId == user?._id ? <SingleTick /> : <DoubleTick />} */}
-//       </AppView>
-//     </AppView>
-//   );
-// };
 
 export const formatChatDate = (dateStr: string): string => {
   const inputDate = moment(dateStr).startOf("day");
@@ -172,12 +84,18 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   onPressMedia,
 }) => {
   const theme = useContext(ThemeContext);
+  const realm = useRealm();
   const { user } = useStore();
-  const [fullscreen, setFullscreen] = useState(false);
-  const copyToClipboard = (message:string) => {
+  const [downloadedMessages, setDownloadedMessages] = useState<Set<string>>(
+    new Set()
+  );
+  const [videoStates, setVideoStates] = useState<{
+    [key: string]: { fullscreen: boolean; showControls: boolean };
+  }>({});
+  const copyToClipboard = (message: string) => {
     Clipboard.setString(message);
     // Utility.sharedInstance.showToast('Message Copied!')
- };
+  };
   const [currentPlayingId, setCurrentPlayingId] = useState<string | null>(null);
   const [positions, setPositions] = useState<{ [id: string]: number }>({});
 
@@ -256,9 +174,16 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
     message?.messageType == "removed"
       ? ""
       : message
-      ? decrypt(message?.message ?? item.message)
+      ? decrypt(message?.message ?? item.message, chatKey)
       : "";
-  Logger.log("message", message?.message);
+  const mediaPath = message?.isDownloaded
+    ? senderId == user?._id
+      ? chatMessage
+      : `file:///${chatMessage}`
+    : `${ASSET_URL}${chatMessage}`;
+  const audioPath = chatMessage.toString().startsWith("/data")
+    ? chatMessage
+    : `${ASSET_URL}${chatMessage}`;
   return (
     <AppView style={{ flex: 1 }}>
       {fileType === "images" ? (
@@ -276,9 +201,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             </AppText>
           )}
           <TouchableOpacity
-            onPress={() =>
-              onPressMedia!(`${ASSET_URL}${chatMessage}`, fileType)
-            }
+            onPress={() => onPressMedia!(mediaPath.toString(), fileType)}
             style={{
               ...styles.mediaContainer,
               alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
@@ -289,7 +212,9 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               source={
                 message.uploadStatus === "uploading"
                   ? { uri: chatMessage }
-                  : { uri: `${ASSET_URL}${chatMessage}` }
+                  : {
+                      uri: mediaPath,
+                    }
               }
               style={styles.image}
             />
@@ -309,8 +234,65 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                 <ActivityIndicator size="large" color={theme.themeColor} />
               </AppView>
             )}
-            {/* {senderId != user?._id && (
-            <AppIconTouchable
+            {senderId != user?._id &&
+              !message?.isDownloaded &&
+              !downloadedMessages.has(message.localId || "") && (
+                <AppIconTouchable
+                  style={{
+                    position: "absolute",
+                    right: 0,
+                    bottom: 0,
+                    top: 0,
+                    left: 0,
+                    zIndex: 1,
+                    alignSelf: "center",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                  onPress={async () => {
+                    try {
+                      const localPath = await Utility.sharedInstance.download(
+                        message,
+                        chatMessage
+                      );
+                      Logger.log("localPath", localPath);
+                      // Encrypt local path with same chatKey and persist
+                      const encryptedLocal = encrypt(
+                        localPath,
+                        String(chatKey)
+                      );
+                      markMessageDownloaded(
+                        realm as any,
+                        String(message.localId || ""),
+                        encryptedLocal
+                      );
+                      // Update local state to hide download icon immediately
+                      setDownloadedMessages((prev) =>
+                        new Set(prev).add(message.localId || "")
+                      );
+                      Logger.log("encryptedLocal", encryptedLocal);
+                    } catch (e) {
+                      Logger.log("download error", e);
+                    }
+                  }}
+                  source={downlaodIcon}
+                  iconstyle={{
+                    tintColor: theme.themeColor,
+                    ...styles.downloadIcon,
+                  }}
+                />
+              )}
+          </TouchableOpacity>
+        </>
+      ) : fileType === "videos" ? (
+        <TouchableOpacity
+          style={{
+            ...styles.mediaContainer,
+            alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
+          }}
+        >
+          {message.uploadStatus === "uploading" && (
+            <AppView
               style={{
                 position: "absolute",
                 right: 0,
@@ -321,52 +303,101 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                 alignItems: "center",
                 justifyContent: "center",
               }}
-              onPress={() =>
-                Utility.sharedInstance.download(message, chatMessage)
-              }
+            >
+              <ActivityIndicator size="large" color={theme.themeColor} />
+            </AppView>
+          )}
+          {senderId != user?._id &&
+          !message?.isDownloaded &&
+          !downloadedMessages.has(message.localId || "") ? (
+            <AppIconTouchable
+              style={{
+                position: "absolute",
+                right: 0,
+                bottom: 0,
+                top: 0,
+                left: 0,
+                zIndex: 1,
+
+                alignSelf: "center",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+              onPress={async () => {
+                try {
+                  const localPath = await Utility.sharedInstance.download(
+                    message,
+                    chatMessage
+                  );
+                  Logger.log("localPath", localPath);
+                  // Encrypt local path with same chatKey and persist
+                  const encryptedLocal = encrypt(localPath, String(chatKey));
+                  markMessageDownloaded(
+                    realm as any,
+                    String(message.localId || ""),
+                    encryptedLocal
+                  );
+                  // Update local state to hide download icon immediately
+                  setDownloadedMessages((prev) =>
+                    new Set(prev).add(message.localId || "")
+                  );
+                  Logger.log("encryptedLocal", encryptedLocal);
+                } catch (e) {
+                  Logger.log("download error", e);
+                }
+              }}
               source={downlaodIcon}
               iconstyle={{
+                tintColor: theme.themeColor,
                 ...styles.downloadIcon,
               }}
             />
-          )} */}
-          </TouchableOpacity>
-        </>
-      ) : fileType === "videos" ? (
-        <AppView
-          style={{
-            ...styles.mediaContainer,
-            alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
-          }}
-        >
-          <TouchableOpacity
-            onPress={() => {
-              setFullscreen(!fullscreen);
-            }}
-            style={{
-              position: "absolute",
-              top: 0,
-              right: 0,
-              bottom: 0,
-              zIndex: 1,
-              left: 0,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <PlayIcon />
-          </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={() => {
+                Logger.log("mmm", mediaPath);
+                const messageId = message.localId || "";
+                setVideoStates((prev) => ({
+                  ...prev,
+                  [messageId]: {
+                    fullscreen: true,
+                    showControls: true,
+                  },
+                }));
+              }}
+              style={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 1,
+                left: 0,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <PlayIcon />
+            </TouchableOpacity>
+          )}
           <VideoPlayer
             background={
-              message?.uploadStatus === "uploading"
-                ? chatMessage
-                : `${ASSET_URL}${chatMessage}`
+              message?.uploadStatus === "uploading" ? chatMessage : mediaPath
             }
-            fullscreen={fullscreen}
+            onFullscreenPlayerDidDismiss={() => {
+              const messageId = message.localId || "";
+              setVideoStates((prev) => ({
+                ...prev,
+                [messageId]: {
+                  fullscreen: false,
+                  showControls: false,
+                },
+              }));
+            }}
+            fullscreen={videoStates[message.localId || ""]?.fullscreen || false}
             paused={true}
-            controls={false}
+            controls={videoStates[message.localId || ""]?.showControls || false}
           />
-        </AppView>
+        </TouchableOpacity>
       ) : fileType === "documents" ? (
         <AppView
           style={{
@@ -374,8 +405,54 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
           }}
         >
+          {senderId != user?._id &&
+            !message?.isDownloaded &&
+            !downloadedMessages.has(message.localId || "") && (
+              <AppIconTouchable
+                style={{
+                  position: "absolute",
+                  right: 0,
+                  bottom: 0,
+                  top: 0,
+                  left: 0,
+                  zIndex: 1,
+
+                  alignSelf: "center",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+                onPress={async () => {
+                  try {
+                    const localPath = await Utility.sharedInstance.download(
+                      message,
+                      chatMessage
+                    );
+                    Logger.log("localPath", localPath);
+                    // Encrypt local path with same chatKey and persist
+                    const encryptedLocal = encrypt(localPath, String(chatKey));
+                    markMessageDownloaded(
+                      realm as any,
+                      String(message.localId || ""),
+                      encryptedLocal
+                    );
+                    // Update local state to hide download icon immediately
+                    setDownloadedMessages((prev) =>
+                      new Set(prev).add(message.localId || "")
+                    );
+                    Logger.log("encryptedLocal", encryptedLocal);
+                  } catch (e) {
+                    Logger.log("download error", e);
+                  }
+                }}
+                source={downlaodIcon}
+                iconstyle={{
+                  tintColor: theme.themeColor,
+                  ...styles.downloadIcon,
+                }}
+              />
+            )}
           <DocumentMessage
-            uri={`${ASSET_URL}${chatMessage}`}
+            uri={mediaPath.toString()}
             name={message.media_name}
           />
           {message.uploadStatus === "uploading" && (
@@ -403,12 +480,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
           }}
         >
-          <AudioPlayerProvider>
-            <AudioMessage
-              path={`${ASSET_URL}${chatMessage}`}
-              messageId={message.media_name}
-            />
-          </AudioPlayerProvider>
+          <AudioMessage path={audioPath} messageId={message.media_name} />
         </AppView>
       ) : fileType === "text" ? (
         <>
@@ -420,7 +492,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   : { alignSelf: "flex-start" }),
               }}
             >
-              {senderId != user?._id && message.senderDetails?.[0]?.name}
+              {senderId != user?._id && message.sender_name}
             </AppText>
           )}
           {chatMessage && (
@@ -432,7 +504,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   : styles.receivedMessage),
               }}
             >
-             {/* <TouchableOpacity onLongPress={()=>{copyToClipboard(chatMessage.toString())}}> */}
+              {/* <TouchableOpacity onLongPress={()=>{copyToClipboard(chatMessage.toString())}}> */}
               <AppText
                 style={{
                   ...apptheme.h15,

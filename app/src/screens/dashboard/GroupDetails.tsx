@@ -45,6 +45,8 @@ import ChatMedia from "../../../res/components/ChatMedia";
 import Line from "../../../res/assets/svg/Line.svg";
 import { reset } from "../../../res/navigation/rootNavigation";
 import { useImagePreview } from "../../../res/HOC/withImagePreview";
+import { useRealm } from "@realm/react";
+import { getDownloadedMediaMessages } from "../../realm/chatRoomUtils";
 
 const GroupDetails = ({ navigation, route }: any) => {
   Logger.log("route", route);
@@ -60,18 +62,34 @@ const GroupDetails = ({ navigation, route }: any) => {
   const exitGroupBottomSheetRef = useRef<BottomModalMethods>(null);
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
   const { showImagePreview } = useImagePreview();
+  const realm = useRealm();
 
   useFocusEffect(
     React.useCallback(() => {
       setGroupDetails({});
       _getGroupDetails(groupId);
-      _getMediaList();
+      _getMediaListFromRealm();
     }, [])
   );
 
   useEffect(() => {
     //_getMediaList();
   }, []);
+
+  const _getMediaListFromRealm = () => {
+    try {
+      if (realm && groupId) {
+        const mediaMessages = getDownloadedMediaMessages(realm, groupId);
+        setChatMediaList(mediaMessages);
+        Logger.log(
+          `Loaded ${mediaMessages.length} downloaded media messages from Realm for group ${groupId}`
+        );
+      }
+    } catch (error) {
+      Logger.log("Error loading media from Realm:", error);
+      setChatMediaList([]);
+    }
+  };
 
   const _getMediaList = async () => {
     try {

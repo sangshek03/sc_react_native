@@ -50,6 +50,7 @@ interface BackendUser {
   phoneNumber: string;
   participants_exists: boolean;
   participants_exists_message?: string;
+  image?: string;
 }
 
 const CreateGroup = ({ navigation, route }: any) => {
@@ -185,6 +186,7 @@ const CreateGroup = ({ navigation, route }: any) => {
                         match.participants_exists_message,
                       isRegistered: true,
                       isSelected: false,
+                      image: match.image,
                     };
                   }
                   return null;
