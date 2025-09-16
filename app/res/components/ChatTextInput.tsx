@@ -7,6 +7,8 @@ import {
   View,
   Animated,
   Dimensions,
+  Alert,
+  Linking,
 } from "react-native";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { AppIcon, AppView, ImagePickerBottomSheet } from "./commonComponents";
@@ -34,10 +36,12 @@ const ChatTextInput = (props: any) => {
     handleDocumentPicked,
     onFocus,
     onStopRecording,
+    onPressAttachment,
+    showAttachmentPicker,
     activeOpacity,
   } = props;
   const [inputText, setInputText] = useState("");
-  const [showAttachmentPicker, setShowAttachmentPicker] = useState(false);
+  //const [showAttachmentPicker, setShowAttachmentPicker] = useState(false);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const theme = useContext(ThemeContext);
   const [isRecording, setIsRecording] = useState(false);
@@ -75,7 +79,8 @@ const ChatTextInput = (props: any) => {
         handleImagePicked?.(result);
       }
     } catch (error) {}
-    setShowAttachmentPicker(false);
+
+    //setShowAttachmentPicker(false);
   };
 
   const _startRecording = async () => {
@@ -158,17 +163,37 @@ const ChatTextInput = (props: any) => {
       ]).start();
     }
   };
+  const sdkVersion = Platform.Version;
 
-  const bottomMargin = 30;
+  const bottomMargin = 80;
 
   // Touch handlers for swipe-to-cancel
-  const handleTouchStart = (event: any) => {
+  const handleTouchStart = async (event: any) => {
     const { pageX, pageY } = event.nativeEvent;
     touchStartX.current = pageX;
     touchStartY.current = pageY;
 
     if (isAndroid) {
-      requestAudioPermission();
+      const res = await requestAudioPermission();
+      Logger.log("res", res);
+      if (!res) {
+        // Utility.sharedInstance.showToast("Audio permission denied");
+        Alert.alert(
+          "Permission Needed",
+          "Please enable microphone permission in Settings to continue.",
+          [
+            {
+              text: "Cancel",
+              style: "cancel",
+            },
+            {
+              text: "Open Settings",
+              onPress: () => Linking.openSettings(),
+            },
+          ]
+        );
+        return;
+      }
     }
     Utility.sharedInstance.showToast("Hold to record, swipe left to cancel");
 
@@ -295,7 +320,7 @@ const ChatTextInput = (props: any) => {
       >
         <AppView isRow style={styles.inputContainer}>
           <TextInput
-            onPressIn={() => setShowAttachmentPicker(false)}
+            onPressIn={onFocus}
             caretHidden={isRecording}
             cursorColor={theme.themeColor}
             placeholderTextColor={theme.color89}
@@ -309,9 +334,7 @@ const ChatTextInput = (props: any) => {
                 : "Type something"
             }
             value={inputText}
-            onFocus={() => {
-              setShowAttachmentPicker(false);
-            }}
+            onFocus={onFocus}
             onChangeText={setInputText}
             onSubmitEditing={sendMe}
             multiline
@@ -321,15 +344,16 @@ const ChatTextInput = (props: any) => {
             }
           />
           <TouchableOpacity
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={{
               marginRight: 15,
-              bottom: 8,
+              bottom: 0,
               position: "absolute",
-              right: 40,
+              right: 30,
+              zIndex: 999,
+              padding: 10,
             }}
-            onPress={() => {
-              setShowAttachmentPicker(!showAttachmentPicker);
-            }}
+            onPress={onPressAttachment}
           >
             <Paperclip />
           </TouchableOpacity>
@@ -429,9 +453,7 @@ const ChatTextInput = (props: any) => {
             type="chat"
             isDocument
             visible={showAttachmentPicker}
-            onClose={() => {
-              setShowAttachmentPicker(false);
-            }}
+            onClose={onPressAttachment}
             isKeyboardOpen={isKeyboardOpen}
             onImagePickedVideo={handleImagePickedVideo}
             onDocumentPicked={handleDocumentPicked}
@@ -449,7 +471,7 @@ export default ChatTextInput;
 const styles = StyleSheet.create({
   inputContainer: {
     width: phoneWidth - 85,
-    height: 44,
+    //height: 44,
     alignItems: "center",
     backgroundColor: "#FFFF",
     borderWidth: 1,

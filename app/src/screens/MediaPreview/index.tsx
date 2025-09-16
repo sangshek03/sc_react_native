@@ -61,7 +61,12 @@ const MultiMediaPreview: React.FC<PreviewProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+      transparent={false}
+    >
       <View style={styles.container}>
         {/* Top bar with close icon */}
         <TouchableOpacity

@@ -19,51 +19,100 @@ export const saveIncomingMessage = (realm: Realm, data: any) => {
   upsertMessage(realm, data);
 };
 
-// Save incoming message and create room for recipient if needed (WhatsApp-like behavior)
-export const saveIncomingMessageWithRoomCreation = (
-  realm: Realm,
-  data: any,
-  currentUserId: string
-) => {
+// common helper
+// export function updateMessageStatus({
+//   realm,
+//   roomId,
+//   participantId,
+//   newStatus,
+//   localId,
+// }: {
+//   realm: Realm;
+//   roomId: string;
+//   participantId: string;
+//   newStatus: "un_delivered" | "delivered" | "seen";
+//   ackStatus?: boolean;
+//   localId?: string; // optional
+// }) {
+//   try {
+//     realm.write(() => {
+//       let messages;
+
+//       if (localId) {
+//         // update only one message (roomId + localId)
+//         messages = realm
+//           .objects("Message")
+//           .filtered("roomId == $0 AND localId == $1", roomId, localId);
+//       } else {
+//         // update all messages in the room
+//         messages = realm.objects("Message").filtered("roomId == $0", roomId);
+//       }
+
+//       messages.forEach((msg: any) => {
+//         const updated = msg.seen_details.map((d: any) => {
+//           if (String(d.participantId) === String(participantId)) {
+//             return {
+//               ...d,
+//               status: newStatus,
+//             };
+//           }
+//           return d; // untouched
+//         });
+//         Logger.log("updated", updated);
+//         msg.seen_details = updated;
+//       });
+//     });
+//   } catch (err) {
+//     console.error("updateMessageStatus error:", err);
+//   }
+// }
+
+export function updateMessageStatus({
+  realm,
+  roomId,
+  participantId,
+  newStatus,
+  localId,
+}: {
+  realm: Realm;
+  roomId: string;
+  participantId: string;
+  newStatus: "un_delivered" | "delivered" | "seen";
+  ackStatus?: boolean;
+  localId?: string;
+}) {
   try {
-    // Save the message first
-    upsertMessage(realm, data);
+    realm.write(() => {
+      let messages;
 
-    // Check if this is a one-on-one message and create room for recipient if needed
-    if (data.roomId && data.senderId && data.senderId !== currentUserId) {
-      // Check if room exists for current user
-      const existingRoom = realm.objectForPrimaryKey("ChatRoom", data.roomId);
-
-      if (!existingRoom) {
-        Logger.log(
-          "Creating room for recipient on incoming message:",
-          data.roomId
-        );
-
-        // Create room for current user (recipient) with sender's details
-        const senderDetails = {
-          _id: data.senderId,
-          name: data.sender_name || "",
-          countryCode: "",
-          phoneNumber: "",
-          onlineStatus: true,
-          isDelete: false,
-          image: "",
-        };
-
-        createRoomForRecipient(
-          realm,
-          currentUserId, // recipient's user ID
-          senderDetails,
-          data.roomId,
-          data.chat_encryptedId || ""
-        );
+      if (localId) {
+        // update only one message
+        messages = realm
+          .objects("Message")
+          .filtered("roomId == $0 AND localId == $1", roomId, localId);
+      } else {
+        // update all messages in the room
+        messages = realm.objects("Message").filtered("roomId == $0", roomId);
       }
-    }
-  } catch (error) {
-    Logger.log("Error in saveIncomingMessageWithRoomCreation:", error);
+
+      messages.forEach((msg: any) => {
+        const details = msg.seen_details;
+
+        // find existing index
+        const idx = details.findIndex(
+          (d: any) => String(d.participantId) === String(participantId)
+        );
+
+        if (idx !== -1) {
+          // update in place
+          details[idx].status = newStatus;
+        }
+      });
+    });
+  } catch (err) {
+    console.error("updateMessageStatus error:", err);
   }
-};
+}
 
 // Mark a message as seen for a specific localId and user
 export const markSeenByLocalId = (
@@ -170,31 +219,31 @@ export const markAllSeenInRoomForUser = (
   roomId: string,
   seenByUserId: string
 ) => {
-  realm.write(() => {
-    const realmMessages: any = (realm.objects("Message") as any).filtered(
-      "roomId == $0",
-      roomId
-    );
+  try {
+    realm.write(() => {
+      const realmMessages = realm
+        .objects("Message")
+        .filtered("roomId == $0", roomId);
+      Logger.log("realmMessages", realmMessages);
+      realmMessages.forEach((m: any) => {
+        const existing: any[] = Array.isArray(m.seen_details)
+          ? [...m.seen_details]
+          : [];
+        console.log("Before update", m.seen_details);
 
-    realmMessages.forEach((m: any) => {
-      const existing = Array.isArray(m.seen_details)
-        ? (m.seen_details as any[])
-        : [];
-      const idx = existing.findIndex(
-        (d: any) => String(d?.participantId) === String(seenByUserId)
-      );
-      if (idx >= 0) {
-        const copy = existing.slice();
-        copy[idx] = { ...copy[idx], status: "seen" };
-        m.seen_details = copy as any;
-      } else {
-        m.seen_details = [
-          ...existing,
-          { participantId: String(seenByUserId), status: "seen" },
-        ] as any;
-      }
+        const idx = existing.findIndex(
+          (d) => String(d?.participantId) === String(seenByUserId)
+        );
+        Logger.log("idx", idx);
+        if (idx >= 0) {
+          existing[idx] = { ...existing[idx], status: "seen" };
+          m.seen_details = existing as any;
+        }
+      });
     });
-  });
+  } catch (error) {
+    Logger.log("errr", error);
+  }
 };
 
 // Mark a message as downloaded and replace its message (URL) with local path (already encrypted)
@@ -213,5 +262,47 @@ export const markMessageDownloaded = (
     });
   } catch (e) {
     Logger.log("markMessageDownloaded error", e);
+  }
+};
+
+// Delete one or multiple messages from Realm
+export const deleteMessagesFromRealm = (
+  realm: Realm,
+  localIds: string[] // array of localIds
+) => {
+  try {
+    realm.write(() => {
+      // Find all messages that match localIds
+      const messagesToDelete = realm
+        .objects("Message")
+        .filtered("localId IN $0", localIds);
+
+      if (messagesToDelete.length > 0) {
+        realm.delete(messagesToDelete);
+        console.log(`Deleted ${messagesToDelete.length} messages from Realm`);
+      } else {
+        console.log("No messages found for deletion");
+      }
+    });
+  } catch (err) {
+    console.error("Error deleting messages from Realm:", err);
+  }
+};
+
+export const softDeleteMessages = (realm: Realm, localIds: string[]) => {
+  try {
+    Logger.log("soft deleting");
+    realm.write(() => {
+      const messages = realm
+        .objects("Message")
+        .filtered("localId IN $0", localIds);
+
+      messages.forEach((m: any) => {
+        m.messageType = "delete_msg";
+        m.message = ""; // optional: clear message text
+      });
+    });
+  } catch (err) {
+    console.error("Error soft deleting messages:", err);
   }
 };

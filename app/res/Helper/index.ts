@@ -183,3 +183,15 @@ export const toBoolean = (value: any): boolean => {
   }
   return Boolean(value);
 };
+
+export const compareDeviceWithServerTime = (serverTime: number): number => {
+  // Normalize server time (if seconds → convert to ms)
+  if (serverTime < 1e12) {
+    serverTime = serverTime * 1000;
+  }
+
+  const deviceTime = Date.now(); // current device time in ms
+  const diff = deviceTime - serverTime;
+
+  return diff; // +ve → device ahead, -ve → device behind
+};

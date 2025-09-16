@@ -67,6 +67,7 @@ export class MessageDetails extends Realm.Object {
   unRead_count?: number;
   senderName?: any;
   actionName?: any;
+  sender_phoneNumber?: string;
 
   static schema = {
     name: "MessageDetails",
@@ -79,6 +80,7 @@ export class MessageDetails extends Realm.Object {
       unRead_count: "int",
       senderName: "string",
       actionName: "string",
+      sender_phoneNumber: "string",
     },
   };
 }
@@ -146,6 +148,8 @@ export class Message extends Realm.Object {
   senderDetails?: Realm.Mixed; // can hold any object
   seen_details?: SeenDetail[];
   isDownloaded?: boolean;
+  isForwarded?: boolean;
+  sender_phoneNumber?: string;
 
   static schema = {
     name: "Message",
@@ -167,6 +171,8 @@ export class Message extends Realm.Object {
       senderDetails: "mixed",
       seen_details: "SeenDetail[]",
       isDownloaded: "bool?",
+      isForwarded: "bool?",
+      sender_phoneNumber: "string?",
     },
   };
 }

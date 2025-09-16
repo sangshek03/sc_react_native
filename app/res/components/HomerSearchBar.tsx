@@ -5,7 +5,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import React from "react";
+import React, { useEffect } from "react";
 import { AppView } from "./commonComponents";
 import { searchbarBG } from "../assets/Assets";
 import { phoneWidth } from "../Helper";
@@ -15,11 +15,19 @@ import { TextInput, Keyboard } from "react-native";
 import { ThemeContext } from "../Theme/ThemeContext";
 import { useContext } from "react";
 import Search from "../assets/svg/search.svg";
+import useStore from "../../src/zustand/store";
 
 const HomerSearchBar = (props: any) => {
   const { onChangeText, value, onPressSearch } = props;
   const theme = useContext(ThemeContext);
   const searchInputRef = React.useRef<TextInput>(null);
+  const { searchValue } = useStore();
+  useEffect(() => {
+    if (searchValue == "") {
+      searchInputRef?.current?.clear();
+    }
+  }, [searchValue]);
+
   return (
     <AppView style={{ alignSelf: "center", marginTop: 10 }}>
       <ImageBackground

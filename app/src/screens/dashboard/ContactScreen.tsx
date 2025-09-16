@@ -1,11 +1,13 @@
 import {
   Alert,
+  AppState,
+  Linking,
   PermissionsAndroid,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   AppFastImage,
   AppIcon,
@@ -28,7 +30,10 @@ import {
   sendInvite,
   splitNumber,
 } from "../../../res/Helper";
-import Utility, { addQueryParamsToUrl } from "../../utils/Utility";
+import Utility, {
+  addQueryParamsToUrl,
+  requestContactsPermission,
+} from "../../utils/Utility";
 import Contacts from "react-native-contacts";
 import { RouteNames } from "../../../res/navigation/routenames";
 import HomerSearchBar from "../../../res/components/HomerSearchBar";
@@ -42,6 +47,8 @@ import {
   checkOneOnOneRoomExists,
 } from "../../realm/chatRoomUtils";
 import { useRealm } from "@realm/react";
+import { useFocusEffect } from "@react-navigation/native";
+import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
 
 // Example usage in your component:
 const ContactScreen = ({ navigation }: any) => {
@@ -49,6 +56,8 @@ const ContactScreen = ({ navigation }: any) => {
   const theme = useContext(ThemeContext);
   const [contacts, setContacts] = useState<any>([]);
   const { user } = useStore();
+  const appState = useRef(AppState.currentState);
+
   const userId = user?._id; // Get this from your auth state
   const {
     chatRooms,
@@ -61,13 +70,27 @@ const ContactScreen = ({ navigation }: any) => {
   } = useChatRooms(realm, userId);
 
   useEffect(() => {
+    // First load when component mounts
     _getContactList();
+  }, []);
 
-    // Debug: Check current rooms in database
-    if (realm) {
-      getAllRooms(realm);
-    }
-  }, [realm]);
+  // useEffect(() => {
+  //   const sub = AppState.addEventListener("change", (nextState) => {
+  //     Logger.log("nextState", nextState);
+  //     const prevState = appState.current;
+  //     appState.current = nextState; // keep updated
+
+  //     if (prevState.match(/inactive|background/) && nextState === "active") {
+  //       Logger.log("Back from settings – refresh contacts");
+  //       _getContactList();
+  //     }
+  //   });
+
+  //   return () => {
+  //     // 🧹 remove exactly the listener you added
+  //     sub.remove();
+  //   };
+  // }, []); // <-- empty dependency array = add once
 
   const _getContactList = async () => {
     if (isAndroid) {
@@ -105,11 +128,42 @@ const ContactScreen = ({ navigation }: any) => {
               })
               .catch((e) => console.log(e));
           } else {
-            navigation.goBack();
+            Alert.alert(
+              "Permission Needed",
+              "Please enable contacts permission in Settings to continue.",
+              [
+                {
+                  text: "Cancel",
+                  style: "cancel",
+                  onPress: () => navigation.goBack(),
+                },
+                {
+                  text: "Open Settings",
+                  onPress: () => Linking.openSettings(),
+                },
+              ]
+            );
+            //_getContactList();
+            //navigation.goBack();
           }
         })
         .catch((error) => {
-          navigation.goBack();
+          Alert.alert(
+            "Permission Needed",
+            "Please enable contacts permission in Settings to continue.",
+            [
+              {
+                text: "Cancel",
+                style: "cancel",
+                onPress: () => navigation.goBack(),
+              },
+              {
+                text: "Open Settings",
+                onPress: () => Linking.openSettings(),
+              },
+            ]
+          );
+          //navigation.goBack();
         });
     } else {
       Contacts.getAll()
@@ -156,7 +210,7 @@ const ContactScreen = ({ navigation }: any) => {
       Logger.log("check user res", res);
       if (res != undefined) {
         if (res?.userExists) {
-          _createRoom(res?.userDetails);
+          _createRoom(res?.userDetails, item);
         } else {
           Alert.alert(
             "Invite to Siren",
@@ -178,7 +232,7 @@ const ContactScreen = ({ navigation }: any) => {
     }
   };
 
-  const _createRoom = async (userDetails: any) => {
+  const _createRoom = async (userDetails: any, item: any) => {
     const param = {
       participantId: userDetails?._id, // Required
     };
@@ -192,35 +246,45 @@ const ContactScreen = ({ navigation }: any) => {
       Logger.log("create room response", response);
       if (response != undefined) {
         if (response?.code == 201) {
-          handleContactPress(
-            userDetails,
-            response?.data?.uniqueId,
-            response?.data?.chat_encryptedId
-          );
+          const updatedDetails = {
+            ...userDetails, // copy all old fields
+            name: item.name, // override only name
+          };
+          // handleContactPress(
+          //   userDetails,
+          //   response?.data?.uniqueId,
+          //   response?.data?.chat_encryptedId,
+          //   item
+          // );
           navigation.replace(RouteNames.chatmessages, {
             chat_encryptedId: response?.data?.chat_encryptedId,
             roomId: response?.data?.uniqueId,
-            participantDetails: userDetails,
+            participantDetails: updatedDetails,
             userId: response?.data?.created_by,
           });
         } else {
-          const existingRoom = checkOneOnOneRoomExists(
-            realm,
-            userId,
-            userDetails._id
-          );
-          if (!existingRoom) {
-            handleContactPress(
-              userDetails,
-              response?.data?.roomId,
-              response?.data?.chat_encryptedId
-            );
-          }
+          const updatedDetails = {
+            ...userDetails, // copy all old fields
+            name: item.name, // override only name
+          };
+          // const existingRoom = checkOneOnOneRoomExists(
+          //   realm,
+          //   userId,
+          //   userDetails._id
+          // );
+          // if (!existingRoom) {
+          //   handleContactPress(
+          //     userDetails,
+          //     response?.data?.roomId,
+          //     response?.data?.chat_encryptedId,
+          //     item
+          //   );
+          // }
 
           navigation.replace(RouteNames.chatmessages, {
             chat_encryptedId: response?.data?.chat_encryptedId,
             roomId: response?.data?.roomId,
-            participantDetails: userDetails,
+            participantDetails: updatedDetails,
             userId: response?.data?.created_by,
           });
 
@@ -263,12 +327,14 @@ const ContactScreen = ({ navigation }: any) => {
     );
   };
 
+  const normalize = (s: string) => s.replace(/\s+/g, "").toLowerCase(); // remove all spaces, lowercase
+
   const _searchContact = (text: string) => {
     if (text == "") {
       _getContactList();
     } else {
       const filteredContacts = contacts.filter((contact: any) => {
-        return contact?.name?.toLowerCase().includes(text.toLowerCase());
+        return normalize(contact?.name).includes(normalize(text));
       });
       setContacts(filteredContacts);
     }
@@ -278,7 +344,8 @@ const ContactScreen = ({ navigation }: any) => {
   const handleContactPress = async (
     contact: any,
     roomId: any,
-    chat_encryptedId: any
+    chat_encryptedId: any,
+    item: any
   ) => {
     Logger.log("contact", contact);
 
@@ -294,7 +361,7 @@ const ContactScreen = ({ navigation }: any) => {
 
     const participantDetails = {
       _id: contact._id,
-      name: contact.name,
+      name: item.name,
       countryCode: contact.countryCode,
       phoneNumber: contact.phoneNumber,
       onlineStatus: contact.onlineStatus, // Default to true

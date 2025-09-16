@@ -10,6 +10,7 @@ import CryptoJS from "crypto-js";
 import crypto from "react-native-quick-crypto";
 import { Buffer } from "buffer";
 import { ASSET_URL } from "../../res/Network/URL";
+import { Linking } from "react-native";
 
 export default class Utility {
   static sharedInstance =
@@ -159,9 +160,9 @@ export default class Utility {
           subFolder = "HiAstro Images";
         } else if (item.messageType === "video") {
           subFolder = "HiAstro Videos";
-        } else if (item.messageType === "audio") {
+        } else if (item.messageType === "voice") {
           subFolder = "HiAstro Audio";
-        } else if (item.type === "document") {
+        } else if (item.messageType === "doc") {
           subFolder = "HiAstro Documents";
         }
       }
@@ -179,7 +180,7 @@ export default class Utility {
               return `${RNFS.PicturesDirectoryPath}/HiAstro`;
             case "video":
               return `${RNFS.MoviesDirectoryPath}/HiAstro`;
-            case "audio":
+            case "voice":
               return `${RNFS.MusicDirectoryPath}/HiAstro`;
 
             default:
@@ -225,7 +226,7 @@ export default class Utility {
           if (isAndroid) {
             await RNFS.scanFile(localPath);
           }
-          Utility.sharedInstance.showToast("Downloaded");
+          //Utility.sharedInstance.showToast("Downloaded");
           return localPath;
         } else {
           Utility.sharedInstance.showToast("Failed to download");
@@ -768,4 +769,43 @@ export function MasterDecrypt(encryptedText) {
   let decrypted = decipher.update(encrypted, "hex", "utf8");
   decrypted += decipher.final("utf8");
   return decrypted;
+}
+
+export async function requestContactsPermission() {
+  // 1️⃣ Check current status first
+  const status = await PermissionsAndroid.check(
+    PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+  );
+  if (status) return true; // already granted
+
+  // 2️⃣ Request it
+  const result = await PermissionsAndroid.request(
+    PermissionsAndroid.PERMISSIONS.READ_CONTACTS,
+    {
+      title: "Contacts Permission",
+      message: "This app needs access to your contacts to show your friends.",
+      buttonPositive: "OK",
+      buttonNegative: "Cancel",
+    }
+  );
+
+  if (result === PermissionsAndroid.RESULTS.GRANTED) {
+    return true;
+  }
+
+  // 3️⃣ If denied, handle “never ask again” vs normal deny
+  if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+    Alert.alert(
+      "Permission Needed",
+      "Please enable contacts permission in Settings to continue.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Open Settings", onPress: () => Linking.openSettings() },
+      ]
+    );
+    return false;
+  }
+
+  // 4️⃣ Normal deny: you can ask again later
+  return false;
 }

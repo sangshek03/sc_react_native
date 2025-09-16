@@ -19,9 +19,10 @@ export const RouteNames = {
   allChatMedia: "allChatMedia",
   mediaPreview: "mediaPreview",
   notification: "notification",
-  chatList:'chatList',
-  plan:'plan',
-  setting:'setting',
-  profile:'profile',
-  home:'home'
+  chatList: "chatList",
+  plan: "plan",
+  setting: "setting",
+  profile: "profile",
+  home: "home",
+  forwardmessage: "forwardmessage",
 } as const;

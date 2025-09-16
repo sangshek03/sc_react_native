@@ -65,7 +65,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
     allchat,
     user,
     setSearchValue,
-
+    searchValue,
     clearAllChat,
     clearGroupList,
     tabIndex,
@@ -82,6 +82,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
   useFocusEffect(
     React.useCallback(() => {
       saveMasterKey();
+      setMenuPopUp(false);
       _getUnreadNotificationCount();
       if (user?.loginKey == 2) {
         clearAllChat();
@@ -117,8 +118,9 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
   };
 
   return (
-    <TouchableWithoutFeedback
-      style={{ flex: 1, backgroundColor: theme.white }}
+    <TouchableOpacity
+      activeOpacity={1}
+      style={{ flex: 1 }}
       onPress={() => setMenuPopUp(false)}
     >
       <ImageBackground
@@ -179,14 +181,16 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
                   </AppView>
                 ))}
             </TouchableOpacity>
-            <Pressable
-              style={{}}
-              onPress={() => {
-                setMenuPopUp(!showMenuPopup);
-              }}
-            >
-              <ThreeDot style={{ marginLeft: 10 }} />
-            </Pressable>
+            {user?.loginKey == 2 ? null : (
+              <Pressable
+                style={{}}
+                onPress={() => {
+                  setMenuPopUp(!showMenuPopup);
+                }}
+              >
+                <ThreeDot style={{ marginLeft: 10 }} />
+              </Pressable>
+            )}
             {/* {tabIndex == 1 && (
               <Tooltip
                 isVisible={toolTipVisible}
@@ -235,17 +239,20 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
 
         {!showMenuPopup ? null : (
           <AppView style={styles.menuContainer}>
-            <TouchableOpacity
-              style={{ width: 160 }}
-              onPress={() => {
-                setMenuPopUp(false);
-                navigation.navigate(RouteNames.createGroup);
-              }}
-            >
-              <AppText style={{ marginLeft: 10 }}>Create New Group</AppText>
-            </TouchableOpacity>
+            {
+              <TouchableOpacity
+                style={{ width: 160 }}
+                onPress={() => {
+                  setMenuPopUp(false);
+                  navigation.navigate(RouteNames.createGroup);
+                }}
+              >
+                <AppText style={{ marginLeft: 10 }}>Create New Group</AppText>
+              </TouchableOpacity>
+            }
             <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
             <TouchableOpacity
+              style={{ width: 160 }}
               onPress={() => {
                 setMenuPopUp(false);
                 navigation.navigate(RouteNames.plan);
@@ -256,6 +263,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
             <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
 
             <TouchableOpacity
+              style={{ width: 160 }}
               onPress={() => {
                 setMenuPopUp(false);
                 navigation.navigate(RouteNames.setting);
@@ -268,6 +276,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
             <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
 
             <TouchableOpacity
+              style={{ width: 160 }}
               onPress={() => {
                 setMenuPopUp(false);
                 navigation.navigate(RouteNames.profile);
@@ -286,7 +295,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           <AppView
             style={{
               position: "absolute",
-              bottom: 20,
+              bottom: 90,
               right: 20,
               //left: 0,
               justifyContent: "center",
@@ -336,7 +345,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           }
         />
       </ImageBackground>
-    </TouchableWithoutFeedback>
+    </TouchableOpacity>
   );
 };
 

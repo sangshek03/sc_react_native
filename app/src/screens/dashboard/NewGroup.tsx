@@ -30,10 +30,13 @@ import { useRealm } from "@realm/react";
 import { useChatRooms } from "../../hooks/useChatRooms";
 import useStore from "../../zustand/store";
 import {
+  getChatRoomById,
   ParticipantData,
   ParticipantDetailsData,
+  updateChatRoomMessage,
 } from "../../realm/chatRoomUtils";
 import { useUpload } from "../../../res/hooks/useUpload";
+import Utility from "../../utils/Utility";
 
 type FormData = {
   groupName: string;
@@ -66,7 +69,9 @@ const NewGroup = ({ navigation, route }: any) => {
   };
 
   const onSubmit = async (data: FormData): Promise<void> => {
+    Utility.sharedInstance.HOC.showHideProgressBar(true);
     Logger.log("data", data);
+
     const participantIds = route?.params?.selectedContacts?.map(
       (item: any) => item._id
     );
@@ -89,19 +94,6 @@ const NewGroup = ({ navigation, route }: any) => {
       );
       Logger.log("create group res", res);
       if (res?.code == 201) {
-        if (profileImage) {
-          const uploadedPath = await uploadImage({
-            fileUri: profileImage || "",
-            fileName: imageName || "",
-            fileType: imageType || "",
-            mediaType: "image",
-            type: "profle-image",
-            userId: user?._id,
-          });
-          Logger.log("uploadedPath", uploadedPath);
-          imageUrl = uploadedPath || "";
-        }
-
         const selected = route?.params?.selectedContacts || [];
         const participants: ParticipantData[] = selected.map((item: any) => {
           const details: ParticipantDetailsData = {
@@ -119,17 +111,20 @@ const NewGroup = ({ navigation, route }: any) => {
             participant_details: details,
           };
         });
+        const existing = getChatRoomById(realm, res?.data?.uniqueId);
+        if (!existing) {
+          const created = await createGroupRoom(
+            realm,
+            data.groupName,
+            participants,
+            res?.data?.image || "",
+            res?.data?.uniqueId,
+            res?.data?.chat_encryptedId,
+            res?.data?.created_by
+          );
+          Logger.log("realm group created", created?._id);
+        }
 
-        const created = await createGroupRoom(
-          realm,
-          data.groupName,
-          participants,
-          imageUrl || undefined,
-          res?.data?.uniqueId,
-          res?.data?.chat_encryptedId
-        );
-
-        Logger.log("realm group created", created?._id);
         reset(RouteNames.bottomTab);
       }
     } catch (error) {
@@ -195,6 +190,11 @@ const NewGroup = ({ navigation, route }: any) => {
           label={"Group Name"}
           rules={{
             required: "Group name is required",
+            validate: (value: string) =>
+              value.trim().length === 0
+                ? "Group name cannot be only spaces"
+                : /^\S.*$/.test(value) ||
+                  "Group name cannot start with a space",
           }}
         />
       </AppView>

@@ -313,17 +313,26 @@ export default class NetworkManager {
         this.generateAccessToken();
       } else if (error.response.data.code === 505) {
         // Handle 505
+      } else if (error.response.data.code === 404) {
+        // Handle 404
+        removeData("phonenumber");
+        removeData("isOnboardingCompleted");
+
+        removeData(asyncStorageKey.access_token);
+        removeData(asyncStorageKey.refresh_token);
+        NetworkManager.networkManagerInstance!.token = null;
       }
 
       error.response.data.code === 401 ||
       error.response.data.code === 505 ||
+      error.response.data.code === 404 ||
       error.response.data.code === 2
         ? null
         : Alert.alert("", errorMessage);
     } else {
-      error.message === "Network Error" || error.code === "ERR_NETWORK"
-        ? navigateToScreen(RouteNames.Error)
-        : Alert.alert("Something Went Wrong");
+      // error.message === "Network Error" || error.code === "ERR_NETWORK"
+      //   ?   navigateToScreen(RouteNames.Error)
+      //   : Alert.alert("Something Went Wrong");
     }
   }
 }

@@ -146,6 +146,11 @@ const EditGroup = ({ navigation, route }: any) => {
           label={"Group Name"}
           rules={{
             required: "Group name is required",
+            validate: (value: string) =>
+              value.trim().length === 0
+                ? "Group name cannot be only spaces"
+                : /^\S.*$/.test(value) ||
+                  "Group name cannot start with a space",
           }}
         />
       </AppView>

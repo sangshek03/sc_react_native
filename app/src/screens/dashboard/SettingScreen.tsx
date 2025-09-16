@@ -1,4 +1,11 @@
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import React, { useContext, useState } from "react";
 import {
   AppSafeArea,
@@ -27,19 +34,22 @@ import Notification from "../../../res/assets/svg/notification.svg";
 import OFF from "../../../res/assets/svg/off.svg";
 import ON from "../../../res/assets/svg/on.svg";
 import useStore from "../../zustand/store";
-import { disconnectSocket } from "../../utils/socket";
+import { disconnectSocket, getSocket } from "../../utils/socket";
 const menuItems = [
   {
+    id: 1,
     title: "Invite a Friend",
     lefticon: <InviteFriend />,
     icon: <Polygon />,
   },
   {
+    id: 2,
     title: "Privacy Policy",
     lefticon: <PrivacyPolicy />,
     icon: <Polygon />,
   },
   {
+    id: 3,
     title: "Terms of Service",
     lefticon: <TermsOfService />,
     icon: <Polygon />,
@@ -49,10 +59,11 @@ const SettingScreen = () => {
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
   const { setInitialRouteName, clearUser } = useStore();
-  const {setUser ,user, setInitialRouteName } = useStore();
-  const { isNotification} = user || {};
-  const [showNotificationEnableDisable, setNotificationEnableDisable] = useState(isNotification);
-
+  const { setUser, user } = useStore();
+  const { isNotification } = user || {};
+  const [showNotificationEnableDisable, setNotificationEnableDisable] =
+    useState(isNotification);
+  Logger.log("uu", user);
   const _logout = async () => {
     try {
       const res = await NetworkManager.networkManagerInstance?.get(
@@ -62,12 +73,17 @@ const SettingScreen = () => {
       );
       Logger.log("logout res", res);
       if (res != undefined) {
+        const socket = getSocket();
+        if (socket) {
+          socket.io.opts.reconnection = false; // stop auto reconnect
+        }
         disconnectSocket();
         clearUser();
         setInitialRouteName(RouteNames.login);
         removeData(asyncStorageKey.access_token);
         removeData(asyncStorageKey.refresh_token);
         removeData("userData");
+        removeData("loginTimeStamp");
         NetworkManager.networkManagerInstance!.token = null;
         reset(RouteNames.auth);
       }
@@ -76,38 +92,41 @@ const SettingScreen = () => {
     }
   };
 
-  const _notificationEnableDisable = async () =>{
-    try{
-        const param = {
-          isNotification:!showNotificationEnableDisable
-        }
-        Logger.log("ppp",param)
-        const resp = await NetworkManager.networkManagerInstance?.patch(
-          `${ENABLE_DISABLE_NOTIFICATION}`,
-          param,
-          false);
-           Logger.log('Enable Notfication Response', resp);
-       if(resp !== undefined && resp.code === 200){
+  const _notificationEnableDisable = async () => {
+    try {
+      const param = {
+        isNotification: !showNotificationEnableDisable,
+      };
+      Logger.log("ppp", param);
+      const resp = await NetworkManager.networkManagerInstance?.patch(
+        `${ENABLE_DISABLE_NOTIFICATION}`,
+        param,
+        false
+      );
+      Logger.log("Enable Notfication Response", resp);
+      if (resp !== undefined && resp.code === 200) {
         const status = resp.data.isNotification;
-        Logger.log('status', status);
+        Logger.log("status", status);
         setNotificationEnableDisable(!showNotificationEnableDisable);
-        setUser({...resp?.data,isNotification: status || isNotification} );
-       }
-
-    }catch (error){
-      Logger.log('Error Notification', error);
+        //setUser({ ...resp?.data, isNotification: status || isNotification });
+      }
+    } catch (error) {
+      Logger.log("Error Notification", error);
     }
-  }
+  };
 
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-      <CommonHeader title={"setting"} isRightButtonVisible={false}></CommonHeader>
+      <CommonHeader
+        title={"setting"}
+        isRightButtonVisible={false}
+      ></CommonHeader>
 
       <AppView
         isRow
         style={{ marginTop: 20, marginHorizontal: 15, alignItems: "center" }}
       >
-        <AppView isRow style={{ alignItems: "center"}}>
+        <AppView isRow style={{ alignItems: "center" }}>
           <Notification />
 
           <AppText
@@ -121,22 +140,32 @@ const SettingScreen = () => {
           </AppText>
         </AppView>
         <TouchableOpacity
-           style={{position:'absolute',right:0}}
-           onPress={()=>{
+          style={{ position: "absolute", right: 0 }}
+          onPress={() => {
             _notificationEnableDisable();
-           }}
-           >
-           <View style={styles.toggleShadow}>
-             <View style={styles.toggleContainer}>
-               { showNotificationEnableDisable ? <ON/> : <OFF/>}
-             </View>
-           </View>
-          </TouchableOpacity>
+          }}
+        >
+          <View style={styles.toggleShadow}>
+            <View style={styles.toggleContainer}>
+              {showNotificationEnableDisable ? <ON /> : <OFF />}
+            </View>
+          </View>
+        </TouchableOpacity>
       </AppView>
       <Line style={{ alignSelf: "center", marginTop: 20 }} />
       {menuItems.map((item, index) => (
         <AppView key={index}>
-          <TouchableOpacity style={styles.menuContainer}>
+          <TouchableOpacity
+            onPress={() => {
+              if (item.id == 1) {
+              } else if (item.id == 2) {
+                Linking.openURL("http://13.204.67.134:3001/static/v1/privacy");
+              } else if (item.id == 3) {
+                Linking.openURL("http://13.204.67.134:3001/static/v1/terms");
+              }
+            }}
+            style={styles.menuContainer}
+          >
             <AppView isRow style={{ alignItems: "center" }}>
               {item.icon}
               <AppView
@@ -233,12 +262,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 10,
     elevation: 20,
-    backgroundColor: 'transparent',
+    backgroundColor: "transparent",
     borderRadius: 20,
     padding: 2,
   },
   toggleContainer: {
-    backgroundColor: 'transparent',
+    backgroundColor: "transparent",
     borderRadius: 0,
     padding: 0,
   },

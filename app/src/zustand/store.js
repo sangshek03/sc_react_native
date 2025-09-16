@@ -37,6 +37,9 @@ const useStore = create((set) => ({
   setParticipantList: (participantList) => set({ participantList }),
   isBlocked: false,
   setIsBlocked: (isBlocked) => set({ isBlocked }),
+  serverTime: "",
+  setServerTime: (setServerTime) => set({ setServerTime }),
+
   clearUser: () => set({ user: null }),
   clearAllChat: () => set({ allchat: [] }),
   clearGroupList: () => set({ groupList: [] }),

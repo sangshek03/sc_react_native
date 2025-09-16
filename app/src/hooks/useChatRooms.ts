@@ -25,7 +25,7 @@ export const useChatRooms = (realm: any, userId: string) => {
   const loadChatRooms = useCallback(
     async (realm: any) => {
       if (!userId) return;
-
+      Logger.log("loading chat rooms");
       setLoading(true);
       setError(null);
 
@@ -87,7 +87,8 @@ export const useChatRooms = (realm: any, userId: string) => {
       participants: ParticipantData[],
       groupImage?: string,
       roomId?: string,
-      chat_encryptedId?: string
+      chat_encryptedId?: string,
+      created_by?: string
     ): Promise<any | null> => {
       if (!userId) return null;
 
@@ -102,7 +103,8 @@ export const useChatRooms = (realm: any, userId: string) => {
           participants,
           groupImage,
           roomId,
-          chat_encryptedId
+          chat_encryptedId,
+          created_by
         );
         await loadChatRooms(realm); // Refresh the list
         return room;
@@ -192,49 +194,44 @@ export const useChatRooms = (realm: any, userId: string) => {
     []
   );
 
-  // Create room for recipient when first message is sent (WhatsApp-like behavior)
-  const createRoomForRecipientOnFirstMessage = useCallback(
-    async (
-      realm: any,
-      recipientUserId: string,
-      senderDetails: ParticipantDetailsData,
-      roomId: string,
-      chat_encryptedId: string
-    ): Promise<any | null> => {
-      if (!userId) return null;
-
-      setError(null);
-
-      try {
-        // Create room locally for recipient
-        const room = await createRoomForRecipient(
-          realm,
-          recipientUserId,
-          senderDetails,
-          roomId,
-          chat_encryptedId
-        );
-
-        // Note: Server sync not needed - room already created on server in ContactScreen
-
-        await loadChatRooms(realm); // Refresh the list
-        return room;
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to create room for recipient"
-        );
-        return null;
-      }
-    },
-    [userId, loadChatRooms]
-  );
-
   // Load chat rooms on mount and when userId changes
   useEffect(() => {
-    loadChatRooms(realm);
-  }, [loadChatRooms]);
+    // Only load chat rooms if we have a valid userId and realm
+    if (userId && realm && !realm.isClosed) {
+      loadChatRooms(realm);
+    }
+  }, [userId, realm, loadChatRooms]);
+
+  // Live update: listen to Realm changes for user's chat rooms
+  useEffect(() => {
+    if (!userId || !realm || realm.isClosed) return;
+
+    try {
+      const results: any = realm
+        .objects("ChatRoom")
+        .filtered("userId == $0", userId);
+
+      const onChange = (collection: any) => {
+        // Detach objects from Realm by deep-cloning
+        const cloned = collection.map((room: any) =>
+          JSON.parse(JSON.stringify(room))
+        );
+        setChatRooms(cloned);
+      };
+
+      // Initial emit to ensure state is in sync
+      onChange(results);
+
+      results.addListener(onChange);
+      return () => {
+        try {
+          results.removeListener(onChange);
+        } catch (_) {}
+      };
+    } catch (_) {
+      // No-op; fallback to manual loading only
+    }
+  }, [realm, userId]);
 
   // Sort chat rooms by last message time (most recent first)
   const sortedChatRooms = chatRooms.sort(
@@ -252,7 +249,6 @@ export const useChatRooms = (realm: any, userId: string) => {
     updateUnread,
     deleteRoom,
     getRoom,
-    createRoomForRecipientOnFirstMessage,
     clearError: () => setError(null),
   };
 };

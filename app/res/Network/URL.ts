@@ -1,5 +1,5 @@
 export const BASE_URL = "http://13.204.67.134:3001";
-//export const BASE_URL = "https://b4cd0d02172a.ngrok-free.app";
+//export const BASE_URL = "http://192.168.29.44:3001";
 export const ASSET_URL = "https://astro-dev01.s3.ap-south-1.amazonaws.com";
 export const SOCKET_URL = BASE_URL + "/hi_astro_tecorb25";
 export const API_VERSION = "/api/v1/";
@@ -41,3 +41,18 @@ export const SUBSCRIPTION_LIST =
   API_VERSION + SUBSCRIPTION_PATH + "user_sub_list";
 export const UN_DELIVERED_MESAGES =
   API_VERSION + "/user/chat_room/list_undelivered_msg";
+export const USER_HOME_DELETE_NOTIFICATION =
+  API_VERSION + HOME_PATH + "delete_notification";
+export const ENABLE_DISABLE_NOTIFICATION =
+  API_VERSION + AUTH_PATH + "updateNotification";
+export const UPDATE_DB_SEEN_MSG =
+  API_VERSION + HOME_PATH + "update_db_for_seen_msg";
+export const UPDATE_DB_DELIVERED_MSG =
+  API_VERSION + HOME_PATH + "update_db_for_delivered_msg";
+export const DELETE_MESSAGE = API_VERSION + "user/chat_room/delete_msg";
+export const DELIVERED_MSG =
+  API_VERSION + HOME_PATH + "update_db_for_delivered_Ack_msg";
+export const UTC_NOW = API_VERSION + "utc-now";
+export const GET_LOGOUT_SESSION_TIME = API_VERSION + "logout_session_time";
+export const GENERATE_SESSION_TOKEN =
+  API_VERSION + AUTH_PATH + "generate_session_token";

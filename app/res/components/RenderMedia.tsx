@@ -1,4 +1,4 @@
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import React, { useContext, useState } from "react";
 import { ASSET_URL } from "../Network/URL";
 import { ThemeContext } from "../Theme/ThemeContext";
@@ -8,16 +8,19 @@ import Video from "../assets/svg/video.svg";
 import { decrypt } from "../../src/utils/Utility";
 import useStore from "../../src/zustand/store";
 import { AppView, AppText, AppFastImage } from "./commonComponents";
-import { Logger } from "../Helper";
+import { getMimeType, Logger } from "../Helper";
 import { Dimensions } from "react-native";
 import FastImage from "react-native-fast-image";
 import Preview from "./Preview";
 import VideoPlayer from "../../src/screens/VideoPlayer";
 import PlayIcon from "../assets/svg/playicon.svg";
+import DocumentMessage from "./DocumentMessage";
+import { viewDocument } from "@react-native-documents/viewer";
 const ITEM_MARGIN = 6;
 const ITEM_SIZE = (Dimensions.get("window").width - ITEM_MARGIN * 8) / 3;
 const RenderMedia = (item: any) => {
-  const { message, messageType, isDownloaded } = item?.item;
+  Logger.log("item", item);
+  const { message, messageType, isDownloaded, media_name } = item?.item;
   const { chatKey, user } = useStore();
   const theme = useContext(ThemeContext);
   const decryptedMessage = decrypt(message, chatKey);
@@ -25,7 +28,7 @@ const RenderMedia = (item: any) => {
   const [previewImage, setPreviewImage] = useState("");
   const [fileType, setFileType] = useState("");
   const [fullscreen, setFullscreen] = useState(false);
-
+  const [controls, setControls] = useState(false);
   // Determine the correct media path based on download status
   const getMediaPath = () => {
     if (isDownloaded) {
@@ -40,10 +43,25 @@ const RenderMedia = (item: any) => {
   };
 
   const mediaPath = getMediaPath();
+  Logger.log("mediaPath", mediaPath);
+  const viewDoc = async (uri: string) => {
+    // const localPath = await downloadDocs(uri, name || "");
+    const mimeType = getMimeType(media_name || "");
+    viewDocument({
+      uri: `${uri}`,
+      mimeType: mimeType,
+    }).catch((error) => {
+      //Logger.log("errr", error);
+      Alert.alert(
+        "No App Found",
+        "You don't have an app installed to open this file type."
+      );
+    });
+  };
   return (
     <>
       <AppView style={{ ...styles.card, backgroundColor: theme.colorF9 }}>
-        {messageType === "images" && (
+        {messageType === "image" && (
           <TouchableOpacity
             onPress={() => {
               setPreviewVisible(true);
@@ -66,8 +84,11 @@ const RenderMedia = (item: any) => {
             />
           </TouchableOpacity>
         )}
-        {messageType === "documents" && (
-          <>
+        {messageType === "doc" && (
+          <TouchableOpacity
+            style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+            onPress={() => viewDoc(mediaPath)}
+          >
             <Document width={40} height={40} />
             <AppView
               style={{
@@ -76,12 +97,12 @@ const RenderMedia = (item: any) => {
               }}
             >
               <AppText numberOfLines={1} style={styles.docText}>
-                {item.name} {item.size} {item.ext}
+                {media_name}
               </AppText>
             </AppView>
-          </>
+          </TouchableOpacity>
         )}
-        {messageType === "videos" && (
+        {messageType === "video" && (
           <AppView
             style={{
               width: ITEM_SIZE,
@@ -93,6 +114,7 @@ const RenderMedia = (item: any) => {
             <TouchableOpacity
               onPress={() => {
                 setFullscreen(!fullscreen);
+                setControls(!controls);
               }}
               style={{
                 position: "absolute",
@@ -111,7 +133,7 @@ const RenderMedia = (item: any) => {
               background={mediaPath}
               fullscreen={fullscreen}
               paused={true}
-              controls={false}
+              controls={controls}
             />
             {/* <Video width={40} height={40} />
             <AppView
@@ -195,6 +217,6 @@ const styles = StyleSheet.create({
   },
   docTextContainer: {
     position: "absolute",
-    bottom: 6,
+    bottom: 0,
   },
 });

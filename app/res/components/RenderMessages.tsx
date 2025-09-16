@@ -26,10 +26,9 @@ import DoubleTick from "../assets/svg/doubletick.svg";
 import { ThemeContext } from "../Theme/ThemeContext";
 import useStore from "../../src/zustand/store";
 import { ASSET_URL } from "../Network/URL";
-import { isAndroid, Logger } from "../Helper";
+import { compareDeviceWithServerTime, isAndroid, Logger } from "../Helper";
 import moment from "moment";
 import useNetworkStatus from "../hooks/useNetworkStatus";
-import Preview from "./Preview";
 import VideoPlayer from "../../src/screens/VideoPlayer";
 import PlayIcon from "../assets/svg/playicon.svg";
 import Delivered from "../assets/svg/delivered.svg";
@@ -53,6 +52,7 @@ interface Message {
   media_name?: string;
   localId?: string;
   isDownloaded?: boolean;
+  isForwarded?: boolean;
 }
 
 // interface RenderMessagesProps {
@@ -64,6 +64,7 @@ interface RenderMessagesProps {
   isConnected?: boolean;
   isGroup?: boolean;
   onPressMedia?: (url: string, fileType: string) => void;
+  serverTime: number;
 }
 
 export const formatChatDate = (dateStr: string): string => {
@@ -82,6 +83,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   isConnected,
   isGroup,
   onPressMedia,
+  serverTime,
 }) => {
   const theme = useContext(ThemeContext);
   const realm = useRealm();
@@ -117,8 +119,16 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
     const removedName = item?.message?.addedTo_name
       ? item?.message?.addedTo_name
       : item?.message?.actionDetails?.[0]?.name;
+    const senderId =
+      item?.message?.senderId ?? item?.message?.senderDetails?.[0]?._id;
 
-    return (
+    return senderId == user?._id ? (
+      <AppView style={{ alignItems: "center", marginVertical: 5 }}>
+        <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
+          {"You" + " removed " + removedName}
+        </AppText>
+      </AppView>
+    ) : (
       <AppView style={{ alignItems: "center", marginVertical: 5 }}>
         <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
           {removedByName + " removed " + removedName}
@@ -128,14 +138,25 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   }
 
   if (item.type === "message" && item.message.messageType == "added") {
-    const addedByName = item?.message?.sender_name
-      ? item?.message?.sender_name
-      : item?.message?.senderDetails?.[0]?.name;
+    const message = item.message;
+    const senderId = message?.senderId ?? message?.senderDetails?.[0]?._id;
+    const addedByName =
+      senderId == user?._id
+        ? "You"
+        : item?.message?.sender_name
+        ? item?.message?.sender_name
+        : item?.message?.senderDetails?.[0]?.name;
 
     const addedToName = item?.message?.addedTo_name
       ? item?.message?.addedTo_name
       : item?.message?.actionDetails?.[0]?.name;
-    return (
+    return senderId == user?._id ? (
+      <AppView style={{ alignItems: "center", marginVertical: 5 }}>
+        <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
+          {"You" + " added " + addedToName}
+        </AppText>
+      </AppView>
+    ) : (
       <AppView style={{ alignItems: "center", marginVertical: 5 }}>
         <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
           {addedByName + " added " + addedToName}
@@ -160,13 +181,13 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   const fileType =
     message.messageType === "text"
       ? "text"
-      : message.messageType === "images"
-      ? "images"
-      : message.messageType === "videos"
-      ? "videos"
-      : message.messageType === "audios"
-      ? "audios"
-      : "documents";
+      : message.messageType === "image"
+      ? "image"
+      : message.messageType === "video"
+      ? "video"
+      : message.messageType === "voice"
+      ? "voice"
+      : "document";
 
   const chatMessage =
     message?.messageType == "left" ||
@@ -179,14 +200,45 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   const mediaPath = message?.isDownloaded
     ? senderId == user?._id
       ? chatMessage
-      : `file:///${chatMessage}`
+      : `file://${chatMessage}`
     : `${ASSET_URL}${chatMessage}`;
-  const audioPath = chatMessage.toString().startsWith("/data")
+  const audioPath = message?.isDownloaded
     ? chatMessage
-    : `${ASSET_URL}${chatMessage}`;
+    : `${ASSET_URL}${mediaPath}`;
+  Logger.log("mediaPath", mediaPath);
+  const getAdjustedTime = (messageTime: number): Date => {
+    messageTime = messageTime * 1000; // normalize to ms
+
+    const deviceTime = Date.now();
+
+    const diff = deviceTime - serverTime * 1000;
+
+    let adjusted: number;
+    if (diff > 0) {
+      // ⏩ device is ahead → add the difference
+      adjusted = messageTime + diff;
+    } else {
+      // ⏪ device is behind → subtract the difference
+      adjusted = messageTime - diff; // diff is already negative
+    }
+
+    return new Date(adjusted);
+  };
   return (
     <AppView style={{ flex: 1 }}>
-      {fileType === "images" ? (
+      {message.isForwarded ? (
+        <AppText
+          style={{
+            ...apptheme.h12_400,
+            ...(senderId == user?._id
+              ? { alignSelf: "flex-end" }
+              : { alignSelf: "flex-start" }),
+          }}
+        >
+          {"Forwarded"}
+        </AppText>
+      ) : null}
+      {fileType === "image" ? (
         <>
           {isGroup && (
             <AppText
@@ -284,7 +336,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               )}
           </TouchableOpacity>
         </>
-      ) : fileType === "videos" ? (
+      ) : fileType === "video" ? (
         <TouchableOpacity
           style={{
             ...styles.mediaContainer,
@@ -398,7 +450,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             controls={videoStates[message.localId || ""]?.showControls || false}
           />
         </TouchableOpacity>
-      ) : fileType === "documents" ? (
+      ) : fileType === "document" ? (
         <AppView
           style={{
             ...styles.documentmediaContainer,
@@ -472,16 +524,45 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             </AppView>
           )}
         </AppView>
-      ) : fileType === "audios" ? (
-        <AppView
-          isRow
-          style={{
-            ...styles.audioContainer,
-            alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
-          }}
-        >
-          <AudioMessage path={audioPath} messageId={message.media_name} />
-        </AppView>
+      ) : fileType === "voice" ? (
+        <>
+          <AppView
+            isRow
+            style={{
+              ...styles.audioContainer,
+              alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
+            }}
+          >
+            <AudioMessage
+              isDownloaded={message?.isDownloaded}
+              onDownload={async () => {
+                try {
+                  const localPath = await Utility.sharedInstance.download(
+                    message,
+                    chatMessage
+                  );
+                  Logger.log("localPath", localPath);
+                  // Encrypt local path with same chatKey and persist
+                  const encryptedLocal = encrypt(localPath, String(chatKey));
+                  markMessageDownloaded(
+                    realm as any,
+                    String(message.localId || ""),
+                    encryptedLocal
+                  );
+                  // Update local state to hide download icon immediately
+                  setDownloadedMessages((prev) =>
+                    new Set(prev).add(message.localId || "")
+                  );
+                  Logger.log("encryptedLocal", encryptedLocal);
+                } catch (e) {
+                  Logger.log("download error", e);
+                }
+              }}
+              path={audioPath}
+              messageId={message.media_name}
+            />
+          </AppView>
+        </>
       ) : fileType === "text" ? (
         <>
           {isGroup && (
@@ -495,6 +576,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               {senderId != user?._id && message.sender_name}
             </AppText>
           )}
+
           {chatMessage && (
             <AppView
               style={{
@@ -537,7 +619,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               color: theme.color89,
             }}
           >
-            {new Date(message.send_timeStamp * 1000).toLocaleString(undefined, {
+            {getAdjustedTime(message.send_timeStamp).toLocaleString(undefined, {
               hour: "2-digit",
               minute: "2-digit",
               hour12: true,
@@ -559,6 +641,13 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   return <Delivered />;
                 } else if (statuses.some((s: any) => s === "delivered")) {
                   return <Delivered />;
+                } else if (statuses.some((s: any) => s === "pending")) {
+                  return (
+                    <AppIcon
+                      source={clockIcon}
+                      iconstyle={{ marginLeft: 5, width: 14, height: 14 }}
+                    />
+                  );
                 } else {
                   return <SingleTick />;
                 }

@@ -46,8 +46,14 @@ import Line from "../../../res/assets/svg/Line.svg";
 import { reset } from "../../../res/navigation/rootNavigation";
 import { useImagePreview } from "../../../res/HOC/withImagePreview";
 import { useRealm } from "@realm/react";
-import { getDownloadedMediaMessages } from "../../realm/chatRoomUtils";
-
+import {
+  deleteChatRoom,
+  getChatRoomById,
+  getDownloadedMediaMessages,
+  updateChatRoomMessage,
+} from "../../realm/chatRoomUtils";
+import { upsertMessage } from "../../realm/saveToRealm";
+import Contacts from "react-native-contacts";
 const GroupDetails = ({ navigation, route }: any) => {
   Logger.log("route", route);
   const theme = useContext(ThemeContext);
@@ -58,6 +64,8 @@ const GroupDetails = ({ navigation, route }: any) => {
   const [groupDetails, setGroupDetails] = useState<any>({});
   const [participantList, setParticipantList] = useState<any>(participant_list);
   const [participantId, setParticipantId] = useState<any>("");
+  const [participantName, setParticipantName] = useState<any>("");
+
   const bottomSheetRef = useRef<BottomModalMethods>(null);
   const exitGroupBottomSheetRef = useRef<BottomModalMethods>(null);
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
@@ -124,6 +132,14 @@ const GroupDetails = ({ navigation, route }: any) => {
     }
   };
 
+  const _getContactName = async (phoneNumber: string) => {
+    const results = await Contacts.getContactsMatchingString(phoneNumber);
+    Logger.log("results", results);
+    const found = results?.[0]?.displayName ?? phoneNumber;
+    Logger.log("found", found);
+    return found;
+  };
+
   const _getParticipantList = async (roomId: string) => {
     try {
       const res = await NetworkManager.networkManagerInstance?.get(
@@ -133,14 +149,54 @@ const GroupDetails = ({ navigation, route }: any) => {
       );
       Logger.log("participant list response", res);
       if (res != undefined) {
-        setParticipantList(res?.data?.participant_list);
+        const result = await res?.data?.participant_list.map((item: any) => {
+          return {
+            ...item,
+            participant_details: {
+              ...item.participant_details,
+              name: _getContactName(item.participant_details.phoneNumber),
+            },
+          };
+        });
+        setParticipantList(result);
       }
     } catch (error) {
       Logger.log("error", error);
     }
   };
-
+  const generateLocalId = () =>
+    `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const _removeParticipant = async () => {
+    const localId = generateLocalId();
+    const newMessage = {
+      localId: localId,
+      roomId: groupId,
+      sender_name: user?.name,
+      roomName: "",
+      senderId: user?._id,
+      message: "Removed the room",
+      addedTo_name: participantName,
+      sender_phoneNumber: "",
+      messageType: "removed", // text,image,video,voice, doc, sticker
+      send_timeStamp: Math.floor(Date.now() / 1000), // In seconds
+      seen_details: [],
+    };
+    upsertMessage(realm, newMessage);
+    const chatRoom = getChatRoomById(realm, groupId);
+
+    const currentUnread =
+      chatRoom?.roomDetails?.message_details?.unRead_count || 0;
+    updateChatRoomMessage(realm, groupId, {
+      lastMessageTime: Math.floor(Date.now() / 1000),
+      senderId: user?._id,
+      message: "Removed the room",
+      messageType: "removed",
+      unRead_count: 0,
+      sender_phoneNumber: "",
+      senderName: user?.name || "",
+      actionName: participantName,
+    });
+
     const body = {
       groupId: groupDetails?.uniqueId,
       participantIds: [participantId],
@@ -170,6 +226,8 @@ const GroupDetails = ({ navigation, route }: any) => {
       );
       Logger.log("exit group response", res);
       if (res != undefined) {
+        deleteChatRoom(realm, String(groupDetails?.uniqueId));
+
         reset(RouteNames.bottomTab);
       }
     } catch (error) {
@@ -315,8 +373,8 @@ const GroupDetails = ({ navigation, route }: any) => {
               </AppView>
             )}
             <AppView style={{ marginLeft: 16 }}>
-              <AppText style={{}}>{user?.name}</AppText>
-              <AppText style={{ color: theme.colorE0 }}>{"You"}</AppText>
+              {/* <AppText style={{}}>{user?.name}</AppText> */}
+              <AppText style={{ color: theme.primaryBlack }}>{"You"}</AppText>
             </AppView>
             {groupDetails?.created_by == user?._id && (
               <AppView
@@ -372,6 +430,8 @@ const GroupDetails = ({ navigation, route }: any) => {
                   {groupDetails?.created_by == user?._id && (
                     <TouchableOpacity
                       onPress={() => {
+                        setParticipantName(item.participant_details?.name);
+
                         setParticipantId(item.participant_details?._id);
                         bottomSheetRef.current?.open();
                       }}

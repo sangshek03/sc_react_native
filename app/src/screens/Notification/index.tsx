@@ -1,4 +1,11 @@
-import { Animated, PanResponder, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Animated,
+  PanResponder,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import {
   AppSafeArea,
@@ -33,7 +40,7 @@ const Notification = () => {
   const navigation = useNavigation();
   const [notificationList, setNotificationList] = useState<any>([]);
   const [showNotificationDetail, setNotificationDetail] = useState(false);
-
+  const [notificationItem, setNotificationItem] = useState<any>(null);
   useEffect(() => {
     _getNotificationList();
   }, []);
@@ -69,81 +76,88 @@ const Notification = () => {
     }
   };
 
-
   const _removeAllNotification = async () => {
-
     try {
-      const param = { type: 'all' }
+      const param = { type: "all" };
       const response = await NetworkManager.networkManagerInstance?.delete(
         `${addQueryParamsToUrl(USER_HOME_DELETE_NOTIFICATION, param)}`,
         undefined,
-        true);
+        true
+      );
 
       Logger.log("Notification Remove All", response);
       if (response !== undefined && response.code === 200) {
-        Utility.sharedInstance.showToast('Remove all notification successfully!');
+        Utility.sharedInstance.showToast(
+          "Remove all notification successfully!"
+        );
         _clearNotificationList();
       }
     } catch (error) {
       Logger.log("error", error);
     }
-
-  }
+  };
 
   const _removeSingleNotification = async (item: any) => {
     try {
-      const param = { notId: item._id }
+      const param = { notId: item._id };
       const response = await NetworkManager.networkManagerInstance?.delete(
         `${addQueryParamsToUrl(USER_HOME_DELETE_NOTIFICATION, param)}`,
         undefined,
-        true);;
+        true
+      );
       Logger.log("Remove Single Notification", response);
       if (response !== undefined && response.code === 200) {
-        const newupdatedList = notificationList.filter((ntf: any) => ntf.id !== item.id);
-        Utility.sharedInstance.showToast('Remove notification successfully!');
+        const newupdatedList = notificationList.filter(
+          (ntf: any) => ntf.id !== item.id
+        );
+
         setNotificationList(newupdatedList);
       }
     } catch (error) {
       Logger.log("error", error);
     }
-  }
+  };
 
-  const _clearNotificationList = () => { setNotificationList([]) }
+  const _clearNotificationList = () => {
+    setNotificationList([]);
+  };
 
   const translateX = useRef(new Animated.Value(0)).current;
-  const panResponder = useRef(PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: () => true,
-    onPanResponderMove(_, gestureState) {
-      if (gestureState.dx < 0) {
-        translateX.setValue(gestureState.dx)
-
-      }
-    },
-    onPanResponderRelease: (_, gestureState) => {
-      if (gestureState.dx < -50) {
-        Animated.spring(translateX, {
-          toValue: -100,
-          useNativeDriver: true
-        }).start();
-      } else {
-        Animated.spring(translateX, {
-          toValue: 0,
-          useNativeDriver: true
-        }).start();
-      }
-    },
-  })).current;
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderMove(_, gestureState) {
+        if (gestureState.dx < 0) {
+          translateX.setValue(gestureState.dx);
+        }
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dx < -50) {
+          Animated.spring(translateX, {
+            toValue: -100,
+            useNativeDriver: true,
+          }).start();
+        } else {
+          Animated.spring(translateX, {
+            toValue: 0,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+    })
+  ).current;
 
   const _renderItem = ({ item }: any) => {
-
-
     return (
-      <View  {...panResponder.panHandlers}>
-        <Animated.View style={{ flex: 1, transform: [{ translateX: translateX }] }}>
+      <View>
+        <Animated.View
+        //style={{ flex: 1, transform: [{ translateX: translateX }] }}
+        >
           <TouchableOpacity
             onPress={() => {
               setNotificationDetail(true);
+              setNotificationItem(item);
               _readNotification(item);
             }}
             style={{
@@ -197,16 +211,11 @@ const Notification = () => {
                 }}
               />
             ) : null}
-            {showNotificationDetail ? (
-              <NotificationPreview
-                visible={showNotificationDetail}
-                imageUri={item.image}
-                onClose={() => setNotificationDetail(false)}
-                title={item.title}
-                message={item.des}
-              />
-            ) : null}
-            <TouchableOpacity style={styles.deleteButton} onPress={() => _removeSingleNotification(item)}>
+
+            <TouchableOpacity
+              style={styles.deleteButton}
+              onPress={() => _removeSingleNotification(item)}
+            >
               <Text style={styles.deleteButtonText}>Delete</Text>
             </TouchableOpacity>
           </TouchableOpacity>
@@ -215,15 +224,13 @@ const Notification = () => {
     );
   };
 
-
   return (
     <AppSafeArea style={{ flex: 1 }}>
       <CommonHeader
         title={"Notifications"}
         isRightButtonVisible={notificationList.length != 0}
         onRightPress={() => _removeAllNotification()}
-      >
-      </CommonHeader>
+      ></CommonHeader>
 
       {/* <TouchableOpacity
         activeOpacity={0.8}
@@ -258,6 +265,15 @@ const Notification = () => {
           />
         )}
       />
+      {showNotificationDetail ? (
+        <NotificationPreview
+          visible={showNotificationDetail}
+          imageUri={notificationItem?.image}
+          onClose={() => setNotificationDetail(false)}
+          title={notificationItem?.title}
+          message={notificationItem?.des}
+        />
+      ) : null}
     </AppSafeArea>
   );
 };
@@ -277,17 +293,16 @@ const styles = StyleSheet.create({
   },
   deleteButton: {
     width: 100,
-    height: '120%',
-    backgroundColor: 'red',
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'absolute',
+    height: "120%",
+    backgroundColor: "red",
+    justifyContent: "center",
+    alignItems: "center",
+    position: "absolute",
     right: -120,
-    alignSelf: 'center'
+    alignSelf: "center",
   },
   deleteButtonText: {
-    color: 'white',
-    fontFamily: POPPINS_SEMIBOLD
-  }
-
+    color: "white",
+    fontFamily: POPPINS_SEMIBOLD,
+  },
 });

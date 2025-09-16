@@ -11,7 +11,7 @@ const waveformData = [
   40, 25, 10,
 ];
 const AudioMessage = (props: any) => {
-  const { path, messageId } = props;
+  const { path, messageId, isDownloaded, onDownload } = props;
   const barCount = waveformData.length;
   const barWidth = 4;
   const totalWidth = barCount * (barWidth + 2);
@@ -52,6 +52,9 @@ const AudioMessage = (props: any) => {
       <TouchableOpacity
         style={{ padding: 10 }}
         onPress={() => {
+          if (!isDownloaded) {
+            onDownload();
+          }
           play(messageId, path);
         }}
       >

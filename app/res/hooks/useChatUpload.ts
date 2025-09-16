@@ -6,6 +6,7 @@ import { BASE_URL, PRESIGN_URL } from "../Network/URL";
 import NetworkManager from "../Network/NetworkManager";
 import RNFS from "react-native-fs";
 import Utility from "../../src/utils/Utility";
+import RNBlobUtil from "react-native-blob-util";
 
 const BASE_API_URL =
   "https://48a8f7d30696.ngrok-free.app/api/v1/common/list/generatePresignedUrl";
@@ -55,7 +56,15 @@ export const useChatUpload = () => {
         Utility.sharedInstance.HOC.showHideProgressBar(false);
         throw new Error("Invalid presigned URL response");
       }
-
+      // 2️⃣ Upload file using RNBlobUtil
+      await RNBlobUtil.fetch(
+        "PUT",
+        signedUrl,
+        {
+          "Content-Type": options.fileType,
+        },
+        RNBlobUtil.wrap(options.fileUri)
+      );
       // const fileData = {
       //   uri: options.fileUri,
       //   type: options.fileType,
@@ -70,29 +79,30 @@ export const useChatUpload = () => {
 
       //const file = await fetch(fileBlob.uri);
       //const blob = await file.blob();
-      const base64Data = await RNFS.readFile(options.fileUri, "base64");
+      // Logger.log("options.fileUri", options.fileUri);
+      // const base64Data = await RNFS.readFile(options.fileUri, "base64");
 
-      // Convert base64 to blob-like format for fetch
-      const binary = atob(base64Data); // decode base64 to binary
-      const len = binary.length;
-      const buffer = new Uint8Array(len);
-      for (let i = 0; i < len; i++) {
-        buffer[i] = binary.charCodeAt(i);
-      }
+      // // Convert base64 to blob-like format for fetch
+      // const binary = atob(base64Data); // decode base64 to binary
+      // const len = binary.length;
+      // const buffer = new Uint8Array(len);
+      // for (let i = 0; i < len; i++) {
+      //   buffer[i] = binary.charCodeAt(i);
+      // }
 
-      const uploadRes = await axios.put(signedUrl, buffer, {
-        headers: {
-          "Content-Type": options.fileType,
-        },
-      });
-      Logger.log("uploadRes", uploadRes);
+      // const uploadRes = await axios.put(signedUrl, buffer, {
+      //   headers: {
+      //     "Content-Type": options.fileType,
+      //   },
+      // });
+      //Logger.log("uploadRes", uploadRes);
       const baseUrl = signedUrl.split("?")[0];
       let pathAfterCom = baseUrl.split(".com")[1];
       upload_Url = pathAfterCom;
       setUploadedUrl(pathAfterCom);
       Utility.sharedInstance.HOC.showHideProgressBar(false);
-      if (uploadRes?.status === 200) {
-      }
+      // if (uploadRes?.status === 200) {
+      // }
       return upload_Url;
     } catch (error: any) {
       console.log("Image Upload Error:", error);

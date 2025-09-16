@@ -42,6 +42,7 @@ import { _storeData, getData, saveData } from "../../utils/storage";
 import useStore from "../../zustand/store";
 import { useRealm } from "@realm/react";
 import { initSocket } from "../../utils/socket";
+import { Socket } from "socket.io-client";
 
 type FormData = {
   phoneNumber: string;
@@ -64,6 +65,7 @@ const LoginScreen: React.FC<
   const [storePhoneNumber, setStorePhoneNumber] = useState("");
   const [isOnboardingCompleted, setIsOnboardingCompleted] = useState(false);
   const realm = useRealm();
+  const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
     getData("phonenumber").then((res) => {
@@ -94,6 +96,18 @@ const LoginScreen: React.FC<
       Logger.log("signin res", res);
       if (res != undefined) {
         if (res?.code == 200) {
+          saveData("loginTimeStamp", String(Date.now() / 1000));
+          NetworkManager.networkManagerInstance!.token = res?.data?.accessToken;
+          const socket = initSocket(`${SOCKET_URL}?userId=${res?.data?._id}`);
+          socketRef.current = socket;
+
+          socket.on("connect", () => {
+            Logger.log("Socket connected!");
+          });
+          const data = {
+            roomId: res?.data?._id,
+          };
+          //socket.emit("join_global_room", data);
           if (res?.data?.loginKey && res?.data?.loginKey == 2) {
             try {
               // Safely clear all Realm data while instance is open
@@ -119,7 +133,6 @@ const LoginScreen: React.FC<
           );
           saveData("phonenumber", res?.data?.phoneNumber);
           saveData("userData", res?.data);
-          NetworkManager.networkManagerInstance!.token = res?.data?.accessToken;
           reset(RouteNames.bottomTab);
         } else {
           Utility.sharedInstance.showToast(res?.message);
@@ -197,7 +210,7 @@ const LoginScreen: React.FC<
           maxLength={4}
           secureTextEntry={isSecureTextEntry}
           label={t("password")}
-          keyboardType="numeric"
+          keyboardType="number-pad"
           sublefticon={<Info />}
           rightIcon={
             <TouchableOpacity

@@ -14,6 +14,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { RouteNames } from "../../../res/navigation/routenames";
 import { navigateToScreen } from "../../../res/navigation/rootNavigation";
 import { useImagePreview } from "../../../res/HOC/withImagePreview";
+import { apptheme } from "../../../res/Theme/theme";
 
 const Feed = ({ navigation }: any) => {
   const { feedList, setFeedList } = useStore();
@@ -64,7 +65,14 @@ const Feed = ({ navigation }: any) => {
             }}
           />
         </TouchableOpacity>
-        <AppText style={{ marginLeft: 10 }}>{item.name}</AppText>
+        <AppText
+          style={{
+            ...apptheme.h15,
+            marginLeft: 15,
+          }}
+        >
+          {item.name}
+        </AppText>
       </TouchableOpacity>
     );
   };

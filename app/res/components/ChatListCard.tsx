@@ -1,5 +1,5 @@
-import React, { cache } from "react";
-import { Image, StyleSheet, TouchableOpacity } from "react-native";
+import React, { cache, useEffect, useRef, useState } from "react";
+import { Alert, Image, StyleSheet, TouchableOpacity } from "react-native";
 import { AppFastImage, AppImage, AppText, AppView } from "./commonComponents";
 import { apptheme } from "../Theme/theme";
 import { ASSET_URL } from "../Network/URL";
@@ -10,8 +10,9 @@ import FastImage from "react-native-fast-image";
 import useStore from "../../src/zustand/store";
 import Utility from "../../src/utils/Utility";
 import { useImagePreview } from "../HOC/withImagePreview";
+import Contacts from "react-native-contacts";
 interface ChatListCardProps {
-  name: string;
+  name: any;
   lastMessage: string;
   imageUrl: string;
   groupImage?: string;
@@ -20,13 +21,13 @@ interface ChatListCardProps {
   onPress: () => void;
   messageType: string;
   senderId?: string;
-
+  senderPhone?: string;
   actionName?: string;
-
   senderName?: string;
-
+  contactNames?: Record<string, string>;
   isGroup?: boolean;
   groupName?: string;
+  isForwarded?: boolean;
 }
 
 const ChatListCard: React.FC<ChatListCardProps> = ({
@@ -43,17 +44,19 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
   actionName,
   senderName,
   isGroup,
+  isForwarded = false,
+  senderPhone,
 }) => {
   const message =
     messageType == "text"
       ? lastMessage
-      : messageType == "images"
+      : messageType == "image"
       ? "Photo"
-      : messageType == "videos"
+      : messageType == "video"
       ? "Video"
-      : messageType == "documents"
+      : messageType == "doc"
       ? "Document"
-      : messageType == "audios"
+      : messageType == "voice"
       ? "Audio"
       : messageType == "left" ||
         messageType == "added" ||
@@ -72,8 +75,31 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
         ? "You"
         : senderName
       : "";
-  Logger.log(" senderId == user?._id", senderId);
   const { showImagePreview } = useImagePreview();
+  const [contactNames, setContactNames] = useState<Record<string, string>>({});
+  const nameCache = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    _getContactName(senderPhone ?? "");
+  }, [senderPhone]);
+
+  const _getContactName = async (phoneNumber: string) => {
+    const key = phoneNumber?.replace("+91", "");
+
+    if (nameCache.current[key]) return nameCache.current[key];
+    try {
+      const results = await Contacts.getContactsMatchingString(key);
+      Logger.log("results", results);
+      const found = results?.[0]?.displayName ?? key;
+      nameCache.current[key] = found;
+    } catch (error) {
+      console.error("Error fetching contact name:", error);
+    }
+
+    //setContactNames((prev) => ({ ...prev, [key]: found }));
+    Logger.log("found", nameCache.current);
+    //return found;
+  };
 
   return (
     <TouchableOpacity onPress={onPress} style={styles.container}>
@@ -104,38 +130,44 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
               top: message ? 0 : 12,
             }}
           >
-            {isGroup ? groupName : name}
+            {isGroup
+              ? groupName
+              : nameCache.current[senderPhone?.replace("+91", "") ?? ""]}
           </AppText>
-          {time && (
+          {time == 0 ? null : (
             <AppText style={styles.time}>
               {new Date(time * 1000).toLocaleString(undefined, {
                 hour: "2-digit",
                 minute: "2-digit",
-                hour12: false,
+                hour12: true,
               })}
             </AppText>
           )}
         </AppView>
 
         <AppView isRow style={styles.messageContainer}>
-          <AppText style={styles.lastMessage} numberOfLines={1}>
-            {you
-              ? you + " " + messageType + " " + actionName
-              : LeftName
-              ? LeftName + " " + message
-              : isGroup
-              ? senderId == user?._id
-                ? `${message}`
-                : senderName
-                ? `${senderName} : ${message}`
-                : ""
-              : message}
-          </AppText>
-          {unreadCount > 0 && (
-            <AppView style={styles.unreadBadge}>
-              <AppText style={styles.unreadText}>{unreadCount}</AppText>
-            </AppView>
+          {isForwarded ? null : (
+            <AppText style={styles.lastMessage} numberOfLines={1}>
+              {you
+                ? you + " " + messageType + " " + actionName
+                : LeftName
+                ? LeftName + " " + message
+                : isGroup
+                ? senderId == user?._id
+                  ? `You :${message}`
+                  : senderName
+                  ? `${senderName} : ${message}`
+                  : ""
+                : message}
+            </AppText>
           )}
+          {isForwarded
+            ? null
+            : unreadCount > 0 && (
+                <AppView style={styles.unreadBadge}>
+                  <AppText style={styles.unreadText}>{unreadCount}</AppText>
+                </AppView>
+              )}
         </AppView>
       </AppView>
     </TouchableOpacity>

@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -41,13 +41,17 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import PasswordOTP from "../../../res/components/PasswordOTP";
 import FlowerMask from "../../../res/components/FlowerMask";
 import NetworkManager from "../../../res/Network/NetworkManager";
-import { SIGNUP } from "../../../res/Network/URL";
+import { SIGNUP, SOCKET_URL } from "../../../res/Network/URL";
 import { reset } from "../../../res/navigation/rootNavigation";
 import DatePicker from "react-native-date-picker";
 import { dobIcon } from "../../../res/assets/Assets";
 import { _storeData, saveData } from "../../utils/storage";
 import keys from "../../utils/keys";
 import moment from "moment";
+import { initSocket } from "../../utils/socket";
+import { Socket } from "socket.io-client";
+import Utility from "../../utils/Utility";
+import useStore from "../../zustand/store";
 
 interface FormData {
   name: string;
@@ -84,6 +88,8 @@ const SignUpDetails = ({ navigation, route }: any) => {
   const [displayDob, setDisplayDob] = useState("");
   const password1 = useWatch({ control, name: "password1" });
   const password2 = useWatch({ control, name: "password2" });
+  const socketRef = useRef<Socket | null>(null);
+  const { setUser } = useStore();
   const validatePasswordMatch = (value: string) => {
     return value === password1 || "Confirm Password do not match with Password";
   };
@@ -98,6 +104,8 @@ const SignUpDetails = ({ navigation, route }: any) => {
   };
   Logger.log("fcmtoken", keys.fcmtoken);
   const onSubmit = async (data: FormData): Promise<void> => {
+    Utility.sharedInstance.HOC.showHideProgressBar(true);
+
     console.log(data);
     const formData = new FormData();
     const profileImageFile = {
@@ -123,6 +131,19 @@ const SignUpDetails = ({ navigation, route }: any) => {
       );
       Logger.log("signup res", res);
       if (res?.code == 201) {
+        NetworkManager.networkManagerInstance!.token = res?.data?.accessToken;
+        saveData("loginTimeStamp", String(Date.now() / 1000));
+
+        const socket = initSocket(`${SOCKET_URL}?userId=${res?.data?._id}`);
+        socketRef.current = socket;
+
+        socket.on("connect", () => {
+          Logger.log("Socket connected!");
+        });
+        const data = {
+          roomId: res?.data?._id,
+        };
+        socket.emit("join_global_room", data);
         _storeData(
           "text",
           asyncStorageKey.access_token,
@@ -136,8 +157,8 @@ const SignUpDetails = ({ navigation, route }: any) => {
           encryptionKey
         );
         saveData("phonenumber", res?.data?.phoneNumber);
-
-        NetworkManager.networkManagerInstance!.token = res?.data?.accessToken;
+        saveData("userData", res?.data);
+        setUser(res?.data);
         reset(RouteNames.bottomTab);
       }
     } catch (error) {

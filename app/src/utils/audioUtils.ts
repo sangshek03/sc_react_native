@@ -1,4 +1,4 @@
-import AudioRecorderPlayer from "react-native-audio-recorder-player";
+import AudioRecorderPlayer from "react-native-nitro-sound";
 import { requestAudioPermission } from "./permissionHandler";
 import { Logger } from "../../res/Helper";
 

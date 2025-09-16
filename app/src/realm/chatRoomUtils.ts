@@ -12,7 +12,7 @@ export interface ParticipantDetailsData {
   phoneNumber: string;
   onlineStatus: boolean;
   isDelete: boolean;
-  image: string;
+  image?: string;
 }
 
 export interface ParticipantData {
@@ -23,16 +23,18 @@ export interface ParticipantData {
 
 export interface MessageDetailsData {
   lastMessageTime: number;
-  senderId: string;
+  senderId?: string;
   message: string;
   messageType: string;
   unRead_count: number;
   senderName?: string;
   actionName?: string;
+  sender_phoneNumber?: string;
 }
 
 export interface RoomDetailsData {
   _id: string;
+  created_by?: string;
   chat_encryptedId: string;
   groupName?: string;
   isGroup: boolean;
@@ -59,6 +61,8 @@ export interface CreateRoomParams {
   groupName?: string;
   groupImage?: string;
   participants: ParticipantData[]; // one-on-one uses a single participant here
+  lastMessageTime: number;
+  created_by?: string;
 }
 
 // Generate a unique room ID
@@ -166,6 +170,8 @@ export const createRoom = (params: CreateRoomParams): any => {
     groupName,
     groupImage,
     participants,
+    lastMessageTime,
+    created_by,
   } = params;
 
   const currentTime = Math.floor(Date.now() / 1000);
@@ -175,6 +181,7 @@ export const createRoom = (params: CreateRoomParams): any => {
     userId,
     roomDetails: {
       _id: roomId,
+      created_by: created_by ?? "",
       chat_encryptedId,
       groupName: isGroup ? groupName || "" : "",
       isGroup,
@@ -182,28 +189,31 @@ export const createRoom = (params: CreateRoomParams): any => {
       created_timeStamp: currentTime,
       participant_list: participants,
       message_details: {
-        lastMessageTime: currentTime,
+        lastMessageTime: lastMessageTime ?? 0,
         senderId: "",
         message: "",
         messageType: "text",
         unRead_count: 0,
         senderName: "",
         actionName: "",
+        sender_phoneNumber: "",
       },
     },
-    lastMessageTime: currentTime,
+    lastMessageTime: lastMessageTime ?? 0,
   };
 
   return createChatRoom(realm, chatRoomData);
 };
 
-// Get all chat rooms for a user - This function should be called from within a component
 export const getChatRoomsForUser = (realm: any, userId: string): any[] => {
   try {
+    if (!realm || realm.isClosed) return [];
     const chatRooms = realm
       .objects("ChatRoom")
       .filtered("userId == $0", userId);
-    return Array.from(chatRooms);
+
+    // Deep clone to detach from Realm
+    return chatRooms.map((room: any) => JSON.parse(JSON.stringify(room)));
   } catch (error) {
     Logger.log("Error getting chat rooms:", error);
     throw error;
@@ -218,6 +228,24 @@ export const getChatRoomById = (realm: any, roomId: string): any | null => {
   } catch (error) {
     Logger.log("Error getting chat room by ID:", error);
     throw error;
+  }
+};
+
+// Check if a specific roomId already exists for a given userId (actionId)
+export const checkRoomForUserExists = (
+  realm: any,
+  userId: string,
+  roomId: string
+): boolean => {
+  try {
+    if (!realm || realm.isClosed) return false;
+    const results = realm
+      .objects("ChatRoom")
+      .filtered("userId == $0 AND _id == $1", userId, roomId);
+    return results.length > 0;
+  } catch (error) {
+    Logger.log("Error checking room for user existence:", error);
+    return false;
   }
 };
 
@@ -237,6 +265,61 @@ export const updateChatRoomMessage = (
     }
   } catch (error) {
     Logger.log("Error updating chat room message:", error);
+    throw error;
+  }
+};
+
+export const updateChatRoomAfterMessageDelete = (
+  realm: any,
+  roomId: string,
+  deletedIds: string[]
+): void => {
+  try {
+    const chatRoom: any = realm.objectForPrimaryKey("ChatRoom", roomId);
+    if (!chatRoom) return;
+
+    realm.write(() => {
+      // current last message id
+      const lastLocalId = chatRoom?.roomDetails?.message_details?.message;
+
+      if (lastLocalId && deletedIds.includes(lastLocalId)) {
+        // get latest remaining message
+        const lastMsg = realm
+          .objects("Message")
+          .filtered("roomId == $0", roomId)
+          .sorted("send_timeStamp", true)[0];
+
+        if (lastMsg) {
+          // update with latest message
+          chatRoom.roomDetails.message_details = {
+            localId: lastMsg.localId,
+            message: lastMsg.message,
+            messageType: lastMsg.messageType,
+            senderId: lastMsg.senderId,
+            lastMessageTime: lastMsg.send_timeStamp,
+            unRead_count: 0,
+            senderName: lastMsg.sender_name || "",
+            actionName: "",
+          };
+          chatRoom.lastMessageTime = lastMsg.send_timeStamp;
+        } else {
+          // no messages left → reset to empty object
+          chatRoom.roomDetails.message_details = {
+            localId: "",
+            message: "",
+            messageType: "",
+            senderId: "",
+            lastMessageTime: 0,
+            unRead_count: 0,
+            senderName: "",
+            actionName: "",
+          };
+          chatRoom.lastMessageTime = 0;
+        }
+      }
+    });
+  } catch (error) {
+    console.log("Error updating chat room after delete:", error);
     throw error;
   }
 };
@@ -289,7 +372,7 @@ export const createOneOnOneChatRoom = (
 
   const participants: ParticipantData[] = [
     {
-      _id: participantDetails._id,
+      _id: participantDetails?._id,
       isBlocked: false,
       participant_details: participantDetails,
     },
@@ -303,6 +386,7 @@ export const createOneOnOneChatRoom = (
       chat_encryptedId,
       isGroup: false,
       participants,
+      lastMessageTime: 0,
     });
     Logger.log("createRoom (one-on-one) result:", result);
     return result;
@@ -320,8 +404,11 @@ export const createGroupChatRoom = async (
   participants: ParticipantData[],
   groupImage?: string,
   roomId?: string,
-  chat_encryptedId?: string
+  chat_encryptedId?: string,
+  created_by?: string
 ): Promise<ChatRoom> => {
+  const currentTime = Math.floor(Date.now() / 1000);
+
   return await createRoom({
     realm,
     userId,
@@ -331,6 +418,8 @@ export const createGroupChatRoom = async (
     groupName,
     groupImage,
     participants,
+    lastMessageTime: currentTime,
+    created_by: created_by,
   });
 };
 
@@ -378,26 +467,28 @@ export const checkOneOnOneRoomExists = (
   }
 };
 
-// Function to create room for recipient when first message is sent (WhatsApp-like behavior)
+// Function to create room for recipient
 export const createRoomForRecipient = (
   realm: any,
   recipientUserId: string,
-  senderDetails: ParticipantDetailsData,
+  participantsList: ParticipantData[],
   roomId: string,
-  chat_encryptedId: string
+  isGroup: boolean,
+  groupName: string,
+  groupImage: string,
+  chat_encryptedId: string,
+  lastMessageTime: number,
+  created_by?: string
 ): any => {
   Logger.log("Creating room for recipient:", recipientUserId);
-  Logger.log("Sender details:", senderDetails);
+  Logger.log("Participants list:", participantsList);
   Logger.log("Room ID:", roomId);
   Logger.log("Chat encrypted ID:", chat_encryptedId);
 
-  const participants: ParticipantData[] = [
-    {
-      _id: senderDetails._id,
-      isBlocked: false,
-      participant_details: senderDetails,
-    },
-  ];
+  const participants: ParticipantData[] =
+    Array.isArray(participantsList) && participantsList.length > 0
+      ? participantsList
+      : [];
 
   try {
     const result = createRoom({
@@ -405,10 +496,15 @@ export const createRoomForRecipient = (
       userId: recipientUserId,
       roomId,
       chat_encryptedId,
-      isGroup: false,
+      isGroup: isGroup,
+      groupName,
+      groupImage,
       participants,
+      lastMessageTime,
+      created_by,
     });
     Logger.log("Recipient room created successfully:", result);
+
     return result;
   } catch (error) {
     Logger.log("Error creating room for recipient:", error);
@@ -427,7 +523,7 @@ export const getDownloadedMediaMessages = (
     const mediaMessages = realm
       .objects("Message")
       .filtered(
-        "roomId == $0 AND isDownloaded == true AND (messageType == 'image' OR messageType == 'images' OR messageType == 'video' OR messageType == 'videos' OR messageType == 'document' OR messageType == 'documents')",
+        "roomId == $0 AND isDownloaded == true AND (messageType == 'image' OR messageType == 'video' OR messageType == 'doc')",
         roomId
       )
       .sorted("send_timeStamp", true); // Sort by timestamp, newest first
@@ -452,7 +548,7 @@ export const getAllMediaMessages = (realm: any, roomId: string): any[] => {
     const mediaMessages = realm
       .objects("Message")
       .filtered(
-        "roomId == $0 AND (messageType == 'image' OR messageType == 'images' OR messageType == 'video' OR messageType == 'videos' OR messageType == 'document' OR messageType == 'documents')",
+        "roomId == $0 AND (messageType == 'image' OR messageType == 'video' OR messageType == 'doc')",
         roomId
       )
       .sorted("send_timeStamp", true); // Sort by timestamp, newest first

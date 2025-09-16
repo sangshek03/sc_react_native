@@ -47,7 +47,8 @@ import ChatMedia from "../../../res/components/ChatMedia";
 import { addQueryParamsToUrl } from "../../utils/Utility";
 import { useRealm } from "@realm/react";
 import { getDownloadedMediaMessages } from "../../realm/chatRoomUtils";
-
+import { useImagePreview } from "../../../res/HOC/withImagePreview";
+import Contacts from "react-native-contacts";
 const UserChatDetails = ({ navigation, route }: any) => {
   Logger.log("route", route);
   const theme = useContext(ThemeContext);
@@ -64,14 +65,27 @@ const UserChatDetails = ({ navigation, route }: any) => {
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
   const [userDetails, setUserDetails] = useState<any>({});
   const realm = useRealm();
+  const { showImagePreview } = useImagePreview();
 
   useFocusEffect(
     React.useCallback(() => {
+      _getContactName(phoneNumber);
       setGroupDetails({});
       _getMediaListFromRealm();
       _getGroupDetails(roomId);
     }, [])
   );
+
+  const [contactName, setContactName] = useState("");
+  const _getContactName = async (phoneNumber: string) => {
+    const key = phoneNumber.replace("+91", "");
+    const results = await Contacts.getContactsMatchingString(key);
+    Logger.log("results", results);
+    const found = results?.[0]?.displayName ?? "";
+    setContactName(found);
+    Logger.log("found", found);
+    return found;
+  };
 
   const _getMediaListFromRealm = () => {
     try {
@@ -134,20 +148,30 @@ const UserChatDetails = ({ navigation, route }: any) => {
             </TouchableOpacity>
           </AppView>
           {image ? (
-            <AppFastImage
-              style={{
-                alignSelf: "center",
-                width: 94,
-                height: 94,
-                borderRadius: 100,
-              }}
-              source={{
-                cache: FastImage.cacheControl.web,
-                uri: image?.startsWith("/")
-                  ? `${ASSET_URL}${image}`
-                  : `${ASSET_URL}/${image}`,
-              }}
-            />
+            <TouchableOpacity
+              onPress={() =>
+                showImagePreview(
+                  image?.startsWith("/")
+                    ? `${ASSET_URL}${image}`
+                    : `${ASSET_URL}/${image}`
+                )
+              }
+            >
+              <AppFastImage
+                style={{
+                  alignSelf: "center",
+                  width: 94,
+                  height: 94,
+                  borderRadius: 100,
+                }}
+                source={{
+                  cache: FastImage.cacheControl.web,
+                  uri: image?.startsWith("/")
+                    ? `${ASSET_URL}${image}`
+                    : `${ASSET_URL}/${image}`,
+                }}
+              />
+            </TouchableOpacity>
           ) : (
             <AppView style={styles.selectedContactCircle}>
               <ContactIcon width={46} height={46} />
@@ -160,7 +184,7 @@ const UserChatDetails = ({ navigation, route }: any) => {
               paddingTop: 16,
             }}
           >
-            {name}
+            {contactName}
           </AppText>
           <AppText
             style={{

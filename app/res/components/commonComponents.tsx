@@ -53,7 +53,7 @@ import LinearGradient from "react-native-linear-gradient";
 import { POPPINS_MEDIUM, POPPINS_REGULAR } from "../assets/fonts/fonts";
 import { buttonBG, dobIcon } from "../assets/Assets";
 import Buttonbg from "../assets/svg/buttonbg.svg";
-import Chatback from "../assets/svg/chatback.svg"
+import Chatback from "../assets/svg/chatback.svg";
 import {
   DocumentPickerResponse,
   pick,
@@ -876,10 +876,14 @@ interface CommonHeaderProps {
   isRightButtonVisible: boolean;
   onBackPress?: () => void;
   onRightPress?: () => void;
-
 }
 
-export const CommonHeader: React.FC<CommonHeaderProps> = ({ title, onBackPress, isRightButtonVisible, onRightPress }) => {
+export const CommonHeader: React.FC<CommonHeaderProps> = ({
+  title,
+  onBackPress,
+  isRightButtonVisible,
+  onRightPress,
+}) => {
   const navigation = useNavigation();
   const onBack = () => {
     navigation.goBack();
@@ -888,9 +892,16 @@ export const CommonHeader: React.FC<CommonHeaderProps> = ({ title, onBackPress, 
 
   return (
     <AppView isRow style={{ marginLeft: 10 }}>
-      <AppView style={{ flex: 0.5, justifyContent: 'flex-start', alignItems: 'flex-start', marginTop: 10, marginLeft: 10 }}>
-        <TouchableOpacity
-          onPress={onBackPress || onBack}>
+      <AppView
+        style={{
+          flex: 0.5,
+          justifyContent: "flex-start",
+          alignItems: "flex-start",
+          marginTop: 10,
+          marginLeft: 10,
+        }}
+      >
+        <TouchableOpacity onPress={onBackPress || onBack}>
           <Chatback />
         </TouchableOpacity>
       </AppView>
@@ -902,26 +913,27 @@ export const CommonHeader: React.FC<CommonHeaderProps> = ({ title, onBackPress, 
           color: theme.primaryBlack,
           textAlign: "center",
           marginTop: 20,
-          // marginLeft:15       
+          // marginLeft:15
         }}
       >
         {t(title)}
       </AppText>
       <AppView style={{ flex: isRightButtonVisible ? 0.3 : 0.5 }} />
-      {isRightButtonVisible ?
+      {isRightButtonVisible ? (
         <TouchableOpacity onPress={onRightPress}>
-          <AppText style={{
-            marginRight: 20,
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: 20,
-            textAlign: 'center'
-          }}>
+          <AppText
+            style={{
+              marginRight: 20,
+              justifyContent: "center",
+              alignItems: "center",
+              marginTop: 20,
+              textAlign: "center",
+            }}
+          >
             {t("Clear All")}
           </AppText>
         </TouchableOpacity>
-        : null}
-
+      ) : null}
     </AppView>
   );
 };

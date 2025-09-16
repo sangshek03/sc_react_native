@@ -17,7 +17,7 @@ import useStore from "../../src/zustand/store";
 import FastImage from "react-native-fast-image";
 import People from "../assets/svg/people.svg";
 interface ChatHeaderProps {
-  name: string;
+  name: any;
   profileImage?: string;
   onPressBack?: () => void;
   onlineStatus?: string;
@@ -105,7 +105,7 @@ const ChatHeader = ({
                 color: onlineStatus ? theme.color8A : "red",
               }}
             >
-              {onlineStatus ? "Active Now" : "Offline"}
+              {onlineStatus ? "Active" : "Offline"}
             </AppText>
           )}
         </TouchableOpacity>
@@ -142,7 +142,7 @@ const ChatHeader = ({
             </Tooltip>
           )
         : null}
-      {isGroup ? null : (
+      {isGroup || isFeedChat ? null : (
         <Tooltip
           isVisible={toolTipVisible}
           contentStyle={{ borderRadius: 5 }}

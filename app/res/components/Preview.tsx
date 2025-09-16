@@ -37,7 +37,12 @@ const Preview: React.FC<PreviewProps> = ({
   if (!imageUri) return null;
   Logger.log("imageUri", type);
   return (
-    <Modal visible={visible} animationType="slide" transparent={false}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+      transparent={false}
+    >
       <View style={styles.container}>
         {/* Top bar with close icon */}
         <TouchableOpacity

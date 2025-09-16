@@ -19,7 +19,6 @@
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		95774DF5CB994B4A9E2359E5 /* Poppins-ExtraLight.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 75D1ADB77E2A4EE5AB1F6B72 /* Poppins-ExtraLight.ttf */; };
 		B1355347DE1C4F2AA971773B /* Poppins-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 45DCC29B1A414AA1AB7E91DE /* Poppins-SemiBold.ttf */; };
-		C08C596174F94EF3BEEED200 /* Config.xcconfig in Resources */ = {isa = PBXBuildFile; fileRef = C003D6EBE0DB49A48A11F8CC /* Config.xcconfig */; };
 		C5DB6AAC0BCD988B60121752 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 		CC3D1278EDDE4B6D8A1B6FE2 /* Poppins-Thin.ttf in Resources */ = {isa = PBXBuildFile; fileRef = EA85804BE51749F5A88D22C3 /* Poppins-Thin.ttf */; };
 		D6285F9D1C7043B588FB532A /* Poppins-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7EEB56A2F4894A64BA3F7D06 /* Poppins-Light.ttf */; };
@@ -64,7 +63,6 @@
 		94436BBFDA8E40DF9FC21A0A /* Poppins-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Poppins-Medium.ttf"; path = "../app/res/assets/fonts/Poppins-Medium.ttf"; sourceTree = "<group>"; };
 		B15549F8BA694344867B870C /* Poppins-ExtraBoldItalic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Poppins-ExtraBoldItalic.ttf"; path = "../app/res/assets/fonts/Poppins-ExtraBoldItalic.ttf"; sourceTree = "<group>"; };
 		B574BB724E874AF28774951F /* Poppins-LightItalic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Poppins-LightItalic.ttf"; path = "../app/res/assets/fonts/Poppins-LightItalic.ttf"; sourceTree = "<group>"; };
-		C003D6EBE0DB49A48A11F8CC /* Config.xcconfig */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		C1E55A91E2B249A0B418F731 /* Poppins-BoldItalic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Poppins-BoldItalic.ttf"; path = "../app/res/assets/fonts/Poppins-BoldItalic.ttf"; sourceTree = "<group>"; };
 		EA85804BE51749F5A88D22C3 /* Poppins-Thin.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Poppins-Thin.ttf"; path = "../app/res/assets/fonts/Poppins-Thin.ttf"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
@@ -115,7 +113,6 @@
 		83CBB9F61A601CBA00E9B192 = {
 			isa = PBXGroup;
 			children = (
-				C003D6EBE0DB49A48A11F8CC /* Config.xcconfig */,
 				13B07FAE1A68108700A75B9A /* hiastro */,
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
@@ -232,7 +229,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C08C596174F94EF3BEEED200 /* Config.xcconfig in Resources */,
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				C5DB6AAC0BCD988B60121752 /* PrivacyInfo.xcprivacy in Resources */,
@@ -372,6 +368,7 @@
 				DEVELOPMENT_TEAM = AJ67RUJC7P;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = hiastro/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -400,6 +397,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = AJ67RUJC7P;
 				INFOPLIST_FILE = hiastro/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -419,7 +417,6 @@
 		};
 		83CBBA201A601CBA00E9B192 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = C003D6EBE0DB49A48A11F8CC /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
@@ -511,7 +508,6 @@
 		};
 		83CBBA211A601CBA00E9B192 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = C003D6EBE0DB49A48A11F8CC /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;

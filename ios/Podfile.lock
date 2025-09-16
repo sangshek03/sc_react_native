@@ -96,14 +96,13 @@ PODS:
     - nanopb/encode (= 3.30910.0)
   - nanopb/decode (3.30910.0)
   - nanopb/encode (3.30910.0)
-  - NitroAudioRecorderPlayer (4.4.1):
+  - NitroModules (0.29.3):
     - boost
     - DoubleConversion
     - fast_float
     - fmt
     - glog
     - hermes-engine
-    - NitroModules
     - RCT-Folly
     - RCT-Folly/Fabric
     - RCTRequired
@@ -127,13 +126,14 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - NitroModules (0.29.2):
+  - NitroSound (0.2.1):
     - boost
     - DoubleConversion
     - fast_float
     - fmt
     - glog
     - hermes-engine
+    - NitroModules
     - RCT-Folly
     - RCT-Folly/Fabric
     - RCTRequired
@@ -1831,7 +1831,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-contacts (8.0.6):
+  - react-native-contacts (8.0.7):
     - boost
     - DoubleConversion
     - fast_float
@@ -2708,7 +2708,7 @@ PODS:
   - RealmJS (20.2.0):
     - React
   - RecaptchaInterop (101.0.0)
-  - RNBootSplash (6.3.10):
+  - RNBootSplash (6.3.11):
     - boost
     - DoubleConversion
     - fast_float
@@ -3056,7 +3056,7 @@ PODS:
     - RNWorklets
     - SocketRocket
     - Yoga
-  - RNScreens (4.15.4):
+  - RNScreens (4.16.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3084,10 +3084,10 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
-    - RNScreens/common (= 4.15.4)
+    - RNScreens/common (= 4.16.0)
     - SocketRocket
     - Yoga
-  - RNScreens/common (4.15.4):
+  - RNScreens/common (4.16.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3117,7 +3117,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - RNSVG (15.12.1):
+  - RNSVG (15.13.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3144,10 +3144,10 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
-    - RNSVG/common (= 15.12.1)
+    - RNSVG/common (= 15.13.0)
     - SocketRocket
     - Yoga
-  - RNSVG/common (15.12.1):
+  - RNSVG/common (15.13.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3284,8 +3284,8 @@ DEPENDENCIES:
   - fmt (from `../node_modules/react-native/third-party-podspecs/fmt.podspec`)
   - glog (from `../node_modules/react-native/third-party-podspecs/glog.podspec`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
-  - NitroAudioRecorderPlayer (from `../node_modules/react-native-audio-recorder-player`)
   - NitroModules (from `../node_modules/react-native-nitro-modules`)
+  - NitroSound (from `../node_modules/react-native-nitro-sound`)
   - RCT-Folly (from `../node_modules/react-native/third-party-podspecs/RCT-Folly.podspec`)
   - RCTDeprecation (from `../node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation`)
   - RCTRequired (from `../node_modules/react-native/Libraries/Required`)
@@ -3429,10 +3429,10 @@ EXTERNAL SOURCES:
   hermes-engine:
     :podspec: "../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec"
     :tag: hermes-2025-05-06-RNv0.80.0-4eb6132a5bf0450bf4c6c91987675381d7ac8bca
-  NitroAudioRecorderPlayer:
-    :path: "../node_modules/react-native-audio-recorder-player"
   NitroModules:
     :path: "../node_modules/react-native-nitro-modules"
+  NitroSound:
+    :path: "../node_modules/react-native-nitro-sound"
   RCT-Folly:
     :podspec: "../node_modules/react-native/third-party-podspecs/RCT-Folly.podspec"
   RCTDeprecation:
@@ -3651,8 +3651,8 @@ SPEC CHECKSUMS:
   hermes-engine: 4f07404533b808de66cf48ac4200463068d0e95a
   libwebp: 02b23773aedb6ff1fd38cec7a77b81414c6842a8
   nanopb: fad817b59e0457d11a5dfbde799381cd727c1275
-  NitroAudioRecorderPlayer: c5362106171c626dccb8295a9aba34cb4ccdd5d1
-  NitroModules: 9da5625cf2b32785a80af44dac9ce2d0a87152cb
+  NitroModules: 55572ea79df7a19ba570affda9a8519f2dae7f4d
+  NitroSound: 22f72ec61c7b85d3f61f3892ba9e1325b6a23cbf
   OpenSSL-Universal: 6082b0bf950e5636fe0d78def171184e2b3899c2
   PromisesObjC: f5707f49cb48b9636751c5b2e7d227e43fba9f47
   RCT-Folly: 846fda9475e61ec7bcbf8a3fe81edfcaeb090669
@@ -3691,7 +3691,7 @@ SPEC CHECKSUMS:
   React-microtasksnativemodule: dd33f28d1022f35430c973ee46add9b91f719026
   react-native-aes: e38d08f68d27e85d14590b7ef0b404ceebf5f891
   react-native-blob-util: a511afccff6511544ebf56928e6afdf837b037a7
-  react-native-contacts: 632cc52bb28dcb6cf1178f4179e8b9844915067a
+  react-native-contacts: 990f04c0809eab3f3f052fa5f94cf9f25c93d469
   react-native-date-picker: 64b7a370be3e19342da910759b79a63dbb981430
   react-native-document-picker: 106937b5c0130a6e510ad3f9044c1cd0ee698353
   react-native-document-viewer: 38927fbd6913c04adc4955103648b4dc56e70482
@@ -3737,7 +3737,7 @@ SPEC CHECKSUMS:
   ReactCommon: 4c7015a078757bb1f3032df5f75dd61b2121f297
   RealmJS: 1c37c6bdfe060f4caa0f9175aa0eedb962622ee1
   RecaptchaInterop: 11e0b637842dfb48308d242afc3f448062325aba
-  RNBootSplash: 6ff879149fd4438777d6fdf98a860ec94c814636
+  RNBootSplash: 0d3d3123cd07c91b32af06fdbbe772398ddfb560
   RNCAsyncStorage: f30b3a83064e28b0fc46f1fbd3834589ed64c7b9
   RNCClipboard: 8e5237c79dafacea5b7adf4c3ab39a4236b5ef7e
   RNCMaskedView: 1d6aed6fc41e6f067d1859bb476da2e0b71874c5
@@ -3750,8 +3750,8 @@ SPEC CHECKSUMS:
   RNImageCropPicker: c83c85012d3d860e1fb40f21bd185e7c95a03506
   RNKeychain: e2dde9548dd1fc98c48130d243af5f7b02ab71d0
   RNReanimated: 1a1e0e5c7ba035d91ee0c83c3f2213907c788391
-  RNScreens: 028db6b7a2454cefb7ef52afc9b6e3d07f55ac37
-  RNSVG: 05951f386c4b23c484335dab2346f53e6210e8dc
+  RNScreens: 8132b09d1edf29ba411894b19bb05f25277b2c64
+  RNSVG: 940dde1beb1ad95699c711596627a663977037be
   RNWorklets: 83e051db94475b21fa729851b0d3aa523cd6f67a
   SDWebImage: a7f831e1a65eb5e285e3fb046a23fcfbf08e696d
   SDWebImageWebPCoder: 908b83b6adda48effe7667cd2b7f78c897e5111d
@@ -3759,6 +3759,6 @@ SPEC CHECKSUMS:
   TOCropViewController: 80b8985ad794298fb69d3341de183f33d1853654
   Yoga: 2b7a0cd38b4b0b4fdd7f353017fde11914148f98
 
-PODFILE CHECKSUM: 3565ca4302c3e1498eb56e084efef4189aeb1067
+PODFILE CHECKSUM: c64d26c22b3818d691eb1e7c9a3cec0eca605f9c
 
 COCOAPODS: 1.16.2

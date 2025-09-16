@@ -24,6 +24,7 @@ import AllChatMedia from "../../src/screens/dashboard/AllChatMedia";
 import MediaPreviewScreen from "../../src/screens/MediaPreview";
 import Notification from "../../src/screens/Notification";
 import HomeNavigator from "./homeNavigator";
+import ForwardMessage from "../../src/screens/dashboard/ForwardMessage";
 const DashboardStack = createNativeStackNavigator();
 
 export type RootTabParamList = {
@@ -129,6 +130,11 @@ const ParentNavigator = () => {
       <DashboardStack.Screen
         name={RouteNames.notification}
         component={Notification}
+        options={{ headerShown: false }}
+      />
+      <DashboardStack.Screen
+        name={RouteNames.forwardmessage}
+        component={ForwardMessage}
         options={{ headerShown: false }}
       />
       <DashboardStack.Screen name={RouteNames.Error} component={ErrorScreen} />

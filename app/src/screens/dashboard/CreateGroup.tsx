@@ -43,6 +43,12 @@ import Utility from "../../utils/Utility";
 import Contacts from "react-native-contacts";
 import Arrow from "../../../res/assets/svg/c-arrow-right.svg";
 import useStore from "../../zustand/store";
+import {
+  getChatRoomById,
+  updateChatRoomMessage,
+} from "../../realm/chatRoomUtils";
+import { useQuery, useRealm } from "@realm/react";
+import { upsertMessage } from "../../realm/saveToRealm";
 
 interface BackendUser {
   _id: string;
@@ -56,15 +62,18 @@ interface BackendUser {
 const CreateGroup = ({ navigation, route }: any) => {
   Logger.log("route", route);
   const theme = useContext(ThemeContext);
+  const roomId = route?.params?.groupId;
+  const { user } = useStore();
   const [contacts, setContacts] = useState<any>([]);
+  const realm = useRealm();
   useEffect(() => {
     _getContactList();
   }, []);
 
   const _getContactList = async () => {
     const url = route?.params?.fromGroup
-      ? `${CONTACT_LIST}?page=1&perPage=100&groupId=${route?.params?.groupId}`
-      : `${CONTACT_LIST}?page=1&perPage=100`;
+      ? `${CONTACT_LIST}?groupId=${route?.params?.groupId}`
+      : `${CONTACT_LIST}`;
     try {
       const res = await NetworkManager.networkManagerInstance?.get(
         url,
@@ -263,6 +272,8 @@ const CreateGroup = ({ navigation, route }: any) => {
     );
   };
 
+  const generateLocalId = () =>
+    `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const _addParticipants = async () => {
     const params = {
       groupId: route?.params?.groupId,
@@ -278,6 +289,37 @@ const CreateGroup = ({ navigation, route }: any) => {
       );
       Logger.log("add participants response", res);
       if (res != undefined) {
+        const chatRoom = getChatRoomById(realm, roomId);
+        contacts.forEach((element: any) => {
+          if (!element.isSelected) return;
+          const localId = generateLocalId();
+          const newMessage = {
+            localId: localId,
+            roomId: roomId,
+            sender_name: user?.name,
+            roomName: "",
+            senderId: user?._id,
+            message: "Added the room",
+            addedTo_name: element?.name,
+            messageType: "added", // text,image,video,voice, doc, sticker
+            send_timeStamp: Math.floor(Date.now() / 1000), // In seconds
+            seen_details: [],
+          };
+          upsertMessage(realm, newMessage);
+          const currentUnread =
+            chatRoom?.roomDetails?.message_details?.unRead_count || 0;
+          updateChatRoomMessage(realm, roomId, {
+            lastMessageTime: Math.floor(Date.now() / 1000),
+            senderId: user?._id,
+            message: "Added the room",
+            sender_phoneNumber: "",
+            messageType: "added",
+            unRead_count: 0,
+            senderName: user?.name || "",
+            actionName: element.name,
+          });
+        });
+
         navigation.goBack();
       }
     } catch (error) {
@@ -285,12 +327,14 @@ const CreateGroup = ({ navigation, route }: any) => {
     }
   };
 
+  const normalize = (s: string) => s.replace(/\s+/g, "").toLowerCase(); // remove all spaces, lowercase
+
   const _searchContact = (text: string) => {
     if (text == "") {
       _getContactList();
     } else {
       const filteredContacts = contacts.filter((contact: any) => {
-        return contact.name.toLowerCase().includes(text.toLowerCase());
+        return normalize(contact?.name).includes(normalize(text));
       });
       setContacts(filteredContacts);
     }
@@ -330,7 +374,7 @@ const CreateGroup = ({ navigation, route }: any) => {
         contentContainerStyle={{
           marginTop: 20,
           marginHorizontal: 15,
-          paddingBottom: 20,
+          paddingBottom: 90,
         }}
         renderItem={_renderItem}
       />

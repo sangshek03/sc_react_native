@@ -6,7 +6,7 @@ import React, {
   useCallback,
   useContext,
 } from "react";
-import AudioRecorderPlayer from "react-native-audio-recorder-player";
+import AudioRecorderPlayer from "react-native-nitro-sound";
 import { Logger } from "../Helper";
 
 type AudioPlayerContextType = {

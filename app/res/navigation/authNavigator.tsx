@@ -1,4 +1,4 @@
-import React, { Component } from "react";
+import React, { Component, useEffect } from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import LoginScreen from "../../src/screens/auth/LoginScreen";
 import Componentlist from "../../src/screens/componentlist";
@@ -9,7 +9,7 @@ import SignUpDetails from "../../src/screens/auth/SignupDetails";
 import OnboardingScreen from "../../src/screens/onboarding";
 import ErrorScreen from "../Network/ErrorScreen";
 import useStore from "../../src/zustand/store";
-
+import { getData } from "../../src/utils/storage";
 
 // Define the type for the stack navigator parameters
 export type AuthStackParamList = {
@@ -21,13 +21,22 @@ export type AuthStackParamList = {
   SignupDetails: undefined;
   onboarding: undefined;
   Error: undefined; // Changed from 'error' to 'Error' to match RouteNames
-  
 };
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 const AuthNavigator: React.FC = () => {
-  const { initialRouteName, isOnboardingCompleted } = useStore();
+  const { initialRouteName, setIsOnboardingCompleted, isOnboardingCompleted } =
+    useStore();
+
+  useEffect(() => {
+    getData("phonenumber").then((value) => {
+      if (!value) {
+        setIsOnboardingCompleted(false);
+      }
+    });
+  }, []);
+
   return (
     <Stack.Navigator
       initialRouteName={
