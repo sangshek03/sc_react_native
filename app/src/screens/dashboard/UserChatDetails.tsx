@@ -1,5 +1,6 @@
 import {
   Image,
+  PermissionsAndroid,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -44,7 +45,10 @@ import { useFocusEffect } from "@react-navigation/native";
 import FastImage from "react-native-fast-image";
 import NoMedia from "../../../res/components/NoMedia";
 import ChatMedia from "../../../res/components/ChatMedia";
-import { addQueryParamsToUrl } from "../../utils/Utility";
+import {
+  addQueryParamsToUrl,
+  requestContactsPermission,
+} from "../../utils/Utility";
 import { useRealm } from "@realm/react";
 import { getDownloadedMediaMessages } from "../../realm/chatRoomUtils";
 import { useImagePreview } from "../../../res/HOC/withImagePreview";
@@ -69,12 +73,21 @@ const UserChatDetails = ({ navigation, route }: any) => {
 
   useFocusEffect(
     React.useCallback(() => {
-      _getContactName(phoneNumber);
+      getContactName();
       setGroupDetails({});
       _getMediaListFromRealm();
       _getGroupDetails(roomId);
     }, [])
   );
+
+  const getContactName = async () => {
+    const status = await PermissionsAndroid.check(
+      PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+    );
+    if (status) {
+      _getContactName(phoneNumber);
+    }
+  };
 
   const [contactName, setContactName] = useState("");
   const _getContactName = async (phoneNumber: string) => {
@@ -177,21 +190,24 @@ const UserChatDetails = ({ navigation, route }: any) => {
               <ContactIcon width={46} height={46} />
             </AppView>
           )}
-          <AppText
-            style={{
-              ...apptheme.h18,
-              alignSelf: "center",
-              paddingTop: 16,
-            }}
-          >
-            {contactName}
-          </AppText>
+          {contactName && (
+            <AppText
+              style={{
+                ...apptheme.h18,
+                alignSelf: "center",
+                paddingTop: 16,
+              }}
+            >
+              {contactName}
+            </AppText>
+          )}
           <AppText
             style={{
               ...apptheme.h16_500,
-              color: theme.color89,
+              color: contactName ? theme.color89 : theme.primaryBlack,
               alignSelf: "center",
               paddingBottom: 16,
+              paddingTop: contactName ? 0 : 16,
             }}
           >
             {`${countryCode} ${phoneNumber}`}

@@ -327,14 +327,14 @@ const ContactScreen = ({ navigation }: any) => {
     );
   };
 
-  const normalize = (s: string) => s.replace(/\s+/g, "").toLowerCase(); // remove all spaces, lowercase
+  const normalize = (s: string) => s?.replace(/\s+/g, "").toLowerCase(); // remove all spaces, lowercase
 
   const _searchContact = (text: string) => {
     if (text == "") {
       _getContactList();
     } else {
-      const filteredContacts = contacts.filter((contact: any) => {
-        return normalize(contact?.name).includes(normalize(text));
+      const filteredContacts = contacts?.filter((contact: any) => {
+        return normalize(contact?.name)?.includes(normalize(text));
       });
       setContacts(filteredContacts);
     }

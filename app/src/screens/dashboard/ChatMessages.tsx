@@ -7,6 +7,7 @@ import {
   FlatList,
   TouchableWithoutFeedback,
   Alert,
+  PermissionsAndroid,
 } from "react-native";
 import {
   AppList,
@@ -23,6 +24,7 @@ import Utility, {
   decrypt,
   encrypt,
   MasterDecrypt,
+  requestContactsPermission,
 } from "../../utils/Utility";
 import { Logger, phoeHeight, phoneWidth } from "../../../res/Helper";
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
@@ -74,6 +76,8 @@ import {
 import { useChatRooms } from "../../hooks/useChatRooms";
 import { removeData, saveData } from "../../utils/storage";
 import Contacts from "react-native-contacts";
+import ConfirmBottomSheet from "../../../res/components/ConfirmBottomSheet";
+import { BottomModalMethods } from "../../../res/components/BottomSheet";
 
 let messagesList: any[] = [];
 
@@ -159,7 +163,9 @@ const ChatMessages = ({ route, navigation }: any) => {
   const [fileType, setFileType] = React.useState<string | null>(null);
   const [fileName, setFileName] = React.useState<string | null>(null);
   const [groupDetails, setGroupDetails] = useState<any>();
-  const [isGroup, setIsGroup] = useState(false);
+  const [isGroup, setIsGroup] = useState(
+    route?.params?.roomDetails?.isGroup || false
+  );
   const [groupName, setGroupName] = useState("");
   const [groupImage, setGroupImage] = useState("");
   const [showSendButton, setShowSendButton] = useState(false);
@@ -172,10 +178,12 @@ const ChatMessages = ({ route, navigation }: any) => {
   const [participantList, setParticipantList] = useState([]);
   const [selectedMessages, setSelectedMessages] = useState<any[]>([]);
   const [showAttachmentPicker, setShowAttachmentPicker] = useState(false);
+  const [panicStatus, setPanicStatus] = useState(false);
 
   const roomActiveUsers = useRef<any>([]);
+  const deleteMessageBottomSheetRef = useRef<BottomModalMethods>(null);
   useEffect(() => {
-    _getContactName(phoneNumber);
+    getContactName();
     if (isConnected && pendingMessagesRef.current.length > 0) {
       setIsSocketConnected(false);
       _socketConnect(isGroup);
@@ -252,6 +260,15 @@ const ChatMessages = ({ route, navigation }: any) => {
       }, 2000); // Wait 2 seconds for socket connection
     }
   }, [isConnected]);
+
+  const getContactName = async () => {
+    const status = await PermissionsAndroid.check(
+      PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+    );
+    if (status) {
+      _getContactName(phoneNumber);
+    }
+  };
 
   // updateMessageStatus function removed - Realm live listeners handle UI updates automatically
 
@@ -507,6 +524,16 @@ const ChatMessages = ({ route, navigation }: any) => {
                 ? null
                 : upsertMessage(realm, newMessage);
             }
+            updateChatRoomMessage(realm, roomId, {
+              lastMessageTime: data?.send_timeStamp,
+              senderId: data?.userId ?? data?.senderId,
+              message: data?.message,
+              sender_phoneNumber: "",
+              messageType: data?.messageType,
+              unRead_count: 0,
+              senderName: data?.sender_name || "",
+              actionName: data?.isGroup ? data?.addedTo_name ?? "" : "",
+            });
           }
         } else {
           if (data?.messageType == "online") {
@@ -546,16 +573,11 @@ const ChatMessages = ({ route, navigation }: any) => {
           }
           if (data.messageType == "left") {
             try {
-              deleteChatRoom(realm, String(roomId));
+              setPanicStatus(true);
+              //deleteChatRoom(realm, String(roomId));
             } catch (e) {
               Logger.log("delete chatroom error", e);
             }
-            Utility.sharedInstance.showToast(
-              `${data?.roomName} activated the panic mode`
-            );
-            setTimeout(() => {
-              navigation.goBack();
-            }, 1000);
           }
         }
       }
@@ -689,15 +711,27 @@ const ChatMessages = ({ route, navigation }: any) => {
   const _getGroupDetails = async (roomId: string) => {
     try {
       const res = await NetworkManager.networkManagerInstance?.get(
-        `${ROOM_DETAILS}/${roomId}`,
+        `${ROOM_DETAILS}/${roomId}?participantId=${isGroup ? "" : _id}`,
         undefined,
         false
       );
       Logger.log("group details response", res);
       if (res?.code == 200) {
+        const existingRoom = realm.objectForPrimaryKey("ChatRoom", roomId);
+        Logger.log("existingRoom", existingRoom);
+
+        // if (existingRoom) {
+        //   const roomDetails = existingRoom?.roomDetails as any;
+        //   setUserOnlineStatus(
+        //     roomDetails?.participant_list?.[0]?.participant_details
+        //       ?.onlineStatus
+        //   );
+        // }
         if (res?.data?.uniqueId && res?.data?.uniqueId != "") {
+          setPanicStatus(res?.data?.isGroup ? false : res?.panic_status);
           setUserBlocked(res?.user_details[0]?.isBlocked);
           setUserDetails(res?.user_details);
+          setUserOnlineStatus(res?.participant_status);
           setIsGroup(res?.data?.isGroup);
           setGroupImage(res?.data?.image);
           setGroupName(res?.data?.groupName);
@@ -707,8 +741,6 @@ const ChatMessages = ({ route, navigation }: any) => {
             : _socketConnect(res?.data?.isGroup);
           setGroupDetails(res?.data);
         } else {
-          deleteChatRoom(realm, roomId);
-          navigation.goBack();
         }
       }
     } catch (error) {
@@ -987,6 +1019,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         senderId: userId,
         message: encryptedMessage,
         messageType: "text",
+        isForwarded: false,
         seen_details: seen_details.map((item) => {
           return { ...item, status: "un_delivered", ack_status: false };
         }),
@@ -1002,7 +1035,7 @@ const ChatMessages = ({ route, navigation }: any) => {
           };
           upsertMessage(realm, dbMessage);
           updateChatRoomMessage(realm, roomId, {
-            lastMessageTime: Math.floor(Date.now() / 1000),
+            lastMessageTime: res?.utc,
             senderId: userId,
             sender_phoneNumber: countryCode + phoneNumber,
             message: encryptedMessage,
@@ -1038,7 +1071,9 @@ const ChatMessages = ({ route, navigation }: any) => {
                   ...detail,
                   status:
                     detail.status === "pending"
-                      ? "un_delivered"
+                      ? userOnlineStatus
+                        ? "delivered"
+                        : "un_delivered"
                       : detail.status,
                   ack_status: false,
                 }));
@@ -1052,9 +1087,9 @@ const ChatMessages = ({ route, navigation }: any) => {
       } else {
         upsertMessage(realm, newMessage);
         updateChatRoomMessage(realm, roomId, {
-          lastMessageTime: Math.floor(Date.now() / 1000),
+          lastMessageTime: res?.utc,
           senderId: userId,
-          sender_phoneNumber: user?.countryCode + user?.phoneNumber,
+          sender_phoneNumber: countryCode + phoneNumber,
           message: encryptedMessage,
           messageType: "text",
           unRead_count: 0, // for sender; receiver increments on their side
@@ -1092,6 +1127,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       return {
         localId: tempId,
         roomId: roomId,
+        mediaType: file.type,
         message: encryptedMessage, // local path
         media_name: file.name,
         messageType: file.type.startsWith("image")
@@ -1240,7 +1276,9 @@ const ChatMessages = ({ route, navigation }: any) => {
                     ...detail,
                     status:
                       detail.status === "pending"
-                        ? "un_delivered"
+                        ? userOnlineStatus
+                          ? "delivered"
+                          : "un_delivered"
                         : detail.status,
                     ack_status: true,
                   }));
@@ -1394,7 +1432,7 @@ const ChatMessages = ({ route, navigation }: any) => {
   };
 
   const deleteSelected = async () => {
-    Logger.log("selectedmessages", selectedMessages);
+    deleteMessageBottomSheetRef.current?.close();
     clearSelection();
     setChatSelectionHeader(false);
 
@@ -1538,6 +1576,20 @@ const ChatMessages = ({ route, navigation }: any) => {
       <RenderMessages
         isGroup={isGroup}
         item={item}
+        onLongPress={() => {
+          if (
+            item.type == "date" ||
+            item.message.messageType == "added" ||
+            item.message.messageType == "removed" ||
+            item.message.messageType == "left"
+          )
+            return;
+          //  Alert.alert('okay');
+          handleLongPress(
+            item.type === "message" && item.message ? item.message : ""
+          );
+          // setChatSelectionHeader(true)
+        }}
         serverTime={serverTime}
         chatKey={chatKey}
         isConnected={isConnected}
@@ -1555,7 +1607,6 @@ const ChatMessages = ({ route, navigation }: any) => {
     Logger.log("found", found);
     return found;
   };
-
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
       <TouchableOpacity
@@ -1583,7 +1634,9 @@ const ChatMessages = ({ route, navigation }: any) => {
                 navigation.goBack();
                 //reset(RouteNames.bottomTab);
               }}
-              name={isGroup ? groupName : contactName}
+              name={
+                isGroup ? groupName : contactName ? contactName : phoneNumber
+              }
               onlineStatus={userOnlineStatus}
               profileImage={isGroup ? groupImage : image}
               isGroup={isGroup}
@@ -1591,7 +1644,9 @@ const ChatMessages = ({ route, navigation }: any) => {
           ) : (
             <ChatSelectionHeader
               onPressBack={() => setChatSelectionHeader(false)}
-              onPressDeleteChat={() => deleteSelected()}
+              onPressDeleteChat={() =>
+                deleteMessageBottomSheetRef.current?.open()
+              }
               isCopyVisible={checkSelectMessageAreText}
               onPressCopyChat={() => copySelectedMessage()}
               onPressforwordChat={() => forwordSelectedMessage()}
@@ -1616,7 +1671,7 @@ const ChatMessages = ({ route, navigation }: any) => {
               />
             </AppView>
 
-            {isBlocked || userBlocked ? null : (
+            {isBlocked || userBlocked || panicStatus ? null : (
               <ChatTextInput
                 onFocus={() => setShowAttachmentPicker(false)}
                 showAttachmentPicker={showAttachmentPicker}
@@ -1647,6 +1702,15 @@ const ChatMessages = ({ route, navigation }: any) => {
           type={fileType || ""}
         />
       </TouchableOpacity>
+      <ConfirmBottomSheet
+        height={250}
+        ref={deleteMessageBottomSheetRef}
+        onYes={() => {
+          deleteSelected();
+        }}
+        title="Delete Messages?"
+        onNo={() => {}}
+      />
     </AppSafeArea>
   );
 };

@@ -10,11 +10,23 @@ import { phoneWidth } from "../Helper";
 import { apptheme } from "../Theme/theme";
 
 const ConfirmBottomSheet = (props: any) => {
-  const { onYes, onNo, ref } = props;
+  const { onYes, onNo, ref, title, height } = props;
   const bottomSheetRef = useRef<BottomModalMethods>(null);
   const theme = useContext(ThemeContext);
   return (
-    <BottomModal ref={ref} height={200}>
+    <BottomModal ref={ref} height={height || 200}>
+      {title && (
+        <AppText
+          style={{
+            marginLeft: 20,
+            paddingBottom: 20,
+            ...apptheme.h16_500,
+            color: theme.black,
+          }}
+        >
+          {title}
+        </AppText>
+      )}
       <TouchableOpacity
         style={{ ...styles.yesContainer, backgroundColor: theme.themeColor }}
         onPress={() => {

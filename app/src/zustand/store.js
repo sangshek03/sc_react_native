@@ -39,7 +39,9 @@ const useStore = create((set) => ({
   setIsBlocked: (isBlocked) => set({ isBlocked }),
   serverTime: "",
   setServerTime: (setServerTime) => set({ setServerTime }),
-
+  hasContactsPermission: false,
+  setHasContactsPermission: (hasContactsPermission) =>
+    set({ hasContactsPermission }),
   clearUser: () => set({ user: null }),
   clearAllChat: () => set({ allchat: [] }),
   clearGroupList: () => set({ groupList: [] }),

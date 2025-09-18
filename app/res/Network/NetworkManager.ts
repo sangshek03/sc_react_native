@@ -310,7 +310,18 @@ export default class NetworkManager {
         reset(RouteNames.auth);
       } else if (error.response.data.code === 401) {
         // Handle 401
-        this.generateAccessToken();
+        if (
+          error?.response?.data?.message === "Invalid Token" ||
+          error?.response?.data?.message ===
+            "Session expired! Please login again."
+        ) {
+          removeData(asyncStorageKey.access_token);
+          removeData(asyncStorageKey.refresh_token);
+          NetworkManager.networkManagerInstance!.token = null;
+          reset(RouteNames.auth);
+        } else {
+          this.generateAccessToken();
+        }
       } else if (error.response.data.code === 505) {
         // Handle 505
       } else if (error.response.data.code === 404) {

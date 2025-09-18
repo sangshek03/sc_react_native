@@ -1,4 +1,5 @@
 import {
+  PermissionsAndroid,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -71,6 +72,7 @@ const GroupDetails = ({ navigation, route }: any) => {
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
   const { showImagePreview } = useImagePreview();
   const realm = useRealm();
+  const [displayName, setDisplayName] = useState("");
 
   useFocusEffect(
     React.useCallback(() => {
@@ -131,13 +133,21 @@ const GroupDetails = ({ navigation, route }: any) => {
       Logger.log("error", error);
     }
   };
+  const nameCache = useRef<Record<string, string>>({});
 
   const _getContactName = async (phoneNumber: string) => {
-    const results = await Contacts.getContactsMatchingString(phoneNumber);
-    Logger.log("results", results);
-    const found = results?.[0]?.displayName ?? phoneNumber;
-    Logger.log("found", found);
-    return found;
+    const status = await PermissionsAndroid.check(
+      PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+    );
+    if (status) {
+      const results = await Contacts.getContactsMatchingString(phoneNumber);
+
+      const found = results?.[0]?.displayName ?? phoneNumber;
+      nameCache.current[phoneNumber] = found;
+      setDisplayName(nameCache.current[phoneNumber]);
+      return found;
+    }
+    return phoneNumber;
   };
 
   const _getParticipantList = async (roomId: string) => {
@@ -149,16 +159,34 @@ const GroupDetails = ({ navigation, route }: any) => {
       );
       Logger.log("participant list response", res);
       if (res != undefined) {
-        const result = await res?.data?.participant_list.map((item: any) => {
-          return {
-            ...item,
-            participant_details: {
-              ...item.participant_details,
-              name: _getContactName(item.participant_details.phoneNumber),
-            },
-          };
-        });
-        setParticipantList(result);
+        const updatedList = await Promise.all(
+          res?.data?.participant_list?.map(async (item: any) => {
+            const phone = item.participant_details.phoneNumber;
+            const displayName = await _getContactName(phone);
+            return {
+              ...item,
+              participant_details: {
+                ...item.participant_details,
+                name: displayName, // overwrite with local contact name
+              },
+            };
+          })
+        );
+        setParticipantList(updatedList);
+        // const result = await res?.data?.participant_list.map(
+        //   async (item: any) => {
+        //     _getContactName(item.participant_details.phoneNumber);
+        //     return {
+        //       ...item,
+        //       participant_details: {
+        //         ...item.participant_details,
+        //         name: displayName,
+        //       },
+        //     };
+        //   }
+        // );
+        // Logger.log("result", result);
+        //setParticipantList(res?.data?.participant_list);
       }
     } catch (error) {
       Logger.log("error", error);
@@ -240,6 +268,7 @@ const GroupDetails = ({ navigation, route }: any) => {
       <ScrollView
         bounces={false}
         style={{ backgroundColor: theme.white }}
+        contentContainerStyle={{ paddingBottom: 50 }}
         showsVerticalScrollIndicator={false}
       >
         <AppView style={{ backgroundColor: "#FCFBFF" }}>
@@ -361,14 +390,21 @@ const GroupDetails = ({ navigation, route }: any) => {
                 onPress={() => showImagePreview(`${ASSET_URL}${user?.image}`)}
               >
                 <AppFastImage
-                  style={{ width: 46, height: 46, borderRadius: 100 }}
+                  style={{
+                    marginLeft: 8,
+                    width: 46,
+                    height: 46,
+                    borderRadius: 100,
+                  }}
                   source={{
                     uri: `${ASSET_URL}${user?.image}`,
                   }}
                 />
               </TouchableOpacity>
             ) : (
-              <AppView style={styles.memberselectedContactCircle}>
+              <AppView
+                style={{ ...styles.memberselectedContactCircle, marginLeft: 8 }}
+              >
                 <ContactIcon />
               </AppView>
             )}
@@ -388,8 +424,9 @@ const GroupDetails = ({ navigation, route }: any) => {
           </AppView>
           <Line style={{ alignSelf: "center", marginTop: 10 }} />
           {participantList?.map((item: any, index: number) => {
+            //_getContactName(item.participant_details.phoneNumber);
             return (
-              <AppView key={index}>
+              <AppView style={{}} key={index}>
                 <AppView isRow style={{ margin: 16, alignItems: "center" }}>
                   {item.participant_details?.image ? (
                     <TouchableOpacity
@@ -430,6 +467,7 @@ const GroupDetails = ({ navigation, route }: any) => {
                   {groupDetails?.created_by == user?._id && (
                     <TouchableOpacity
                       onPress={() => {
+                        Logger.log("item", item);
                         setParticipantName(item.participant_details?.name);
 
                         setParticipantId(item.participant_details?._id);
@@ -535,7 +573,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   exitGroup: {
-    position: "absolute",
+    //position: "absolute",
     bottom: 40,
     marginLeft: 20,
   },

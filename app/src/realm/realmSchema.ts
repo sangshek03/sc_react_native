@@ -144,6 +144,7 @@ export class Message extends Realm.Object {
   uploadStatus?: string;
   addedTo_name?: string;
   media_name?: string;
+  mediaType?: string;
   actionDetails?: Realm.Mixed; // can hold any object
   senderDetails?: Realm.Mixed; // can hold any object
   seen_details?: SeenDetail[];
@@ -167,6 +168,7 @@ export class Message extends Realm.Object {
       uploadStatus: "string?",
       addedTo_name: "string?",
       media_name: "string?",
+      mediaType: "string?",
       actionDetails: "mixed",
       senderDetails: "mixed",
       seen_details: "SeenDetail[]",

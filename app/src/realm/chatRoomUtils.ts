@@ -300,6 +300,7 @@ export const updateChatRoomAfterMessageDelete = (
             unRead_count: 0,
             senderName: lastMsg.sender_name || "",
             actionName: "",
+            sender_phoneNumber: lastMsg.sender_phoneNumber || "",
           };
           chatRoom.lastMessageTime = lastMsg.send_timeStamp;
         } else {
@@ -313,6 +314,7 @@ export const updateChatRoomAfterMessageDelete = (
             unRead_count: 0,
             senderName: "",
             actionName: "",
+            sender_phoneNumber: lastMsg?.sender_phoneNumber || "",
           };
           chatRoom.lastMessageTime = 0;
         }

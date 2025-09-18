@@ -34,12 +34,14 @@ import HomerSearchBar from "../../../res/components/HomerSearchBar";
 import CustomTopTabView from "../../../res/navigation/customTabBar";
 import Utility, {
   deleteHiAstroFolders,
+  requestContactsPermission,
   saveMasterKey,
   unhideHiAstroFolders,
 } from "../../utils/Utility";
 import NetworkManager from "../../../res/Network/NetworkManager";
 import {
   CONTACTLIST,
+  LOGOUT,
   UNREAD_NOTIFICATION_COUNT,
 } from "../../../res/Network/URL";
 import NewMessageIcon from "../../../res/assets/svg/newmessage.svg";
@@ -55,6 +57,10 @@ import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import Line from "../../../res/assets/svg/Line.svg";
 import Group from "./Group";
+import { disconnectSocket, getSocket } from "../../utils/socket";
+import { asyncStorageKey } from "../../utils/constant";
+import { removeData } from "../../utils/storage";
+import { reset } from "../../../res/navigation/rootNavigation";
 
 const HomeScreen: React.FC = ({ navigation }: any) => {
   //const navigation = useNavigation();
@@ -68,6 +74,8 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
     searchValue,
     clearAllChat,
     clearGroupList,
+    setInitialRouteName,
+    clearUser,
     tabIndex,
   } = useStore();
   const theme = useContext(ThemeContext);
@@ -95,6 +103,8 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
   );
 
   useEffect(() => {
+    requestContactsPermission();
+
     setTimeout(() => {
       setLoading(false);
     }, 1000);
@@ -117,6 +127,33 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
     }
   };
 
+  const _logout = async () => {
+    try {
+      const res = await NetworkManager.networkManagerInstance?.get(
+        LOGOUT,
+        undefined,
+        true
+      );
+      Logger.log("logout res", res);
+      if (res != undefined) {
+        const socket = getSocket();
+        if (socket) {
+          socket.io.opts.reconnection = false; // stop auto reconnect
+        }
+        disconnectSocket();
+        clearUser();
+        setInitialRouteName(RouteNames.login);
+        removeData(asyncStorageKey.access_token);
+        removeData(asyncStorageKey.refresh_token);
+        removeData("userData");
+        removeData("loginTimeStamp");
+        NetworkManager.networkManagerInstance!.token = null;
+        reset(RouteNames.auth);
+      }
+    } catch (error) {
+      Logger.log("error", error);
+    }
+  };
   return (
     <TouchableOpacity
       activeOpacity={1}
@@ -181,7 +218,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
                   </AppView>
                 ))}
             </TouchableOpacity>
-            {user?.loginKey == 2 ? null : (
+            {
               <Pressable
                 style={{}}
                 onPress={() => {
@@ -190,7 +227,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
               >
                 <ThreeDot style={{ marginLeft: 10 }} />
               </Pressable>
-            )}
+            }
             {/* {tabIndex == 1 && (
               <Tooltip
                 isVisible={toolTipVisible}
@@ -239,7 +276,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
 
         {!showMenuPopup ? null : (
           <AppView style={styles.menuContainer}>
-            {
+            {user?.loginKey == 2 ? null : (
               <TouchableOpacity
                 style={{ width: 160 }}
                 onPress={() => {
@@ -249,18 +286,26 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
               >
                 <AppText style={{ marginLeft: 10 }}>Create New Group</AppText>
               </TouchableOpacity>
-            }
-            <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
-            <TouchableOpacity
-              style={{ width: 160 }}
-              onPress={() => {
-                setMenuPopUp(false);
-                navigation.navigate(RouteNames.plan);
-              }}
-            >
-              <AppText style={{ marginLeft: 10, marginTop: 10 }}>Plan</AppText>
-            </TouchableOpacity>
-            <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
+            )}
+            {user?.loginKey == 2 ? null : (
+              <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
+            )}
+            {user?.loginKey == 2 ? null : (
+              <TouchableOpacity
+                style={{ width: 160 }}
+                onPress={() => {
+                  setMenuPopUp(false);
+                  navigation.navigate(RouteNames.plan);
+                }}
+              >
+                <AppText style={{ marginLeft: 10, marginTop: 10 }}>
+                  Plan
+                </AppText>
+              </TouchableOpacity>
+            )}
+            {user?.loginKey == 2 ? null : (
+              <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
+            )}
 
             <TouchableOpacity
               style={{ width: 160 }}
@@ -283,9 +328,21 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
               }}
             >
               <AppText
-                style={{ marginLeft: 10, marginBottom: 10, marginTop: 10 }}
+                style={{ marginLeft: 10, marginBottom: 6, marginTop: 10 }}
               >
                 Profile
+              </AppText>
+            </TouchableOpacity>
+            <Line width={160} style={{ alignSelf: "center" }} />
+            <TouchableOpacity
+              style={{ width: 160 }}
+              onPress={() => {
+                setMenuPopUp(false);
+                _logout();
+              }}
+            >
+              <AppText style={{ marginLeft: 10, marginTop: 10 }}>
+                Logout
               </AppText>
             </TouchableOpacity>
           </AppView>
@@ -369,7 +426,7 @@ const styles = StyleSheet.create({
   },
   menuContainer: {
     position: "absolute",
-    height: 160,
+
     width: 160,
     backgroundColor: "white",
     alignItems: "flex-start",

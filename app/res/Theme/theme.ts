@@ -48,6 +48,7 @@ export const apptheme = {
   },
   h12_600: {
     fontSize: 12,
+    fontFamily: POPPINS_SEMIBOLD,
     //fontWeight: "600",
   },
   h13: {

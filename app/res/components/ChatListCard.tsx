@@ -8,9 +8,10 @@ import { defaultProfileImage } from "../assets/Assets";
 import ContactIcon from "../assets/svg/contactpic.svg";
 import FastImage from "react-native-fast-image";
 import useStore from "../../src/zustand/store";
-import Utility from "../../src/utils/Utility";
+import Utility, { requestContactsPermission } from "../../src/utils/Utility";
 import { useImagePreview } from "../HOC/withImagePreview";
 import Contacts from "react-native-contacts";
+import { useFocusEffect } from "@react-navigation/native";
 interface ChatListCardProps {
   name: any;
   lastMessage: string;
@@ -28,6 +29,7 @@ interface ChatListCardProps {
   isGroup?: boolean;
   groupName?: string;
   isForwarded?: boolean;
+  serverTime?: number;
 }
 
 const ChatListCard: React.FC<ChatListCardProps> = ({
@@ -46,6 +48,7 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
   isGroup,
   isForwarded = false,
   senderPhone,
+  serverTime,
 }) => {
   const message =
     messageType == "text"
@@ -63,7 +66,8 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
         messageType == "removed"
       ? lastMessage
       : "";
-  const { user } = useStore();
+  const { user, searchValue, hasContactsPermission, setHasContactsPermission } =
+    useStore();
   const avatarUrl = imageUrl?.startsWith("/")
     ? ASSET_URL + imageUrl
     : ASSET_URL + `/${imageUrl}`;
@@ -78,20 +82,39 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
   const { showImagePreview } = useImagePreview();
   const [contactNames, setContactNames] = useState<Record<string, string>>({});
   const nameCache = useRef<Record<string, string>>({});
-
+  const [displayName, setDisplayName] = useState(
+    senderPhone?.replace("+91", "") ?? ""
+  );
   useEffect(() => {
-    _getContactName(senderPhone ?? "");
-  }, [senderPhone]);
+    const checkPermission = async () => {
+      const permission = await requestContactsPermission();
+      setHasContactsPermission(permission);
+      if (permission) {
+        isGroup ? null : senderPhone && _getContactName(senderPhone);
+      }
+    };
+    checkPermission();
+  }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      Logger.log("senderPhone=>>>>>>", senderPhone);
+      isGroup
+        ? null
+        : senderPhone && hasContactsPermission && _getContactName(senderPhone);
+    }, [senderPhone, searchValue, hasContactsPermission])
+  );
 
   const _getContactName = async (phoneNumber: string) => {
     const key = phoneNumber?.replace("+91", "");
 
-    if (nameCache.current[key]) return nameCache.current[key];
+    //if (nameCache.current[key]) return nameCache.current[key];
     try {
       const results = await Contacts.getContactsMatchingString(key);
       Logger.log("results", results);
       const found = results?.[0]?.displayName ?? key;
       nameCache.current[key] = found;
+      setDisplayName(nameCache.current[key]);
     } catch (error) {
       console.error("Error fetching contact name:", error);
     }
@@ -99,6 +122,25 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
     //setContactNames((prev) => ({ ...prev, [key]: found }));
     Logger.log("found", nameCache.current);
     //return found;
+  };
+
+  const getAdjustedTime = (messageTime: number): Date => {
+    messageTime = messageTime * 1000; // normalize to ms
+
+    const deviceTime = Date.now();
+
+    const diff = deviceTime - serverTime! * 1000;
+
+    let adjusted: number;
+    if (diff > 0) {
+      // ⏩ device is ahead → add the difference
+      adjusted = messageTime + diff;
+    } else {
+      // ⏪ device is behind → subtract the difference
+      adjusted = messageTime - diff; // diff is already negative
+    }
+
+    return new Date(adjusted);
   };
 
   return (
@@ -127,16 +169,16 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
             style={{
               ...apptheme.h15,
 
-              top: message ? 0 : 12,
+              //top: message ? 0 : 12,
             }}
           >
             {isGroup
               ? groupName
-              : nameCache.current[senderPhone?.replace("+91", "") ?? ""]}
+              : displayName ?? senderPhone?.replace("+91", "")}
           </AppText>
           {time == 0 ? null : (
             <AppText style={styles.time}>
-              {new Date(time * 1000).toLocaleString(undefined, {
+              {getAdjustedTime(time).toLocaleString(undefined, {
                 hour: "2-digit",
                 minute: "2-digit",
                 hour12: true,

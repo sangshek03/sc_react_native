@@ -20,9 +20,10 @@ import Utility from "../../src/utils/Utility";
 type Props = {
   uri: string; // file path (file://...) OR remote URL (https://...)
   name?: string;
+  onLongPress?: () => void;
 };
 
-const DocumentPreview: React.FC<Props> = ({ uri, name }) => {
+const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
   const theme = useContext(ThemeContext);
   const [thumbnail, setThumbnail] = useState<string | null>(null);
   const isPdf = name?.toLowerCase().endsWith(".pdf");
@@ -63,7 +64,7 @@ const DocumentPreview: React.FC<Props> = ({ uri, name }) => {
   };
 
   return (
-    <TouchableOpacity onPress={() => viewDoc(uri)}>
+    <TouchableOpacity onLongPress={onLongPress} onPress={() => viewDoc(uri)}>
       {isPdf && thumbnail ? (
         <Image source={{ uri: thumbnail }} style={styles.preview} />
       ) : (

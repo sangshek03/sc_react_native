@@ -65,6 +65,7 @@ interface RenderMessagesProps {
   isGroup?: boolean;
   onPressMedia?: (url: string, fileType: string) => void;
   serverTime: number;
+  onLongPress?: () => void;
 }
 
 export const formatChatDate = (dateStr: string): string => {
@@ -84,6 +85,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   isGroup,
   onPressMedia,
   serverTime,
+  onLongPress,
 }) => {
   const theme = useContext(ThemeContext);
   const realm = useRealm();
@@ -159,7 +161,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
     ) : (
       <AppView style={{ alignItems: "center", marginVertical: 5 }}>
         <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
-          {addedByName + " added " + addedToName}
+          {addedByName + "added " + addedToName}
         </AppText>
       </AppView>
     );
@@ -171,7 +173,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
     return (
       <AppView style={{ alignItems: "center", marginVertical: 5 }}>
         <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
-          {leftName + " left the group"}
+          {leftName + "left the group"}
         </AppText>
       </AppView>
     );
@@ -202,10 +204,11 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
       ? chatMessage
       : `file://${chatMessage}`
     : `${ASSET_URL}${chatMessage}`;
+  Logger.log("mediaPath", mediaPath);
+  Logger.log("isDownloaded", message?.isDownloaded);
   const audioPath = message?.isDownloaded
     ? chatMessage
     : `${ASSET_URL}${mediaPath}`;
-  Logger.log("mediaPath", mediaPath);
   const getAdjustedTime = (messageTime: number): Date => {
     messageTime = messageTime * 1000; // normalize to ms
 
@@ -253,6 +256,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             </AppText>
           )}
           <TouchableOpacity
+            onLongPress={message.isDownloaded ? onLongPress : () => {}}
             onPress={() => onPressMedia!(mediaPath.toString(), fileType)}
             style={{
               ...styles.mediaContainer,
@@ -260,7 +264,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             }}
           >
             <AppFastImage
-              resizeMode="contain"
+              //resizeMode="contain"
               source={
                 message.uploadStatus === "uploading"
                   ? { uri: chatMessage }
@@ -342,6 +346,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             ...styles.mediaContainer,
             alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
           }}
+          onLongPress={message.isDownloaded ? onLongPress : () => {}}
         >
           {message.uploadStatus === "uploading" && (
             <AppView
@@ -375,6 +380,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                 alignItems: "center",
                 justifyContent: "center",
               }}
+              onLongPress={message.isDownloaded ? onLongPress : () => {}}
               onPress={async () => {
                 try {
                   const localPath = await Utility.sharedInstance.download(
@@ -504,6 +510,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               />
             )}
           <DocumentMessage
+            onLongPress={message.isDownloaded ? onLongPress : () => {}}
             uri={mediaPath.toString()}
             name={message.media_name}
           />
@@ -534,6 +541,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             }}
           >
             <AudioMessage
+              onLongPress={message.isDownloaded ? onLongPress : () => {}}
               isDownloaded={message?.isDownloaded}
               onDownload={async () => {
                 try {
@@ -668,13 +676,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   mediaContainer: {
-    width: 174,
-    height: 136,
+    //width: 200,
+    //height: 200,
+    maxWidth: "70%", // take up to ~70 % of the chat screen width
+    maxHeight: 300,
     borderWidth: 1,
     borderColor: "#E9E4F3",
     borderRadius: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    //alignItems: "center",
+    //justifyContent: "center",
+  },
+  image: {
+    //width: 200,
+    //height: 300,
+    width: "100%", // fill the container’s width
+    aspectRatio: 1,
+    borderRadius: 1,
   },
   documentmediaContainer: {
     width: 174,
@@ -690,12 +707,7 @@ const styles = StyleSheet.create({
     borderColor: "#E9E4F3",
     alignItems: "center",
   },
-  image: {
-    width: 174,
-    height: 136,
-    //aspectRatio: 3 / 2,
-    borderRadius: 1,
-  },
+
   sentMessage: {
     alignSelf: "flex-end",
     backgroundColor: "#E9DFFF",

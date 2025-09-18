@@ -101,11 +101,11 @@ const ChatHeader = ({
           ) : isFeedChat ? null : (
             <AppText
               style={{
-                ...apptheme.h12_400,
+                ...apptheme.h12_600,
                 color: onlineStatus ? theme.color8A : "red",
               }}
             >
-              {onlineStatus ? "Active" : "Offline"}
+              {onlineStatus ? "Online" : "Offline"}
             </AppText>
           )}
         </TouchableOpacity>

@@ -39,7 +39,7 @@ import ImageCropPicker, {
   Image as PickerImage,
 } from "react-native-image-crop-picker";
 //import CountryPicker, {Country} from 'react-native-country-picker-modal';
-import { isAndroid, phoneWidth } from "../Helper";
+import { isAndroid, Logger, phoneWidth } from "../Helper";
 import FastImage, {
   FastImageProps,
   FastImageStaticProperties,
@@ -151,6 +151,7 @@ interface AppIconProps {
   style?: ViewStyle;
   iconstyle?: ImageStyle;
   onPress?: () => void;
+  onLongPress?: () => void;
 }
 
 export const AppIcon: React.FC<AppIconProps> = ({
@@ -158,6 +159,7 @@ export const AppIcon: React.FC<AppIconProps> = ({
   style,
   iconstyle,
   onPress,
+  onLongPress,
   ...props
 }) => {
   return (
@@ -175,10 +177,16 @@ export const AppIconTouchable: React.FC<AppIconProps> = ({
   style,
   iconstyle,
   onPress,
+  onLongPress,
   ...props
 }) => {
   return (
-    <TouchableOpacity activeOpacity={0.5} onPress={onPress} style={style}>
+    <TouchableOpacity
+      activeOpacity={0.5}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      style={style}
+    >
       <Image
         {...props}
         source={source}
@@ -686,6 +694,7 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
       });
       onImagePicked?.(result);
     } catch (error) {
+      Logger.log("error", error);
       // Handle cancellation or error
     }
     onClose();

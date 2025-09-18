@@ -12,6 +12,7 @@ import {
   RefreshControl,
   ScrollView,
   Text,
+  PermissionsAndroid,
 } from "react-native";
 import ChatListCard from "../../../res/components/ChatListCard";
 import { AppList, AppView } from "../../../res/components/commonComponents";
@@ -27,6 +28,7 @@ import {
   UPDATE_DB_DELIVERED_MSG,
   UPDATE_DB_SEEN_MSG,
   USERDETAILS,
+  UTC_NOW,
 } from "../../../res/Network/URL";
 import { isAndroid, Logger } from "../../../res/Helper";
 import useStore from "../../zustand/store";
@@ -81,10 +83,12 @@ const ChatListScreen = (props: any) => {
     setIsNotificationReceived,
     setIsBlocked,
     tabIndex,
+    setHasContactsPermission,
     setChatroomId,
   } = useStore();
   const [refreshing, setrefreshing] = useState(false);
   const { isForeground } = useAppVisibility();
+  const [serverTime, setServerTime] = useState<any>("");
 
   // Get Realm instance and chat rooms
   const realm = useRealm();
@@ -161,16 +165,12 @@ const ChatListScreen = (props: any) => {
               if (md) {
                 roomDetails.message_details = {
                   lastMessageTime: Number(
-                    md.lastMessageTime ??
-                      roomDetails.message_details?.lastMessageTime ??
-                      0
+                    roomDetails.message_details?.lastMessageTime ?? 0
                   ),
                   senderId: String(
                     md.senderId ?? roomDetails.message_details?.senderId ?? ""
                   ),
-                  message: String(
-                    md.message ?? roomDetails.message_details?.message ?? ""
-                  ),
+                  message: String(roomDetails.message_details?.message ?? ""),
                   messageType: String(
                     md.messageType ??
                       roomDetails.message_details?.messageType ??
@@ -182,9 +182,8 @@ const ChatListScreen = (props: any) => {
                       0
                   ),
                   sender_phoneNumber: String(
-                    md.sender_phoneNumber ??
-                      roomDetails.message_details?.sender_phoneNumber ??
-                      ""
+                    roomDetails.participant_list[0]?.participant_details
+                      ?.phoneNumber ?? ""
                   ),
                   senderName: String(
                     md.senderName ??
@@ -341,6 +340,13 @@ const ChatListScreen = (props: any) => {
   };
 
   const _getUserDetails = async () => {
+    const res = await NetworkManager?.networkManagerInstance?.get(
+      UTC_NOW,
+      undefined,
+      false
+    );
+    Logger.log("utc now", res);
+    setServerTime(res?.utc);
     const localUserData = await getData("userData");
     await setUser(localUserData);
 
@@ -404,6 +410,7 @@ const ChatListScreen = (props: any) => {
             if (item.messageType == "removed" && item?.actionId == user?._id) {
               deleteChatRoom(realm, String(item?.roomId));
             }
+
             const {
               localId,
               roomId,
@@ -416,6 +423,7 @@ const ChatListScreen = (props: any) => {
               isGroup,
               image,
               groupImage,
+              sender_phoneNumber,
               roomName,
               chatkeyId,
               seen_details,
@@ -433,6 +441,7 @@ const ChatListScreen = (props: any) => {
               send_timeStamp: send_timeStamp, // In seconds
               seen_details: [],
               addedTo_name: isGroup ? addedTo_name : "",
+              sender_phoneNumber: sender_phoneNumber,
             };
             const socket: any = getSocket();
             Logger.log("socketttt", socket);
@@ -454,26 +463,50 @@ const ChatListScreen = (props: any) => {
                     _id: senderId,
                     name: roomName,
                     countryCode: "+91",
-                    phoneNumber: "",
+                    phoneNumber: sender_phoneNumber,
                     onlineStatus: true,
                     isDelete: false,
                     image: isGroup ? groupImage : image,
                   },
                 },
               ];
-              const room = await createRoomForRecipient(
-                realm,
-                user?._id,
-                participants,
-                roomId,
-                isGroup,
-                roomName || "",
-                groupImage || "",
-                chatkeyId || "",
-                send_timeStamp,
-                senderId
-              );
-              Logger.log("room created", room);
+              if (messageType == "added" && item.actionId == user?._id) {
+                const room = await createRoomForRecipient(
+                  realm,
+                  user?._id,
+                  participants,
+                  roomId,
+                  isGroup,
+                  roomName || "",
+                  groupImage || "",
+                  chatkeyId || "",
+                  send_timeStamp,
+                  senderId
+                );
+                Logger.log("room created", room);
+              } else {
+                if (
+                  messageType == "text" ||
+                  messageType == "image" ||
+                  messageType == "video" ||
+                  messageType == "voice" ||
+                  messageType == "doc"
+                ) {
+                  const room = await createRoomForRecipient(
+                    realm,
+                    user?._id,
+                    participants,
+                    roomId,
+                    isGroup,
+                    roomName || "",
+                    groupImage || "",
+                    chatkeyId || "",
+                    send_timeStamp,
+                    senderId
+                  );
+                  Logger.log("room created", room);
+                }
+              }
             }
 
             upsertMessage(realm, newMessage);
@@ -490,6 +523,7 @@ const ChatListScreen = (props: any) => {
               messageType: messageType,
               unRead_count: currentUnread + 1,
               senderName: sender_name || "",
+              sender_phoneNumber: sender_phoneNumber,
               actionName: isGroup ? addedTo_name : "",
             });
           });
@@ -580,7 +614,6 @@ const ChatListScreen = (props: any) => {
       senderId,
       actionName,
       senderName,
-      sender_phoneNumber,
     } = message_details || {};
     const chatKey = MasterDecrypt(item?.item?.roomDetails?.chat_encryptedId);
     const encryptedMessage = message;
@@ -598,11 +631,15 @@ const ChatListScreen = (props: any) => {
           ?.image;
     const { name } =
       item?.item?.roomDetails?.participant_list[0]?.participant_details || {};
-    Logger.log("sender_phoneNumber", sender_phoneNumber);
+    const sender_phoneNumber = isGroup
+      ? ""
+      : item?.item?.roomDetails?.participant_list[0]?.participant_details
+          ?.phoneNumber;
 
     return (
       <ChatListCard
         name={name}
+        serverTime={serverTime}
         senderPhone={sender_phoneNumber}
         senderName={senderName}
         actionName={actionName}
@@ -646,7 +683,14 @@ const ChatListScreen = (props: any) => {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => {
+            onRefresh={async () => {
+              setSearchValue("");
+              const status = await PermissionsAndroid.check(
+                PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+              );
+              if (status) {
+                setHasContactsPermission(true);
+              }
               _getContactList(user?._id);
             }}
           />

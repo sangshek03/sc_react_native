@@ -11,7 +11,7 @@ const waveformData = [
   40, 25, 10,
 ];
 const AudioMessage = (props: any) => {
-  const { path, messageId, isDownloaded, onDownload } = props;
+  const { path, messageId, isDownloaded, onDownload, onLongPress } = props;
   const barCount = waveformData.length;
   const barWidth = 4;
   const totalWidth = barCount * (barWidth + 2);
@@ -50,6 +50,7 @@ const AudioMessage = (props: any) => {
     <AppView isRow style={{ alignItems: "center", marginHorizontal: 10 }}>
       <ChatAudio />
       <TouchableOpacity
+        onLongPress={onLongPress}
         style={{ padding: 10 }}
         onPress={() => {
           if (!isDownloaded) {

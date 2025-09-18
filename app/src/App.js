@@ -3,7 +3,10 @@ import { View, Text, StatusBar, Alert, TouchableOpacity } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import AuthNavigator from "../res/navigation/authNavigator";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import Utility, { addQueryParamsToUrl } from "./utils/Utility";
+import Utility, {
+  addQueryParamsToUrl,
+  requestContactsPermission,
+} from "./utils/Utility";
 import ParentNavigator from "../res/navigation/bottomTabNavigator";
 import { enableScreens } from "react-native-screens";
 enableScreens(false); // disable optimization to avoid RNCViewPager issues
@@ -66,6 +69,7 @@ import {
   deleteChatRoom,
   getChatRoomsForUser,
   checkRoomForUserExists,
+  updateChatRoomAfterMessageDelete,
 } from "./realm/chatRoomUtils";
 import { AudioPlayerProvider } from "../res/components/AudioPlayerProvider";
 import { disconnectSocket, getSocket, initSocket } from "./utils/socket";
@@ -114,7 +118,10 @@ const App = () => {
 
     init().finally(async () => {
       await BootSplash.hide({ fade: true });
-      Utility.sharedInstance._checkPermission();
+      requestContactsPermission();
+      setTimeout(() => {
+        Utility.sharedInstance._checkPermission();
+      }, 2000);
       console.log("BootSplash has been hidden successfully");
     });
 
@@ -236,6 +243,9 @@ const App = () => {
       socket.on("missedMessages", (data) => {
         Logger.log("missedMessages", data);
       });
+      const data = {
+        roomId: userId,
+      };
       //socket.emit("join_global_room", data);
       socket.on("user_global_notification_for_seen_msg", (data) => {
         try {
@@ -258,8 +268,9 @@ const App = () => {
         _updateDBSeenMsg(data);
       });
 
-      socket.on("user_global_notification", async (data) => {
-        Logger.log("user_global_notification", data);
+      socket.on("user_global_notification", async (data, ackData) => {
+        if (ackData) ackData({ status: "ok" });
+        Logger.log("user_global_notification", data, ackData);
         const skipTypes = ["online", "offline", "profile_update"];
         const existingRoom = realm.objectForPrimaryKey(
           "ChatRoom",
@@ -342,9 +353,11 @@ const App = () => {
           } else {
             if (data?.messageType == "delete_msg") {
               const ids = [data?.localId];
+              const messageId = [data?.message];
               deleteMessagesFromRealm(realm, ids);
+              updateChatRoomAfterMessageDelete(realm, data?.roomId, messageId);
             } else if (data?.messageType == "left") {
-              deleteChatRoom(realm, data?.roomId);
+              // deleteChatRoom(realm, data?.roomId);
             } else {
               if (skipTypes.includes(data?.messageType)) return;
 
@@ -373,7 +386,13 @@ const App = () => {
             seen_details,
             addedTo_name,
           } = data;
-          const skipTypes = ["added", "removed"];
+          const skipTypes = [
+            "added",
+            "removed",
+            "online",
+            "offline",
+            "profile_update",
+          ];
           if (skipTypes.includes(data?.messageType)) return;
           if (messageType == "left") {
             const newMessage = {
@@ -405,7 +424,7 @@ const App = () => {
           }
         }
 
-        _updateDBDeliveredMsg(data);
+        data?.messageType == "delete_msg" ? null : _updateDBDeliveredMsg(data);
         updateMessageStatus({
           realm,
           roomId: data?.roomId,
@@ -454,13 +473,14 @@ const App = () => {
 
       if (checkMessageType.includes(messageType)) {
         const newMessage = {
-          localId: localId,
+          localId: localId ?? "",
           roomId: roomId,
           sender_name: sender_name,
           roomName: "",
           senderId: userId,
           message: message,
           messageType: messageType,
+          sender_phoneNumber: "",
           addedTo_name: addedTo_name ?? "",
           send_timeStamp: send_timeStamp, // In seconds
           seen_details: [],
@@ -477,7 +497,7 @@ const App = () => {
           lastMessageTime: send_timeStamp,
           senderId: userId,
           message: message,
-          sender_phoneNumber: data?.sender_phoneNumber,
+          sender_phoneNumber: "",
 
           messageType: messageType,
           unRead_count:
@@ -519,6 +539,7 @@ const App = () => {
     const send_timeStamp = Number(data?.send_timeStamp);
     if (!roomId || !localId) return;
     const existingRoom = realm.objectForPrimaryKey("ChatRoom", roomId);
+    if (data?.type == "panic") return;
     if (!existingRoom) {
       const isGroup = data?.isGroup;
 
@@ -530,7 +551,7 @@ const App = () => {
             _id: senderId,
             name: sender_name,
             countryCode: "+91",
-            phoneNumber: "",
+            phoneNumber: isGroup ? "" : data?.sender_phoneNumber,
             onlineStatus: true,
             isDelete: false,
             image: isGroup ? "" : data?.image,
@@ -571,7 +592,7 @@ const App = () => {
     updateChatRoomMessage(realm, roomId, {
       lastMessageTime: send_timeStamp,
       senderId: senderId,
-      sender_phoneNumber: data?.sender_phoneNumber,
+      sender_phoneNumber: data?.isGroup ? "" : data?.sender_phoneNumber,
       message: encrypted_message,
       messageType: messageType,
       unRead_count: currentUnread + 1,
@@ -739,6 +760,8 @@ const App = () => {
   };
 
   const _saveNotificationMessage = (message) => {
+    Logger.log("_saveNotificationMessage", message);
+    //socket.emit("ack_global_messages", message?.data);
     const {
       isGroup,
       roomId,
@@ -753,6 +776,7 @@ const App = () => {
       messageType,
       send_timeStamp,
       sender_phoneNumber,
+      isForwarded,
       chatkeyId,
       created_by,
     } = message?.data;
@@ -763,6 +787,8 @@ const App = () => {
       sender_name: sender_name,
       roomName: roomName,
       senderId: sendBy,
+      isForwarded: isForwarded == "true" ? true : false,
+      isDownloaded: false,
       message: encrypted_message,
       messageType: messageType,
       send_timeStamp: Number(send_timeStamp),
@@ -785,10 +811,10 @@ const App = () => {
               _id: receiverId,
               name: sender_name,
               countryCode: "+91",
-              phoneNumber: "",
+              phoneNumber: isGroup == "true" ? "" : sender_phoneNumber,
               onlineStatus: true,
               isDelete: false,
-              image: Boolean(isGroup) ? groupImage ?? "" : image,
+              image: isGroup == "true" ? groupImage ?? "" : image,
             },
           },
         ];
@@ -798,7 +824,7 @@ const App = () => {
           receiverId, // recipient's user ID
           participants,
           roomId,
-          Boolean(isGroup),
+          isGroup == "true",
           roomName || "",
           image || "",
           chatkeyId || "",
@@ -819,7 +845,7 @@ const App = () => {
         const currentUnread =
           chatRoom?.roomDetails?.message_details?.unRead_count || 0;
         updateChatRoomMessage(realm, roomId, {
-          sender_phoneNumber: sender_phoneNumber ?? "",
+          sender_phoneNumber: isGroup == "true" ? "" : sender_phoneNumber,
           lastMessageTime: Number(send_timeStamp),
           senderId: String(sendBy),
           message: String(encrypted_message),

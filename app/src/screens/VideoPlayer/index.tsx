@@ -25,7 +25,7 @@ export const VideoPlayer = ({
         fullscreen={fullscreen}
         paused={paused}
         onFullscreenPlayerDidDismiss={onFullscreenPlayerDidDismiss}
-        resizeMode="contain"
+        resizeMode="cover"
         controls={controls} // Adds play, pause, and other controls
       />
     </View>
@@ -45,9 +45,11 @@ const styles = StyleSheet.create({
   },
   container: {
     padding: 5,
-    overflow: "hidden",
-    width: 174,
-    height: 136,
+    // overflow: "hidden",
+    // width: 174,
+    // height: 136,
+    maxWidth: "70%", // take up to ~70 % of the chat screen width
+    maxHeight: 300,
     borderWidth: 1,
     borderColor: "#E9E4F3",
     borderRadius: 1,
@@ -55,7 +57,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   video: {
-    width: 250,
-    height: 150,
+    // width: 250,
+    // height: 150,
+    width: "100%",
+    //height: "100%",
+    // fill the container’s width
+    aspectRatio: 0.8,
+    borderRadius: 1,
   },
 });
