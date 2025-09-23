@@ -11,6 +11,7 @@ import crypto from "react-native-quick-crypto";
 import { Buffer } from "buffer";
 import { ASSET_URL } from "../../res/Network/URL";
 import { Linking } from "react-native";
+import RNFetchBlob from "react-native-blob-util";
 
 export default class Utility {
   static sharedInstance =
@@ -136,8 +137,7 @@ export default class Utility {
       // Extract filename from URL
       const url = `${ASSET_URL}${chatMessage}`;
       const rawFileName = url.split("/").pop();
-      const safeFileName = decodeURIComponent(rawFileName);
-      const fileName = rawFileName; //"image00.jpeg";
+      const fileName = rawFileName?.replace(/%20/g, "_"); // Remove all spaces from filename
 
       //const fileName = url.pathname.split("/").pop();
       Logger.log("fileName", fileName);
@@ -150,44 +150,47 @@ export default class Utility {
       Logger.log("sdkVersion", sdkVersion);
       // Request storage permissions for Android
       if (isAndroid) {
-        await requestAllPermissions();
+        const isPermissionGranted = await requestAllPermissions();
+        if (!isPermissionGranted) {
+          return;
+        }
       }
       // Determine file type based on item.type
       let subFolder = "other";
 
       if (item.messageType) {
         if (item.messageType === "image") {
-          subFolder = "HiAstro Images";
+          subFolder = "HiSiren Images";
         } else if (item.messageType === "video") {
-          subFolder = "HiAstro Videos";
+          subFolder = "HiSiren Videos";
         } else if (item.messageType === "voice") {
-          subFolder = "HiAstro Audio";
+          subFolder = "HiSiren Audio";
         } else if (item.messageType === "doc") {
-          subFolder = "HiAstro Documents";
+          subFolder = "HiSiren Documents";
         }
       }
-      const hiAstroFolder = Platform.select({
-        ios: `${RNFS.DocumentDirectoryPath}/HiAstro`,
+      const hiSirenFolder = Platform.select({
+        ios: `${RNFS.DocumentDirectoryPath}/HiSiren`,
         android:
           sdkVersion >= 33
-            ? `${RNFS.ExternalDirectoryPath}/HiAstro`
-            : `${RNFS.ExternalStorageDirectoryPath}/HiAstro`,
+            ? `${RNFS.ExternalDirectoryPath}/HiSiren`
+            : `${RNFS.ExternalStorageDirectoryPath}/HiSiren`,
       });
       const getBasePath = (fileType) => {
         if (Platform.OS === "android") {
           switch (fileType) {
             case "image":
-              return `${RNFS.PicturesDirectoryPath}/HiAstro`;
+              return `${RNFS.PicturesDirectoryPath}/HiSiren`;
             case "video":
-              return `${RNFS.MoviesDirectoryPath}/HiAstro`;
+              return `${RNFS.MoviesDirectoryPath}/HiSiren`;
             case "voice":
-              return `${RNFS.MusicDirectoryPath}/HiAstro`;
+              return `${RNFS.MusicDirectoryPath}/HiSiren`;
 
             default:
-              return `${RNFS.DownloadDirectoryPath}/HiAstro`;
+              return `${RNFS.DownloadDirectoryPath}/HiSiren`;
           }
         } else {
-          return `${RNFS.DocumentDirectoryPath}/HiAstro/${fileType}`;
+          return `${RNFS.DocumentDirectoryPath}/HiSiren/${fileType}`;
         }
       };
       const folderPath = getBasePath(item.type);
@@ -198,14 +201,15 @@ export default class Utility {
       // Create HiAstro folder and subfolder
       try {
         //Create main folder
-        await RNFS.mkdir(hiAstroFolder);
+        // await RNFS.mkdir(hiSirenFolder);
+        const subDir = `${hiSirenFolder}/${item.messageType.toLowerCase()}s`; // images, videos...
 
         // Create subfolder
-        const subFolderPath = `${hiAstroFolder}/${subFolder}`;
-        await RNFS.mkdir(subFolderPath);
+        const subFolderPath = `${hiSirenFolder}/${subFolder}`;
+        await RNFS.mkdir(subDir);
 
         // Download to appropriate subfolder
-        const localPath = `${subFolderPath}/${fileName}`;
+        const localPath = `${subDir}/${fileName}`;
 
         // Download the file
         //const localPath = `${RNFS.CachesDirectoryPath}/${fileName}`;
@@ -241,6 +245,37 @@ export default class Utility {
       Logger.log("Error in download function:", e);
       Utility.sharedInstance.showToast("Error downloading");
       return;
+    }
+  };
+
+  saveToHiSiren = async (localUri, fileName, messageType) => {
+    const sdkVersion = parseInt(Platform.Version);
+    if (isAndroid) {
+      const isPermissionGranted = await requestAllPermissions();
+      if (!isPermissionGranted) {
+        return;
+      }
+    }
+    const baseDir = Platform.select({
+      ios: `${RNFS.DocumentDirectoryPath}/HiSiren`,
+      android:
+        sdkVersion >= 33
+          ? `${RNFS.ExternalDirectoryPath}/HiSiren`
+          : `${RNFS.ExternalStorageDirectoryPath}/HiSiren`,
+    });
+    const subDir = `${baseDir}/${messageType.toLowerCase()}s`; // images, videos...
+    Logger.log("subDir", subDir);
+    try {
+      // make sure folders exist
+      await RNFS.mkdir(subDir);
+
+      const destPath = `${subDir}/${fileName}`;
+      //const data = await RNFetchBlob.fs.readFile(localUri, "base64");
+      //await RNFS.writeFile(destPath, data, "base64");
+      await RNFS.copyFile(localUri, destPath);
+      return destPath; // <- store this in Realm
+    } catch (error) {
+      Logger.log("Error in saveToHiSiren:", error);
     }
   };
 
@@ -487,11 +522,11 @@ export const deleteHiAstroFolders = async () => {
   };
   const sdkVersion = parseInt(Platform.Version);
   const hiAstroFolder = Platform.select({
-    ios: `${RNFS.DocumentDirectoryPath}/HiAstro`,
+    ios: `${RNFS.DocumentDirectoryPath}/HiSiren`,
     android:
       sdkVersion >= 33
-        ? `${RNFS.ExternalDirectoryPath}/HiAstro`
-        : `${RNFS.ExternalStorageDirectoryPath}/HiAstro`,
+        ? `${RNFS.ExternalDirectoryPath}/HiSiren`
+        : `${RNFS.ExternalStorageDirectoryPath}/HiSiren`,
   });
   const exists = await RNFS.exists(hiAstroFolder);
   if (exists) {
@@ -745,14 +780,21 @@ export function decryptMessageWithChatKey(ciphertext, ivBase64, aesKeyBuffer) {
 }
 
 export function encrypt(text, key) {
-  const iv = crypto.randomBytes(16);
-  const cipher = crypto.createCipheriv("aes-256-cbc", key, iv);
-  let encrypted = cipher.update(text, "utf8", "hex");
-  encrypted += cipher.final("hex");
-  // Return iv + encrypted data (needed for decryption)
-  return iv.toString("hex") + ":" + encrypted;
+  try {
+    Logger.log("encrypt text", text, key);
+    const iv = crypto.randomBytes(16);
+    const cipher = crypto.createCipheriv("aes-256-cbc", key, iv);
+    let encrypted = cipher.update(text, "utf8", "hex");
+    encrypted += cipher.final("hex");
+    // Return iv + encrypted data (needed for decryption)
+    return iv.toString("hex") + ":" + encrypted;
+  } catch (error) {
+    Logger.log("encrypt error", error);
+    return text;
+  }
 }
-
+const testmessage =
+  "99d204ba60befac0e46bcd22144f76cd:3bc85a347fc49c162c7861c72f90db795c81e2b951b391828a9d9c06cefbb9bc66597a29b68f8f6390d59d66f57604388522749763f701b199a928ab6d56d0f8180a244736c24773b0d3e81c2179e0a41c2f6c05e84362ce4ef9e5dcce4aef84a1be6bb4333869dfe7f24fcf6c73815f";
 export function decrypt(encryptedText, key) {
   const [ivHex, encrypted] = encryptedText.split(":");
   const ivBuffer = Buffer.from(ivHex, "hex");

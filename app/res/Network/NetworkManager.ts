@@ -9,6 +9,7 @@ import { removeData } from "../../src/utils/storage";
 import { asyncStorageKey } from "../../src/utils/constant";
 import { RouteNames } from "../navigation/routenames";
 import keys from "../../src/utils/keys";
+import { disconnectSocket } from "../../src/utils/socket";
 
 type AxiosConfig = {
   headers?: Record<string, string>;
@@ -309,12 +310,14 @@ export default class NetworkManager {
         NetworkManager.networkManagerInstance!.token = null;
         reset(RouteNames.auth);
       } else if (error.response.data.code === 401) {
+        //this.generateAccessToken();
         // Handle 401
         if (
           error?.response?.data?.message === "Invalid Token" ||
           error?.response?.data?.message ===
             "Session expired! Please login again."
         ) {
+          disconnectSocket();
           removeData(asyncStorageKey.access_token);
           removeData(asyncStorageKey.refresh_token);
           NetworkManager.networkManagerInstance!.token = null;
@@ -328,7 +331,7 @@ export default class NetworkManager {
         // Handle 404
         removeData("phonenumber");
         removeData("isOnboardingCompleted");
-
+        disconnectSocket();
         removeData(asyncStorageKey.access_token);
         removeData(asyncStorageKey.refresh_token);
         NetworkManager.networkManagerInstance!.token = null;
@@ -339,7 +342,7 @@ export default class NetworkManager {
       error.response.data.code === 404 ||
       error.response.data.code === 2
         ? null
-        : Alert.alert("", errorMessage);
+        : Utility.sharedInstance.showToast(errorMessage);
     } else {
       // error.message === "Network Error" || error.code === "ERR_NETWORK"
       //   ?   navigateToScreen(RouteNames.Error)

@@ -53,6 +53,7 @@ const HomerSearchBar = (props: any) => {
             height: 70,
             //marginTop: isAndroid ? 5 : 0,
           }}
+          allowFontScaling={false}
           onChangeText={onChangeText}
           value={value}
         />

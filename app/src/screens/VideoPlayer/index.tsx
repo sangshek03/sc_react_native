@@ -1,7 +1,7 @@
 // Load the module
 
-import { useRef } from "react";
-import { StatusBar, StyleSheet, View } from "react-native";
+import { useRef, useEffect } from "react";
+import { StatusBar, StyleSheet, View, BackHandler } from "react-native";
 import Video, { VideoRef } from "react-native-video";
 import { AppSafeArea } from "../../../res/components/commonComponents";
 import BackIcon from "../../../res/components/assets/svg/circleback.svg";
@@ -15,16 +15,55 @@ export const VideoPlayer = ({
   fullscreen,
   onFullscreenPlayerDidDismiss,
 }: any) => {
-  const videoRef = useRef(null);
+  const videoRef = useRef<VideoRef>(null);
+
+  useEffect(() => {
+    const handleBackPress = () => {
+      if (fullscreen) {
+        // Stop the video when back button is pressed in fullscreen
+        if (videoRef.current) {
+          videoRef.current.seek(0);
+        }
+        onFullscreenPlayerDidDismiss?.();
+        return true; // Prevent default back behavior
+      }
+      return false; // Let default back behavior handle it
+    };
+
+    const backHandler = BackHandler.addEventListener(
+      "hardwareBackPress",
+      handleBackPress
+    );
+
+    return () => {
+      backHandler.remove();
+    };
+  }, [fullscreen, onFullscreenPlayerDidDismiss]);
+
+  // Cleanup effect to stop video when component unmounts
+  useEffect(() => {
+    return () => {
+      if (videoRef.current) {
+        videoRef.current.seek(0);
+      }
+    };
+  }, []);
 
   return (
     <View style={styles.container}>
       <Video
+        ref={videoRef}
         source={{ uri: background }}
         style={styles.video}
         fullscreen={fullscreen}
         paused={paused}
-        onFullscreenPlayerDidDismiss={onFullscreenPlayerDidDismiss}
+        onFullscreenPlayerDidDismiss={() => {
+          // Stop the video when fullscreen is dismissed
+          if (videoRef.current) {
+            videoRef.current.seek(0);
+          }
+          onFullscreenPlayerDidDismiss?.();
+        }}
         resizeMode="cover"
         controls={controls} // Adds play, pause, and other controls
       />

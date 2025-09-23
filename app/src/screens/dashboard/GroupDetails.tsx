@@ -27,6 +27,7 @@ import {
   PARTICIPANT_LIST,
   REMOVE_PARTICIPANT,
   ROOM_DETAILS,
+  UTC_NOW,
 } from "../../../res/Network/URL";
 import { isAndroid, Logger, phoneWidth } from "../../../res/Helper";
 import { useEffect, useState } from "react";
@@ -195,6 +196,13 @@ const GroupDetails = ({ navigation, route }: any) => {
   const generateLocalId = () =>
     `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const _removeParticipant = async () => {
+    const res = await NetworkManager?.networkManagerInstance?.get(
+      UTC_NOW,
+      undefined,
+      false
+    );
+    const serverTime = res?.utc;
+    Logger.log("UTC_NOW", serverTime);
     const localId = generateLocalId();
     const newMessage = {
       localId: localId,
@@ -206,7 +214,7 @@ const GroupDetails = ({ navigation, route }: any) => {
       addedTo_name: participantName,
       sender_phoneNumber: "",
       messageType: "removed", // text,image,video,voice, doc, sticker
-      send_timeStamp: Math.floor(Date.now() / 1000), // In seconds
+      send_timeStamp: serverTime, // In seconds
       seen_details: [],
     };
     upsertMessage(realm, newMessage);
@@ -215,7 +223,7 @@ const GroupDetails = ({ navigation, route }: any) => {
     const currentUnread =
       chatRoom?.roomDetails?.message_details?.unRead_count || 0;
     updateChatRoomMessage(realm, groupId, {
-      lastMessageTime: Math.floor(Date.now() / 1000),
+      lastMessageTime: serverTime,
       senderId: user?._id,
       message: "Removed the room",
       messageType: "removed",
@@ -255,7 +263,6 @@ const GroupDetails = ({ navigation, route }: any) => {
       Logger.log("exit group response", res);
       if (res != undefined) {
         deleteChatRoom(realm, String(groupDetails?.uniqueId));
-
         reset(RouteNames.bottomTab);
       }
     } catch (error) {

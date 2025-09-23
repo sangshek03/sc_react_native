@@ -59,6 +59,7 @@ export const _navigationOnTap = (remoteMessage: any): void => {
       senderName: remoteMessage?.data?.sender_name,
       receiverName: remoteMessage?.data?.receiverName,
       image: remoteMessage?.data?.image,
+      phoneNumber: "+91" + remoteMessage?.data?.sender_phoneNumber,
       onlineStatus: remoteMessage?.data?.onlineStatus == "true" ? true : false,
       _id: remoteMessage?.data?.receiverId,
     };

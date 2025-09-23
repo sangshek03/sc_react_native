@@ -75,6 +75,7 @@ const SettingScreen = () => {
       if (res != undefined) {
         const socket = getSocket();
         if (socket) {
+          socket?.off();
           socket.io.opts.reconnection = false; // stop auto reconnect
         }
         disconnectSocket();

@@ -5,7 +5,7 @@ import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { PDFDocument } from "pdf-lib";
 import RNFS from "react-native-fs";
 import BlobUtil from "react-native-blob-util";
-
+import Contacts from "react-native-contacts";
 const isLogEnabled: boolean = true;
 
 export const isIOS: boolean = Platform.OS === "ios";
@@ -194,4 +194,56 @@ export const compareDeviceWithServerTime = (serverTime: number): number => {
   const diff = deviceTime - serverTime;
 
   return diff; // +ve → device ahead, -ve → device behind
+};
+
+// Contact name cache to avoid repeated lookups
+const contactNameCache: Record<string, string> = {};
+
+/**
+ * Get contact name from phone number with caching
+ * @param phoneNumber - The phone number to look up
+ * @param getData - Function to get stored data (from storage utility)
+ * @param Contacts - React Native Contacts library
+ * @returns Promise<string> - The contact name or phone number if not found
+ */
+export const getContactName = async (
+  phoneNumber: string,
+  getData: (key: string) => Promise<string | null>
+): Promise<string> => {
+  if (!phoneNumber) return phoneNumber;
+
+  const key = phoneNumber?.replace("+91", "");
+
+  // Return cached result if available
+  if (contactNameCache[key]) {
+    return contactNameCache[key];
+  }
+
+  const hasContactsPermission = await getData("hasContactsPermission");
+  Logger.log("hasContactsPermission", hasContactsPermission);
+
+  if (hasContactsPermission !== "true") {
+    contactNameCache[key] = key;
+    return key;
+  }
+
+  try {
+    const results = await Contacts.getContactsMatchingString(key);
+    Logger.log("results", results);
+    const found = results?.[0]?.displayName ?? key;
+    contactNameCache[key] = found;
+    Logger.log("found", contactNameCache);
+    return contactNameCache[key];
+  } catch (error) {
+    console.error("Error fetching contact name:", error);
+    contactNameCache[key] = key;
+    return key;
+  }
+};
+
+/**
+ * Clear the contact name cache
+ */
+export const clearContactNameCache = (): void => {
+  Object.keys(contactNameCache).forEach((key) => delete contactNameCache[key]);
 };

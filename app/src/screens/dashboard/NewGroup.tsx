@@ -1,4 +1,10 @@
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+} from "react-native";
 import React from "react";
 import {
   AppButton,
@@ -139,6 +145,7 @@ const NewGroup = ({ navigation, route }: any) => {
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <BackIcon />
           </TouchableOpacity>
+
           <AppText
             style={{
               ...apptheme.h15,
@@ -149,85 +156,88 @@ const NewGroup = ({ navigation, route }: any) => {
             New Group
           </AppText>
         </AppView>
+        <ScrollView contentContainerStyle={{ paddingBottom: 150 }}>
+          <TouchableOpacity
+            onPress={() => setIsImagePickerVisible(true)}
+            style={{
+              alignItems: "center",
+              width: 114,
+              height: 114,
+              alignSelf: "center",
+              marginHorizontal: 20,
+              marginTop: 20,
+            }}
+          >
+            {profileImage ? (
+              <FlowerMask imageUri={profileImage} />
+            ) : (
+              <>
+                <ProfileHolder />
+                <AppView
+                  style={{
+                    position: "absolute",
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Camera />
+                </AppView>
+              </>
+            )}
+          </TouchableOpacity>
+          <AppInput
+            style={{ marginTop: phoneWidth * 0.06 }}
+            control={control}
+            placeholder={"Enter your group name"}
+            name={"groupName"}
+            label={"Group Name"}
+            rules={{
+              required: "Group name is required",
+              validate: (value: string) =>
+                value.trim().length === 0
+                  ? "Group name cannot be only spaces"
+                  : /^\S.*$/.test(value) ||
+                    "Group name cannot start with a space",
+            }}
+          />
 
-        <TouchableOpacity
-          onPress={() => setIsImagePickerVisible(true)}
-          style={{
-            alignItems: "center",
-            width: 114,
-            height: 114,
-            alignSelf: "center",
-            marginHorizontal: 20,
-            marginTop: 20,
-          }}
-        >
-          {profileImage ? (
-            <FlowerMask imageUri={profileImage} />
-          ) : (
-            <>
-              <ProfileHolder />
-              <AppView
-                style={{
-                  position: "absolute",
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Camera />
-              </AppView>
-            </>
-          )}
-        </TouchableOpacity>
-        <AppInput
-          style={{ marginTop: phoneWidth * 0.06 }}
-          control={control}
-          placeholder={"Enter your group name"}
-          name={"groupName"}
-          label={"Group Name"}
-          rules={{
-            required: "Group name is required",
-            validate: (value: string) =>
-              value.trim().length === 0
-                ? "Group name cannot be only spaces"
-                : /^\S.*$/.test(value) ||
-                  "Group name cannot start with a space",
-          }}
-        />
-      </AppView>
-      <AppView
-        style={{
-          marginTop: 40,
-          backgroundColor: theme.colorFB,
-          height: phoeHeight,
-        }}
-      >
-        <AppText
-          style={{ color: theme.color9B, marginLeft: 20, marginTop: 10 }}
-        >
-          {"Member: "}
-          <AppText>{route?.params?.selectedContacts?.length}</AppText>
-        </AppText>
-        <AppView
-          isRow
-          style={{ marginTop: 20, marginHorizontal: 10, flexWrap: "wrap" }}
-        >
-          {route?.params?.selectedContacts.map((item: any) => (
-            <AppView key={item._id} style={styles.selectedContactItem}>
-              <AppView style={styles.selectedContactCircle}>
-                <ContactIcon />
-              </AppView>
-              <AppText
-                style={{ textAlign: "center", color: theme.primaryBlack }}
-              >
-                {item.name}
-              </AppText>
+          <AppView
+            style={{
+              marginTop: 40,
+              backgroundColor: theme.colorFB,
+              //height: phoeHeight,
+            }}
+          >
+            <AppText
+              style={{ color: theme.color9B, marginLeft: 20, marginTop: 10 }}
+            >
+              {"Member: "}
+              <AppText>{route?.params?.selectedContacts?.length}</AppText>
+            </AppText>
+
+            <AppView
+              isRow
+              style={{ marginTop: 20, marginHorizontal: 10, flexWrap: "wrap" }}
+            >
+              {route?.params?.selectedContacts.map((item: any) => (
+                <AppView key={item._id} style={styles.selectedContactItem}>
+                  <AppView style={styles.selectedContactCircle}>
+                    <ContactIcon />
+                  </AppView>
+                  <AppText
+                    style={{ textAlign: "center", color: theme.primaryBlack }}
+                  >
+                    {item.name}
+                  </AppText>
+                </AppView>
+              ))}
             </AppView>
-          ))}
-        </AppView>
+          </AppView>
+        </ScrollView>
       </AppView>
       <AppButton
         text={"Create Group"}

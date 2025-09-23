@@ -85,16 +85,6 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
   const [displayName, setDisplayName] = useState(
     senderPhone?.replace("+91", "") ?? ""
   );
-  useEffect(() => {
-    const checkPermission = async () => {
-      const permission = await requestContactsPermission();
-      setHasContactsPermission(permission);
-      if (permission) {
-        isGroup ? null : senderPhone && _getContactName(senderPhone);
-      }
-    };
-    checkPermission();
-  }, []);
 
   useFocusEffect(
     React.useCallback(() => {

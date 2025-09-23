@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   StyleSheet,
   Image,
@@ -21,7 +21,7 @@ interface PreviewProps {
   data: any[];
   visible: boolean;
   onClose: () => void;
-  onSend: () => void;
+  onSend: (dataWithDurations: any[]) => void;
 }
 
 const MultiMediaPreview: React.FC<PreviewProps> = ({
@@ -30,10 +30,41 @@ const MultiMediaPreview: React.FC<PreviewProps> = ({
   onClose,
   onSend,
 }) => {
+  // Early return BEFORE any hooks are called
   if (!data) return null;
+
+  const [videoDurations, setVideoDurations] = useState<{
+    [key: string]: number;
+  }>({});
+
+  const handleVideoLoad = (videoData: any, uri: string) => {
+    Logger.log("Video loaded:", videoData.duration, "for uri:", uri);
+    setVideoDurations((prev) => ({
+      ...prev,
+      [uri]: videoData.duration * 1000, // Convert seconds to milliseconds
+    }));
+  };
+
+  const handleSend = () => {
+    // Add duration information to video items
+    const dataWithDurations = data.map((item) => {
+      if (item.type?.split("/")[0] === "video") {
+        return {
+          ...item,
+          duration: videoDurations[item.uri] || undefined,
+        };
+      }
+      return item;
+    });
+
+    Logger.log("Sending data with durations:", dataWithDurations);
+    onSend(dataWithDurations);
+  };
 
   const renderItem = ({ item }: any) => {
     const { type, uri } = item;
+    const isVideo = type?.split("/")[0] === "video";
+
     return (
       <View>
         {/* Image Preview */}
@@ -53,11 +84,27 @@ const MultiMediaPreview: React.FC<PreviewProps> = ({
               resizeMode="contain"
               controls
               paused
+              onLoad={(data) => handleVideoLoad(data, uri)}
             />
+            {/* Display duration if available */}
+            {/* {isVideo && videoDurations[uri] && (
+              <View style={styles.durationOverlay}>
+                <AppText style={styles.durationText}>
+                  {formatDuration(videoDurations[uri])}
+                </AppText>
+              </View>
+            )} */}
           </View>
         )}
       </View>
     );
+  };
+
+  const formatDuration = (milliseconds: number): string => {
+    const totalSeconds = Math.floor(milliseconds / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
   };
 
   return (
@@ -85,7 +132,7 @@ const MultiMediaPreview: React.FC<PreviewProps> = ({
         {/* Bottom send button */}
         {
           <View style={styles.bottomBar}>
-            <TouchableOpacity style={styles.sendButton} onPress={onSend}>
+            <TouchableOpacity style={styles.sendButton} onPress={handleSend}>
               <AppText style={styles.sendText}>Send</AppText>
             </TouchableOpacity>
           </View>
@@ -111,10 +158,25 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    position: "relative",
   },
   image: {
     width: width,
     height: height * 0.7,
+  },
+  durationOverlay: {
+    position: "absolute",
+    bottom: 20,
+    right: 20,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  durationText: {
+    color: "white",
+    fontSize: 12,
+    fontWeight: "600",
   },
   bottomBar: {
     padding: 16,

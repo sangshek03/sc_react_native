@@ -10,6 +10,7 @@ import {
   Pressable,
   TouchableWithoutFeedback,
   ScrollView,
+  RefreshControl,
 } from "react-native";
 import Skeleton from "react-native-reanimated-skeleton";
 import {
@@ -76,6 +77,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
     clearGroupList,
     setInitialRouteName,
     clearUser,
+    setHasContactsPermission,
     tabIndex,
   } = useStore();
   const theme = useContext(ThemeContext);
@@ -87,6 +89,15 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
   const [showMenuPopup, setMenuPopUp] = useState(false);
   const [unreadNotificationCount, setUnreadNotificationCount] =
     React.useState(0);
+  const [refreshing, setRefreshing] = React.useState(false);
+  useEffect(() => {
+    const checkPermission = async () => {
+      const permission = await requestContactsPermission();
+      Logger.log("permission", permission);
+      setHasContactsPermission(permission);
+    };
+    checkPermission();
+  }, []);
   useFocusEffect(
     React.useCallback(() => {
       saveMasterKey();
@@ -95,6 +106,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
       if (user?.loginKey == 2) {
         clearAllChat();
         clearGroupList();
+        deleteHiAstroFolders();
       }
       if (isForeground) {
         setSearchText("");
@@ -103,7 +115,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
   );
 
   useEffect(() => {
-    requestContactsPermission();
+    //requestContactsPermission();
 
     setTimeout(() => {
       setLoading(false);
@@ -138,6 +150,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
       if (res != undefined) {
         const socket = getSocket();
         if (socket) {
+          socket?.off();
           socket.io.opts.reconnection = false; // stop auto reconnect
         }
         disconnectSocket();
@@ -268,7 +281,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           chatData={allchat}
           searchValue={searchText}
         /> */}
-        <ScrollView>
+        <ScrollView contentContainerStyle={{ paddingBottom: 90 }}>
           <ChatListScreen tabIndex={0} navigation={navigation} />
 
           <Feed />

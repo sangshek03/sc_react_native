@@ -73,12 +73,27 @@ const ChatTextInput = (props: any) => {
     try {
       const result = await ImageCropPicker.openCamera({
         mediaType: "photo",
+        cropping: true,
+        width: 400,
+        height: 400,
       });
       if (result) {
         Logger.log("result", result);
         handleImagePicked?.(result);
       }
-    } catch (error) {}
+    } catch (error) {
+      const message = error;
+      if (message?.toString().includes("User did not grant camera")) {
+        Alert.alert(
+          "Permission Needed",
+          "Please enable camera permission in Settings to continue.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Open Settings", onPress: () => Linking.openSettings() },
+          ]
+        );
+      }
+    }
 
     //setShowAttachmentPicker(false);
   };
@@ -107,7 +122,7 @@ const ChatTextInput = (props: any) => {
       setRecordTime(0);
 
       if (!shouldCancelRecording) {
-        onStopRecording?.(audioPath);
+        onStopRecording?.(audioPath, recordTime);
       } else {
         // Cancel recording - don't send the audio
         setShouldCancelRecording(false);

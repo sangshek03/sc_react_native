@@ -11,7 +11,14 @@ const waveformData = [
   40, 25, 10,
 ];
 const AudioMessage = (props: any) => {
-  const { path, messageId, isDownloaded, onDownload, onLongPress } = props;
+  const {
+    path,
+    messageId,
+    isDownloaded,
+    onDownload,
+    onLongPress,
+    storedDuration,
+  } = props;
   const barCount = waveformData.length;
   const barWidth = 4;
   const totalWidth = barCount * (barWidth + 2);
@@ -23,7 +30,8 @@ const AudioMessage = (props: any) => {
   const [time, setTime] = useState(0);
   const position = positions[messageId] || 0;
   const isThisPlaying = currentId === messageId;
-  const duration = durations[messageId] || 1;
+  const duration =
+    durations[messageId] || (storedDuration ? parseInt(storedDuration) : 1);
   const current = positions[messageId] || 0;
 
   useEffect(() => {
@@ -92,18 +100,16 @@ const AudioMessage = (props: any) => {
           </View>
         </Animated.View>
       </View>
+
+      {/* Duration Display */}
       <AppText
         style={{
           ...apptheme.h12_600,
-          position: "absolute",
-          bottom: 0,
-          alignSelf: "center",
-          top: 35,
-          left: 35,
+          marginLeft: 8,
           color: theme.color89,
         }}
       >
-        {formatTime(time)}
+        {isThisPlaying ? formatTime(time) : formatTime(duration)}
       </AppText>
     </AppView>
   );

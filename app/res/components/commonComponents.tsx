@@ -113,6 +113,7 @@ export const AppText: React.FC<AppTextProps> = ({
     <Text
       {...props}
       onPress={onPress}
+      allowFontScaling={false}
       style={[
         apptheme.h14,
         {

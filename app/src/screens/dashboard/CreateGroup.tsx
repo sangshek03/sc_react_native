@@ -5,8 +5,10 @@ import {
   View,
   ScrollView,
   PermissionsAndroid,
+  Alert,
+  Linking,
 } from "react-native";
-import React, { useContext } from "react";
+import React, { useContext, useRef } from "react";
 import {
   AppButton,
   AppFastImage,
@@ -34,6 +36,7 @@ import {
   ADD_PARTICIPANT,
   ASSET_URL,
   CONTACT_LIST,
+  UTC_NOW,
 } from "../../../res/Network/URL";
 import { Logger } from "../../../res/Helper";
 import SelectContact from "../../../res/assets/svg/selectcontact.svg";
@@ -49,6 +52,7 @@ import {
 } from "../../realm/chatRoomUtils";
 import { useQuery, useRealm } from "@realm/react";
 import { upsertMessage } from "../../realm/saveToRealm";
+import { getData } from "../../utils/storage";
 
 interface BackendUser {
   _id: string;
@@ -57,6 +61,7 @@ interface BackendUser {
   participants_exists: boolean;
   participants_exists_message?: string;
   image?: string;
+  isBlocked?: boolean;
 }
 
 const CreateGroup = ({ navigation, route }: any) => {
@@ -66,6 +71,7 @@ const CreateGroup = ({ navigation, route }: any) => {
   const { user } = useStore();
   const [contacts, setContacts] = useState<any>([]);
   const realm = useRealm();
+
   useEffect(() => {
     _getContactList();
   }, []);
@@ -126,6 +132,7 @@ const CreateGroup = ({ navigation, route }: any) => {
                             ...c,
                             _id: match._id,
                             sirenName: match.name,
+                            isBlocked: match.isBlocked,
                             participants_exists: match.participants_exists,
                             participants_exists_message:
                               match.participants_exists_message,
@@ -143,12 +150,37 @@ const CreateGroup = ({ navigation, route }: any) => {
 
                   .catch((e) => console.log(e));
               } else {
-                navigation.goBack();
+                Alert.alert(
+                  "Permission Needed",
+                  "Please enable contacts permission in Settings to continue.",
+                  [
+                    {
+                      text: "Cancel",
+                      style: "cancel",
+                      onPress: () => navigation.goBack(),
+                    },
+                    {
+                      text: "Open Settings",
+                      onPress: () => Linking.openSettings(),
+                    },
+                  ]
+                );
               }
             })
 
             .catch((error) => {
               console.error("Permission error: ", error);
+              Alert.alert(
+                "Permission Needed",
+                "Please enable contacts permission in Settings to continue.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Open Settings",
+                    onPress: () => Linking.openSettings(),
+                  },
+                ]
+              );
             });
         } else {
           Contacts.getAll()
@@ -190,6 +222,7 @@ const CreateGroup = ({ navigation, route }: any) => {
                       ...c,
                       userId: match._id,
                       sirenName: match.name,
+                      isBlocked: match.isBlocked,
                       participants_exists: match.participants_exists,
                       participants_exists_message:
                         match.participants_exists_message,
@@ -205,7 +238,20 @@ const CreateGroup = ({ navigation, route }: any) => {
               Logger.log(registeredContacts);
               setContacts(registeredContacts);
             })
-            .catch((e) => console.log(e));
+            .catch((e) => {
+              console.log(e);
+              Alert.alert(
+                "Permission Needed",
+                "Please enable contacts permission in Settings to continue.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Open Settings",
+                    onPress: () => Linking.openSettings(),
+                  },
+                ]
+              );
+            });
         }
         // const result = res?.data?.list.map((item: any) => {
         //   return {
@@ -237,44 +283,55 @@ const CreateGroup = ({ navigation, route }: any) => {
     setContacts(updatedContacts);
   };
   const _renderItem = ({ item }: any) => {
-    return (
-      item.isRegistered && (
-        <TouchableOpacity
-          onPress={() => _selectContact(item)}
-          style={[
-            styles.contactItem,
-            {
-              opacity:
-                route?.params?.fromGroup && item.participants_exists ? 0.5 : 1,
-            },
-          ]}
-        >
-          <AppView style={{}}>
-            {item.image ? (
-              <AppFastImage
-                source={{ uri: `${ASSET_URL}/${item.image}` }}
-                style={styles.image}
-              />
-            ) : (
-              <AppView style={styles.circle}>
-                <ContactIcon />
+    const isBlocked = item.isBlocked;
+    return isBlocked
+      ? null
+      : item.isRegistered && (
+          <TouchableOpacity
+            onPress={() => _selectContact(item)}
+            style={[
+              styles.contactItem,
+              {
+                opacity:
+                  route?.params?.fromGroup && item.participants_exists
+                    ? 0.5
+                    : 1,
+              },
+            ]}
+          >
+            <AppView style={{}}>
+              {item.image ? (
+                <AppFastImage
+                  source={{ uri: `${ASSET_URL}/${item.image}` }}
+                  style={styles.image}
+                />
+              ) : (
+                <AppView style={styles.circle}>
+                  <ContactIcon />
+                </AppView>
+              )}
+              <AppView style={{ position: "absolute", right: 0, bottom: 0 }}>
+                {item.isSelected && <SelectContact />}
               </AppView>
-            )}
-            <AppView style={{ position: "absolute", right: 0, bottom: 0 }}>
-              {item.isSelected && <SelectContact />}
             </AppView>
-          </AppView>
-          <AppText style={{ ...apptheme.h18, color: theme.primaryBlack }}>
-            {item.name}
-          </AppText>
-        </TouchableOpacity>
-      )
-    );
+            <AppText style={{ ...apptheme.h18, color: theme.primaryBlack }}>
+              {item.name}
+            </AppText>
+          </TouchableOpacity>
+        );
   };
 
   const generateLocalId = () =>
     `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+
   const _addParticipants = async () => {
+    const res = await NetworkManager?.networkManagerInstance?.get(
+      UTC_NOW,
+      undefined,
+      false
+    );
+    const serverTime = res?.utc;
+    Logger.log("UTC_NOW", serverTime);
     const params = {
       groupId: route?.params?.groupId,
       participantIds: contacts
@@ -302,14 +359,14 @@ const CreateGroup = ({ navigation, route }: any) => {
             message: "Added the room",
             addedTo_name: element?.name,
             messageType: "added", // text,image,video,voice, doc, sticker
-            send_timeStamp: Math.floor(Date.now() / 1000), // In seconds
+            send_timeStamp: serverTime, // In seconds
             seen_details: [],
           };
           upsertMessage(realm, newMessage);
           const currentUnread =
             chatRoom?.roomDetails?.message_details?.unRead_count || 0;
           updateChatRoomMessage(realm, roomId, {
-            lastMessageTime: Math.floor(Date.now() / 1000),
+            lastMessageTime: serverTime,
             senderId: user?._id,
             message: "Added the room",
             sender_phoneNumber: "",
@@ -327,14 +384,14 @@ const CreateGroup = ({ navigation, route }: any) => {
     }
   };
 
-  const normalize = (s: string) => s.replace(/\s+/g, "").toLowerCase(); // remove all spaces, lowercase
+  const normalize = (s: string) => s?.replace(/\s+/g, "").toLowerCase(); // remove all spaces, lowercase
 
   const _searchContact = (text: string) => {
     if (text == "") {
       _getContactList();
     } else {
       const filteredContacts = contacts.filter((contact: any) => {
-        return normalize(contact?.name).includes(normalize(text));
+        return normalize(contact?.name)?.includes(normalize(text));
       });
       setContacts(filteredContacts);
     }

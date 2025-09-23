@@ -567,5 +567,126 @@ export const getAllMediaMessages = (realm: any, roomId: string): any[] => {
   }
 };
 
+// Interface for participant updates
+export interface ParticipantUpdateData {
+  // Participant level properties
+  isBlocked?: boolean;
+
+  // ParticipantDetails level properties
+  name?: string;
+  image?: string;
+  countryCode?: string;
+  phoneNumber?: string;
+  onlineStatus?: boolean;
+  isDelete?: boolean;
+}
+
+// Common function to update participant details in a chat room
+export const updateParticipantDetails = (
+  realm: any,
+  roomId: string,
+  participantId: string,
+  updateData: ParticipantUpdateData
+): void => {
+  try {
+    Logger.log(
+      `Updating participant ${participantId} details in room ${roomId}:`,
+      updateData
+    );
+
+    const chatRoom: any = realm.objectForPrimaryKey("ChatRoom", roomId);
+    if (!chatRoom) {
+      Logger.log(`Chat room ${roomId} not found`);
+      return;
+    }
+
+    realm.write(() => {
+      const participantList = chatRoom.roomDetails.participant_list;
+
+      // Find the participant in the list
+      const participantIndex = participantList.findIndex(
+        (participant: any) =>
+          participant.participant_details._id === participantId
+      );
+
+      if (participantIndex !== -1) {
+        const participant = participantList[participantIndex];
+
+        // Update participant level properties
+        if (updateData.isBlocked !== undefined) {
+          participant.isBlocked = updateData.isBlocked;
+        }
+
+        // Update participant_details level properties
+        if (updateData.name !== undefined) {
+          participant.participant_details.name = updateData.name;
+        }
+
+        if (updateData.image !== undefined) {
+          participant.participant_details.image = updateData.image;
+        }
+
+        if (updateData.countryCode !== undefined) {
+          participant.participant_details.countryCode = updateData.countryCode;
+        }
+
+        if (updateData.phoneNumber !== undefined) {
+          participant.participant_details.phoneNumber = updateData.phoneNumber;
+        }
+
+        if (updateData.onlineStatus !== undefined) {
+          participant.participant_details.onlineStatus =
+            updateData.onlineStatus;
+        }
+
+        if (updateData.isDelete !== undefined) {
+          participant.participant_details.isDelete = updateData.isDelete;
+        }
+
+        Logger.log(`Successfully updated participant ${participantId} details`);
+      } else {
+        Logger.log(`Participant ${participantId} not found in room ${roomId}`);
+      }
+    });
+  } catch (error) {
+    Logger.log("Error updating participant details:", error);
+    throw error;
+  }
+};
+
+// Legacy function - now uses the common updateParticipantDetails function
+export const updateParticipantBlockStatus = (
+  realm: any,
+  roomId: string,
+  participantId: string,
+  isBlocked: boolean
+): void => {
+  updateParticipantDetails(realm, roomId, participantId, { isBlocked });
+};
+
+// Usage examples for updateParticipantDetails:
+//
+// 1. Block/Unblock a user:
+//    updateParticipantDetails(realm, roomId, participantId, { isBlocked: true });
+//
+// 2. Update participant name:
+//    updateParticipantDetails(realm, roomId, participantId, { name: "New Name" });
+//
+// 3. Update participant image:
+//    updateParticipantDetails(realm, roomId, participantId, { image: "/path/to/new/image.jpg" });
+//
+// 4. Update multiple properties at once:
+//    updateParticipantDetails(realm, roomId, participantId, {
+//      name: "Updated Name",
+//      image: "/new/image.jpg",
+//      onlineStatus: true
+//    });
+//
+// 5. Update phone number and country code:
+//    updateParticipantDetails(realm, roomId, participantId, {
+//      phoneNumber: "1234567890",
+//      countryCode: "+1"
+//    });
+
 // Note: Server sync is not needed here as rooms are already created on server in ContactScreen
 // This function is kept for potential future use but not currently used

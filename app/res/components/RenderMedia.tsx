@@ -33,9 +33,7 @@ const RenderMedia = (item: any) => {
   const getMediaPath = () => {
     if (isDownloaded) {
       // For downloaded media, use local file path
-      return item?.item?.senderId == user?._id
-        ? `${decryptedMessage}`
-        : `file:///${decryptedMessage}`;
+      return `file://${decryptedMessage}`;
     } else {
       // For non-downloaded media, use server URL
       return `${ASSET_URL}${decryptedMessage}`;

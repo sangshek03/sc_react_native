@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from "react";
-import { View, StyleSheet, Animated, Alert } from "react-native";
+import { View, StyleSheet, Animated, Alert, Linking } from "react-native";
 import MediaOption from "./MediaOptions";
 import { cameraIcon, documentIcon, galleryIcon } from "../assets/Assets";
 import {
@@ -70,6 +70,17 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
       onImagePicked?.(result);
     } catch (error) {
       Logger.log("err", error);
+      const message = error;
+      if (message?.toString().includes("User did not grant camera")) {
+        Alert.alert(
+          "Permission Needed",
+          "Please enable camera permission in Settings to continue.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Open Settings", onPress: () => Linking.openSettings() },
+          ]
+        );
+      }
       // Handle cancellation or error
     }
     onClose();
@@ -125,6 +136,7 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
       console.log(pickerResult);
       onDocumentPicked?.(pickerResult);
     } catch (error) {
+      Logger.log("document error", error);
       // Handle cancellation or error
     }
     onClose();

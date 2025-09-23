@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   View,
   Image,
@@ -30,32 +30,49 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
   const extension = name?.split(".").pop();
   const [pageCount, setPageCount] = useState(0);
   const [size, setSize] = useState("");
+  const isMountedRef = useRef(true);
+
   useEffect(() => {
     const generateThumbnail = async () => {
       if (isPdf) {
         try {
           const result = await PdfPageImage.generate(uri, 0);
-          setThumbnail(result.uri);
-          Logger.log("result", result);
+          // Only update state if component is still mounted
+          if (isMountedRef.current) {
+            setThumbnail(result.uri);
+            Logger.log("result", result);
+          }
         } catch (err) {
           console.error("PDF thumbnail error:", err);
         }
       }
       const documentMeta = await getDocumentMeta(uri);
-      setPageCount(documentMeta.pageCount);
-      setSize(documentMeta.size);
+      Logger.log("documentMeta", documentMeta);
+      // Only update state if component is still mounted
+      if (isMountedRef.current) {
+        setPageCount(documentMeta.pageCount);
+        setSize(documentMeta.size);
+      }
     };
     generateThumbnail();
   }, [uri]);
 
+  // Cleanup function to prevent state updates on unmounted components
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const viewDoc = async (uri: string) => {
+    Logger.log("uri", uri);
     // const localPath = await downloadDocs(uri, name || "");
     const mimeType = getMimeType(name || "");
     viewDocument({
       uri: `${uri}`,
       mimeType: mimeType,
     }).catch((error) => {
-      //Logger.log("errr", error);
+      Logger.log("errr", error);
       Alert.alert(
         "No App Found",
         "You don't have an app installed to open this file type."

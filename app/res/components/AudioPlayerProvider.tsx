@@ -68,7 +68,7 @@ export const AudioPlayerProvider = ({
 
   const play = useCallback(
     async (id: string, path: string) => {
-      Logger.log("Playing audio:", id, "Current:", currentId);
+      Logger.log("Playing audio:", id, "Current:", currentId, "Path:", path);
       if (isLocked) return;
       setIsLocked(true);
 

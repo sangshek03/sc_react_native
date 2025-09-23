@@ -30,46 +30,6 @@ export const realmConfig = {
   ],
 };
 
-// 2. Minimal test
-export const testRealmChat = async () => {
-  // Always delete previous DB so schema is fresh
-  Realm.deleteFile(realmConfig);
-
-  const realm = await Realm.open(realmConfig);
-
-  const sampleMessage = {
-    localId: "local_123",
-    roomId: "room_456",
-    senderId: "user_789",
-    sender_name: "Akshay",
-    roomName: "Test Room",
-    message:
-      "a8798fd737c4fabec792747a4df20e8a:66174d8c6bb76f4cacea7e0a60f07e54",
-    messageType: "text",
-    send_timeStamp: Math.floor(Date.now() / 1000),
-    read_status: "delivered",
-    uploadStatus: "done",
-  };
-
-  realm.write(() => {
-    realm.create("Message", sampleMessage, Realm.UpdateMode.Modified);
-  });
-
-  const messages = realm.objects("Message");
-  console.log("👉 All Messages Count:", messages.length);
-
-  messages.forEach((m) => {
-    console.log("📝 Message:", {
-      localId: m.localId,
-      roomId: m.roomId,
-      sender: m.sender_name,
-      text: m.message,
-    });
-  });
-
-  realm.close();
-};
-
 // Test chat room functionality
 // export const testChatRooms = async () => {
 //   // Always delete previous DB so schema is fresh

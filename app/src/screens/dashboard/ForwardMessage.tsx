@@ -1,4 +1,13 @@
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  PermissionsAndroid,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppButton,
@@ -28,7 +37,7 @@ import NetworkManager from "../../../res/Network/NetworkManager";
 import { upsertMessage } from "../../realm/saveToRealm";
 import { useQuery, useRealm } from "@realm/react";
 import { updateChatRoomMessage } from "../../realm/chatRoomUtils";
-import { encrypt, MasterDecrypt } from "../../utils/Utility";
+import Utility, { encrypt, MasterDecrypt } from "../../utils/Utility";
 import useNetworkStatus from "../../../res/hooks/useNetworkStatus";
 import { useChatUpload } from "../../../res/hooks/useChatUpload";
 import { ChatRoom } from "../../realm/realmSchema";
@@ -37,6 +46,7 @@ import Contacts from "react-native-contacts";
 import { apptheme } from "../../../res/Theme/theme";
 import ContactIcon from "../../../res/assets/svg/contactpic.svg";
 import { useChatRooms } from "../../hooks/useChatRooms";
+import { duration } from "moment";
 
 interface BackendUser {
   _id: string;
@@ -51,7 +61,7 @@ const ForwardMessage = ({ navigation, route }: any) => {
   const selectedMessages = route?.params?.selectedMessage;
   Logger.log("selectedMessages", selectedMessages);
   const theme = useContext(ThemeContext);
-  const { allchat, user } = useStore();
+  const { allchat, user, setHasContactsPermission } = useStore();
   const socketRef = useRef<Socket | null>(null);
   const [selectedContacts, setSelectedContacts] = useState<any[]>([]);
   const [selectedOtherContacts, setSelectedOtherContacts] = useState<any[]>([]);
@@ -66,7 +76,6 @@ const ForwardMessage = ({ navigation, route }: any) => {
   );
   const userId = user?._id; // Get this from your auth state
   const { createOneOnOneRoom } = useChatRooms(realm, userId);
-
   useEffect(() => {
     _socketConnect();
     _getContactList();
@@ -81,143 +90,166 @@ const ForwardMessage = ({ navigation, route }: any) => {
       );
       Logger.log("contact list response", res);
       if (res != undefined) {
-        if (isAndroid) {
-          Contacts.getAll()
-            .then((allContacts) => {
-              const cleaned = allContacts.map((c) => {
-                const best = getBestNumber(c.phoneNumbers);
-                const { countryCode, number } = splitNumber(best);
+        PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CONTACTS)
+          .then((ress) => {
+            if (ress === PermissionsAndroid.RESULTS.GRANTED) {
+              setHasContactsPermission(true);
+              if (isAndroid) {
+                Contacts.getAll()
+                  .then((allContacts) => {
+                    const cleaned = allContacts.map((c) => {
+                      const best = getBestNumber(c.phoneNumbers);
+                      const { countryCode, number } = splitNumber(best);
 
-                return {
-                  id: c.recordID,
-                  name: c.displayName,
-                  countryCode,
-                  number,
-                  thumbnailPath: c.thumbnailPath,
-                };
-              });
-              const uniqueContacts = Array.from(
-                new Map(
-                  cleaned.map((c) => [c.countryCode + c.number, c])
-                ).values()
-              );
-              const sorted = uniqueContacts.sort((a, b) => {
-                if (a?.name! < b?.name!) return -1;
-                if (a?.name! > b?.name!) return 1;
-                return 0;
-              });
+                      return {
+                        id: c.recordID,
+                        name: c.displayName,
+                        countryCode,
+                        number,
+                        thumbnailPath: c.thumbnailPath,
+                      };
+                    });
+                    const uniqueContacts = Array.from(
+                      new Map(
+                        cleaned.map((c) => [c.countryCode + c.number, c])
+                      ).values()
+                    );
+                    const sorted = uniqueContacts.sort((a, b) => {
+                      if (a?.name! < b?.name!) return -1;
+                      if (a?.name! > b?.name!) return 1;
+                      return 0;
+                    });
 
-              Logger.log("sorted", sorted);
-              const userMap = new Map<string, BackendUser>(
-                res?.data?.list?.map((u: any) => [u.phoneNumber, u])
-              );
+                    Logger.log("sorted", sorted);
+                    const userMap = new Map<string, BackendUser>(
+                      res?.data?.list?.map((u: any) => [u.phoneNumber, u])
+                    );
 
-              const registeredContacts = sorted
-                .map((c: any) => {
-                  const match = userMap.get(c.number);
-                  if (match) {
-                    return {
-                      ...c,
-                      _id: match._id,
-                      sirenName: match.name,
-                      participants_exists: match.participants_exists,
-                      participants_exists_message:
-                        match.participants_exists_message,
-                      isRegistered: true,
-                      isSelected: false,
-                    };
-                  }
-                  return null;
-                })
-                .filter(Boolean);
+                    const registeredContacts = sorted
+                      .map((c: any) => {
+                        const match = userMap.get(c.number);
+                        if (match) {
+                          return {
+                            ...c,
+                            _id: match._id,
+                            sirenName: match.name,
+                            participants_exists: match.participants_exists,
+                            participants_exists_message:
+                              match.participants_exists_message,
+                            isRegistered: true,
+                            isSelected: false,
+                          };
+                        }
+                        return null;
+                      })
+                      .filter(Boolean);
 
-              const filteredRooms = registeredContacts.filter(
-                (contact: any) =>
-                  // keep only those contacts that are NOT present in chatRooms
-                  !chatRooms.some((room) =>
-                    room.roomDetails.isGroup
-                      ? null
-                      : room.roomDetails?.participant_list?.some(
-                          (p: any) => p.participant_details._id === contact._id
+                    const filteredRooms = registeredContacts.filter(
+                      (contact: any) =>
+                        // keep only those contacts that are NOT present in chatRooms
+                        !chatRooms.some((room) =>
+                          room.roomDetails.isGroup
+                            ? null
+                            : room.roomDetails?.participant_list?.some(
+                                (p: any) =>
+                                  p.participant_details._id === contact._id
+                              )
                         )
-                  )
-              );
+                    );
 
-              Logger.log("filteredRooms", filteredRooms);
-              setContacts(filteredRooms);
-            })
+                    Logger.log("filteredRooms", filteredRooms);
+                    setContacts(filteredRooms);
+                  })
 
-            .catch((error) => {
-              console.error("Permission error: ", error);
-            });
-        } else {
-          Contacts.getAll()
-            .then((allContacts) => {
-              const cleaned = allContacts.map((c) => {
-                const best = getBestNumber(c.phoneNumbers);
-                const { countryCode, number } = splitNumber(best);
-                return {
-                  id: c.recordID,
-                  name: c.givenName,
-                  countryCode,
-                  number,
-                  thumbnailPath: c.thumbnailPath,
-                  isSelected: false,
-                };
-              });
-              const uniqueContacts = Array.from(
-                new Map(
-                  cleaned.map((c) => [c.countryCode + c.number, c])
-                ).values()
-              );
-              const sorted = uniqueContacts.sort((a, b) => {
-                if (a?.name! < b?.name!) return -1;
-                if (a?.name! > b?.name!) return 1;
-                return 0;
-              });
+                  .catch((error) => {
+                    console.error("Permission error: ", error);
+                  });
+              } else {
+                setHasContactsPermission(false);
+                Contacts.getAll()
+                  .then((allContacts) => {
+                    const cleaned = allContacts.map((c) => {
+                      const best = getBestNumber(c.phoneNumbers);
+                      const { countryCode, number } = splitNumber(best);
+                      return {
+                        id: c.recordID,
+                        name: c.givenName,
+                        countryCode,
+                        number,
+                        thumbnailPath: c.thumbnailPath,
+                        isSelected: false,
+                      };
+                    });
+                    const uniqueContacts = Array.from(
+                      new Map(
+                        cleaned.map((c) => [c.countryCode + c.number, c])
+                      ).values()
+                    );
+                    const sorted = uniqueContacts.sort((a, b) => {
+                      if (a?.name! < b?.name!) return -1;
+                      if (a?.name! > b?.name!) return 1;
+                      return 0;
+                    });
 
-              Logger.log("sorted", sorted);
-              const userMap = new Map<string, BackendUser>(
-                res?.data?.list?.map((u: any) => [u.phoneNumber, u])
-              );
+                    Logger.log("sorted", sorted);
+                    const userMap = new Map<string, BackendUser>(
+                      res?.data?.list?.map((u: any) => [u.phoneNumber, u])
+                    );
 
-              const registeredContacts = sorted
-                .map((c: any) => {
-                  const match = userMap.get(c.number);
-                  if (match) {
-                    return {
-                      ...c,
-                      userId: match._id,
-                      sirenName: match.name,
-                      participants_exists: match.participants_exists,
-                      participants_exists_message:
-                        match.participants_exists_message,
-                      isRegistered: true,
-                      isSelected: false,
-                      image: match.image,
-                    };
-                  }
-                  return null;
-                })
-                .filter(Boolean);
+                    const registeredContacts = sorted
+                      .map((c: any) => {
+                        const match = userMap.get(c.number);
+                        if (match) {
+                          return {
+                            ...c,
+                            userId: match._id,
+                            sirenName: match.name,
+                            participants_exists: match.participants_exists,
+                            participants_exists_message:
+                              match.participants_exists_message,
+                            isRegistered: true,
+                            isSelected: false,
+                            image: match.image,
+                          };
+                        }
+                        return null;
+                      })
+                      .filter(Boolean);
 
-              const filteredRooms = registeredContacts.filter(
-                (contact: any) =>
-                  // keep only those contacts that are NOT present in chatRooms
-                  !chatRooms.some((room) =>
-                    room.roomDetails.isGroup
-                      ? null
-                      : room.roomDetails?.participant_list?.some(
-                          (p: any) => p.participant_details._id === contact._id
+                    const filteredRooms = registeredContacts.filter(
+                      (contact: any) =>
+                        // keep only those contacts that are NOT present in chatRooms
+                        !chatRooms.some((room) =>
+                          room.roomDetails.isGroup
+                            ? null
+                            : room.roomDetails?.participant_list?.some(
+                                (p: any) =>
+                                  p.participant_details._id === contact._id
+                              )
                         )
-                  )
-              );
+                    );
 
-              Logger.log("filteredRooms", filteredRooms);
-              setContacts(filteredRooms);
-            })
-            .catch((e) => console.log(e));
-        }
+                    Logger.log("filteredRooms", filteredRooms);
+                    setContacts(filteredRooms);
+                  })
+                  .catch((e) => console.log(e));
+              }
+            } else {
+              setHasContactsPermission(false);
+              Alert.alert(
+                "Permission Needed",
+                "Please enable contacts permission in Settings to continue.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Open Settings",
+                    onPress: () => Linking.openSettings(),
+                  },
+                ]
+              );
+            }
+          })
+          .catch((e) => console.log(e));
       }
     } catch (error) {
       Logger.log("error", error);
@@ -300,7 +332,7 @@ const ForwardMessage = ({ navigation, route }: any) => {
       const response = await NetworkManager.networkManagerInstance?.post(
         CREATE_ROOM,
         param,
-        true
+        false
       );
       Logger.log("create room response", response);
       if (response != undefined) {
@@ -400,6 +432,8 @@ const ForwardMessage = ({ navigation, route }: any) => {
     `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 
   const _sendForwardMessages = async (merge: any) => {
+    // Navigate back after sending
+    Utility.sharedInstance.HOC.showHideProgressBar(true);
     // get server UTC once before loop
     const res = await NetworkManager?.networkManagerInstance?.get(
       UTC_NOW,
@@ -408,13 +442,15 @@ const ForwardMessage = ({ navigation, route }: any) => {
     );
     const serverTime = res?.utc;
     Logger.log("UTC_NOW", serverTime);
+    navigation.goBack();
     try {
+      // Process each contact sequentially to avoid race conditions with async uploads
       for (const contact of merge) {
         Logger.log("contact loop", contact);
         const targetChatKey = MasterDecrypt(
           contact?.roomDetails?.chat_encryptedId
         );
-
+        Logger.log("targetChatKey", targetChatKey);
         const roomId = contact?.roomDetails?._id;
         const isGroup = contact?.roomDetails?.isGroup || false;
         const groupName = contact?.roomDetails?.groupName || "";
@@ -423,6 +459,8 @@ const ForwardMessage = ({ navigation, route }: any) => {
         ];
         Logger.log("participantList", participantList);
         Logger.log("isGroup", isGroup);
+
+        // Process each message for this contact
         for (const msg of selectedMessages) {
           if (msg.messageType === "text") {
             // 🔹 Forward TEXT messages (your existing logic)
@@ -456,13 +494,15 @@ const ForwardMessage = ({ navigation, route }: any) => {
               roomId,
               sender_name: user?.name || "",
               roomName: isGroup ? groupName : user?.name || "",
-              sender_phoneNumber: isGroup ? "" : msg?.sender_phoneNumber || "",
+              sender_phoneNumber: msg?.sender_phoneNumber,
+              receiverPhoneNumber: msg?.sender_phoneNumber,
               senderId: user?._id,
               message: encryptedForRecipient,
               messageType: "text",
               send_timeStamp: serverTime,
               seen_details,
               isForwarded: true,
+              isDownloaded: true,
             };
 
             const socketMessage: any = {
@@ -471,9 +511,10 @@ const ForwardMessage = ({ navigation, route }: any) => {
               roomId,
               sender_name: user?.name || "",
               isForwarded: true,
-              sender_phoneNumber: isGroup
-                ? ""
-                : user?.countryCode + user?.phoneNumber || "",
+              isDownloaded: true,
+              media_duration: "",
+              sender_phoneNumber: user?.countryCode + user?.phoneNumber || "",
+              receiverPhoneNumber: user?.countryCode + user?.phoneNumber || "",
               roomName: isGroup ? groupName : user?.name || "",
               senderId: user?._id,
               message: encryptedForRecipient,
@@ -488,9 +529,7 @@ const ForwardMessage = ({ navigation, route }: any) => {
             try {
               upsertMessage(realm, newMessage);
               updateChatRoomMessage(realm, roomId, {
-                sender_phoneNumber: isGroup
-                  ? ""
-                  : msg?.sender_phoneNumber || "",
+                sender_phoneNumber: msg?.sender_phoneNumber || "",
                 lastMessageTime: serverTime,
                 senderId: user?._id,
                 message: encryptedForRecipient,
@@ -526,8 +565,8 @@ const ForwardMessage = ({ navigation, route }: any) => {
               }
             );
           } else {
-            // 🔹 Forward MEDIA messages (re-upload flow)
-            forwardMedia(
+            // 🔹 Forward MEDIA messages (re-upload flow) - await to ensure completion before next contact
+            await forwardMediaAndWait(
               msg, // original message
               roomId,
               targetChatKey,
@@ -541,11 +580,11 @@ const ForwardMessage = ({ navigation, route }: any) => {
       }
     } catch (error) {
       Logger.log("forward error", error);
+    } finally {
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
     }
-    // Navigate back after sending
-    navigation.goBack();
   };
-  const forwardMedia = (
+  const forwardMediaAndWait = async (
     msg: any,
     roomId: string,
     targetChatKey: any,
@@ -554,93 +593,56 @@ const ForwardMessage = ({ navigation, route }: any) => {
     serverTime: number,
     contact: any
   ) => {
-    addToChatAndQueue([
-      {
-        msg: msg,
-        uri: msg.plainText,
-        name: msg.media_name,
-        type: msg.messageType,
+    return new Promise<void>((resolve) => {
+      // Process this single media upload immediately and wait for completion
+      processMediaUpload(
+        msg,
         roomId,
         targetChatKey,
-        serverTime,
         isGroup,
         participantList,
+        serverTime,
         contact,
-      },
-    ]);
-  };
-  // Queue to track pending uploads
-  let uploadQueue: any[] = [];
-  let isUploading = false;
-  const addToChatAndQueue = (
-    files: {
-      msg: any;
-      uri: string;
-      name: string;
-      type: string;
-      roomId: string;
-      targetChatKey: any;
-      serverTime: number;
-      isGroup: boolean;
-      participantList: [];
-      contact: any;
-    }[]
-  ) => {
-    const newMessages = files.map((file) => {
-      const tempId = Date.now().toString() + Math.random();
-      const encryptedForRecipient = encrypt(file.uri, file?.targetChatKey);
-      return {
-        localId: tempId,
-        sender_phoneNumber: file?.isGroup
-          ? ""
-          : file?.msg?.sender_phoneNumber || "",
-        roomId: file?.roomId,
-        mediaType: file?.msg?.mediaType,
-        message: encryptedForRecipient, // local path
-        media_name: file.name,
-        messageType: file?.msg?.messageType,
-        senderId: user?._id,
-        sender_name: user?.name,
-        roomName: "",
-        send_timeStamp: file?.serverTime,
-        uploadStatus: "uploading", // show loader,
-        isDownloaded: true,
-        isForwarded: true,
-      };
-    });
-
-    // Add to upload queue
-    uploadQueue.push(
-      ...newMessages.map((m: any, i: number) => ({ ...m, file: files[i] }))
-    );
-
-    // Start uploader if not running
-    if (!isUploading)
-      processQueue(
-        files[0]?.msg,
-        files[0]?.isGroup,
-        files[0]?.participantList,
-        files[0]?.contact,
-        files[0]?.targetChatKey,
-        files[0]?.roomId,
-        files[0]?.serverTime
+        resolve // Pass resolve callback to call when upload is complete
       );
+    });
   };
 
-  const processQueue = async (
+  // const forwardMedia = async (
+  //   msg: any,
+  //   roomId: string,
+  //   targetChatKey: any,
+  //   isGroup: boolean,
+  //   participantList: [],
+  //   serverTime: number,
+  //   contact: any
+  // ) => {
+  //   await addToChatAndQueue([
+  //     {
+  //       msg: msg,
+  //       uri: msg.plainText,
+  //       name: msg.media_name,
+  //       type: msg.messageType,
+  //       roomId,
+  //       targetChatKey,
+  //       serverTime,
+  //       isGroup,
+  //       participantList,
+  //       contact,
+  //     },
+  //   ]);
+  // };
+
+  const processMediaUpload = async (
     msg: any,
+    roomId: string,
+    targetChatKey: any,
     isGroup: boolean,
     participantList: [],
+    serverTime: number,
     contact: any,
-    chatKey: string,
-    roomId: string,
-    serverTime: number
+    onComplete: () => void
   ) => {
-    if (uploadQueue.length === 0) {
-      isUploading = false;
-      return;
-    }
-    isUploading = true;
     let seen_details: any[] = [];
 
     if (isGroup) {
@@ -661,26 +663,43 @@ const ForwardMessage = ({ navigation, route }: any) => {
         },
       ];
     }
-    const item = uploadQueue.shift();
+
+    const tempId = Date.now().toString() + Math.random();
+    const encryptedForRecipient = encrypt(msg.plainText, targetChatKey);
+
     const localMessage = {
-      ...item,
-      message: encrypt(item.file.uri, chatKey),
-      uploadStatus: "uploading",
+      localId: tempId,
+      sender_phoneNumber: msg?.sender_phoneNumber,
+      receiverPhoneNumber: msg?.sender_phoneNumber,
+      roomId: roomId,
+      mediaType: msg?.mediaType,
+      message: encryptedForRecipient, // local path
+      media_name: msg.media_name,
+      messageType: msg?.messageType,
+      senderId: user?._id,
+      sender_name: user?.name,
+      roomName: "",
+      media_duration: msg?.media_duration ?? "",
+      send_timeStamp: serverTime,
+      uploadStatus: "uploading", // show loader,
       isDownloaded: true,
+      isForwarded: true,
       seen_details,
     };
+
     upsertMessage(realm, localMessage);
+
     try {
       // Upload file
       const uploadedPath = await uploadChatMedia({
-        fileUri: item.file.uri,
-        fileName: item.file.name,
+        fileUri: msg?.plainText,
+        fileName: msg?.media_name ?? msg?.plainText.split("/").pop(),
         fileType: msg.mediaType,
-        mediaType: item.file.type.startsWith("image")
+        mediaType: msg.messageType.startsWith("image")
           ? "images"
-          : item.file.type.startsWith("video")
+          : msg.messageType.startsWith("video")
           ? "videos"
-          : item.file.type.startsWith("voice")
+          : msg.messageType.startsWith("voice")
           ? "audios"
           : "documents",
         type: isGroup ? "group" : "single",
@@ -690,16 +709,260 @@ const ForwardMessage = ({ navigation, route }: any) => {
 
       if (!uploadedPath) throw new Error("Upload failed");
       Logger.log("uploadedPath", uploadedPath);
-      const encryptedMessage = encrypt(uploadedPath, chatKey);
+
+      // Use the correct targetChatKey for this specific contact
+      const encryptedMessage = encrypt(uploadedPath, targetChatKey);
+      Logger.log(
+        "Processing media for contact:",
+        contact?.roomDetails?.chat_encryptedId
+      );
 
       const finalMessage = {
-        ...item,
-        message: encrypt(item.file.uri, chatKey),
+        ...localMessage,
+        message: encrypt(msg.plainText, targetChatKey), // Use targetChatKey for local path too
         uploadStatus: "done",
         isDownloaded: true,
         seen_details,
       };
-      upsertMessage(realm, finalMessage);
+
+      realm.write(() => {
+        const message = realm.objectForPrimaryKey("Message", tempId);
+        if (message) {
+          message.uploadStatus = "done";
+          message.isDownloaded = true;
+          message.seen_details = seen_details;
+        }
+      });
+
+      const SocketMessage = {
+        ...localMessage,
+        chatkeyId: contact.roomDetails?.chat_encryptedId,
+        sender_phoneNumber: user?.countryCode + user?.phoneNumber || "",
+        message: encryptedMessage,
+        uploadStatus: "done",
+        isDownloaded: false,
+        isForwarded: true,
+        seen_details: seen_details.map((item) => {
+          return { ...item, status: "un_delivered" };
+        }),
+      };
+
+      Logger.log("SocketMessage", SocketMessage);
+
+      if (isConnected) {
+        // Set up ACK timeout
+        const ackTimeout = setTimeout(() => {
+          // If no ACK received within 10 seconds, message stays in pending status
+          Logger.log("No ACK received for media message:", tempId);
+          // Message will be automatically detected and resent when app restarts
+          onComplete(); // Complete even if no ACK
+        }, 10000); // 10 second timeout
+
+        // Emit via socket
+        socketRef.current?.emit(
+          "send_messages",
+          {
+            ...SocketMessage,
+          },
+          (ack: any) => {
+            Logger.log("ack", ack);
+            // Clear timeout since we got ACK
+            clearTimeout(ackTimeout);
+
+            // Update message status from pending to un_delivered
+            try {
+              const message = realm.objectForPrimaryKey("Message", tempId);
+              if (message) {
+                realm.write(() => {
+                  // Update seen_details status from pending to un_delivered
+                  const seenDetails = message.seen_details as any[];
+                  const updatedSeenDetails = seenDetails.map((detail: any) => ({
+                    ...detail,
+                    status:
+                      detail.status === "pending"
+                        ? "un_delivered"
+                        : detail.status,
+                    ack_status: true,
+                  }));
+                  message.seen_details = updatedSeenDetails as any;
+                });
+              }
+            } catch (error) {
+              Logger.log(
+                "Error updating media message status after ACK:",
+                error
+              );
+            }
+
+            // Complete the upload
+            onComplete();
+          }
+        );
+      } else {
+        // Complete immediately if not connected
+        onComplete();
+      }
+
+      const updateMessage = {
+        ...finalMessage,
+        lastMessageTime: serverTime,
+        unRead_count: 0,
+        sender_phoneNumber: msg?.sender_phoneNumber || "",
+        senderName: user?.name || "",
+        actionName: "",
+      };
+      updateChatRoomMessage(realm, roomId, {
+        ...updateMessage,
+      });
+    } catch (err) {
+      Logger.log("Upload error", err);
+      // Complete even on error
+      onComplete();
+    }
+  };
+
+  // Queue to track pending uploads
+  let uploadQueue: any[] = [];
+  let isUploading = false;
+  const addToChatAndQueue = async (
+    files: {
+      msg: any;
+      uri: string;
+      name: string;
+      type: string;
+      roomId: string;
+      targetChatKey: any;
+      serverTime: number;
+      isGroup: boolean;
+      participantList: [];
+      contact: any;
+    }[]
+  ) => {
+    const newMessages = files.map((file) => {
+      const tempId = Date.now().toString() + Math.random();
+      const encryptedForRecipient = encrypt(file.uri, file?.targetChatKey);
+      return {
+        localId: tempId,
+        sender_phoneNumber: file?.msg?.sender_phoneNumber || "",
+        receiverPhoneNumber: file?.msg?.receiverPhoneNumber || "",
+        roomId: file?.roomId,
+        duration: file?.msg?.duration ?? "",
+        mediaType: file?.msg?.mediaType,
+        message: encryptedForRecipient, // local path
+        media_name: file.name,
+        messageType: file?.msg?.messageType,
+        senderId: user?._id,
+        sender_name: user?.name,
+        roomName: "",
+        send_timeStamp: file?.serverTime,
+        uploadStatus: "uploading", // show loader,
+        isDownloaded: true,
+        isForwarded: true,
+      };
+    });
+
+    // Add to upload queue with complete file information including targetChatKey
+    uploadQueue.push(
+      ...newMessages.map((m: any, i: number) => ({ ...m, file: files[i] }))
+    );
+
+    // Start uploader if not running
+    if (!isUploading) processQueue();
+  };
+
+  const processQueue = async () => {
+    if (uploadQueue.length === 0) {
+      isUploading = false;
+      return;
+    }
+    isUploading = true;
+
+    const item = uploadQueue.shift();
+
+    // Extract the file information that contains the correct targetChatKey and contact details
+    const { file } = item;
+    const {
+      msg,
+      isGroup,
+      participantList,
+      contact,
+      targetChatKey,
+      roomId,
+      serverTime,
+    } = file;
+
+    let seen_details: any[] = [];
+
+    if (isGroup) {
+      // group case: build seen_details for all participants
+      seen_details = participantList.map((p: any) => ({
+        participantId: p?.participant_details?._id ?? p?._id,
+        status: "pending", // Always start with pending, will be updated on ACK
+        ack_status: false,
+      }));
+    } else {
+      // one-to-one case
+      seen_details = [
+        {
+          participantId:
+            contact?.roomDetails?.participant_list?.[0]?._id || contact?._id,
+          status: "pending", // Always start with pending, will be updated on ACK
+          ack_status: false,
+        },
+      ];
+    }
+
+    const localMessage = {
+      ...item,
+      uploadStatus: "uploading",
+      isDownloaded: true,
+      seen_details,
+    };
+    upsertMessage(realm, localMessage);
+
+    try {
+      // Upload file
+      const uploadedPath = await uploadChatMedia({
+        fileUri: msg?.plainText,
+        fileName: msg?.media_name,
+        fileType: msg.mediaType,
+        mediaType: file.type.startsWith("image")
+          ? "images"
+          : file.type.startsWith("video")
+          ? "videos"
+          : file.type.startsWith("voice")
+          ? "audios"
+          : "documents",
+        type: isGroup ? "group" : "single",
+        roomId: roomId,
+        userId: user?._id,
+      });
+
+      if (!uploadedPath) throw new Error("Upload failed");
+      Logger.log("uploadedPath", uploadedPath);
+
+      // Use the correct targetChatKey for this specific contact
+      const encryptedMessage = encrypt(uploadedPath, targetChatKey);
+      Logger.log("encryptedMessage", encryptedMessage, targetChatKey);
+      Logger.log("itemmmm", item);
+
+      const finalMessage = {
+        ...item,
+        message: encrypt(file.uri, targetChatKey), // Use targetChatKey for local path too
+        uploadStatus: "done",
+        isDownloaded: true,
+        seen_details,
+      };
+
+      realm.write(() => {
+        const message = realm.objectForPrimaryKey("Message", item?.localId);
+        if (message) {
+          message.uploadStatus = "done";
+          message.isDownloaded = true;
+          message.seen_details = seen_details;
+        }
+      });
+
       const SocketMessage = {
         ...item,
         chatkeyId: contact.roomDetails?.chat_encryptedId,
@@ -714,7 +977,9 @@ const ForwardMessage = ({ navigation, route }: any) => {
           return { ...item, status: "un_delivered" };
         }),
       };
+
       Logger.log("SocketMessage", SocketMessage);
+
       if (isConnected) {
         // Set up ACK timeout
         const ackTimeout = setTimeout(() => {
@@ -763,7 +1028,6 @@ const ForwardMessage = ({ navigation, route }: any) => {
             }
           }
         );
-      } else {
       }
 
       const updateMessage = {
@@ -784,16 +1048,8 @@ const ForwardMessage = ({ navigation, route }: any) => {
       // Optional: mark as failed
     }
 
-    // Continue next
-    processQueue(
-      msg,
-      isGroup,
-      participantList,
-      contact,
-      chatKey,
-      roomId,
-      serverTime
-    );
+    // Continue processing the next item in queue
+    processQueue();
   };
 
   const _renderItem = (item: any) => {
@@ -806,34 +1062,37 @@ const ForwardMessage = ({ navigation, route }: any) => {
       ? item?.item?.roomDetails?.image
       : item?.item?.roomDetails?.participant_list[0]?.participant_details
           ?.image;
+    const isBlocked = item?.item?.roomDetails?.participant_list[0]?.isBlocked;
     const { name } =
       item?.item?.roomDetails?.participant_list[0]?.participant_details || {};
     const isSelected = selectedContacts.some((c) => c._id === item?.item?._id);
 
     return (
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <ChatListCard
-          name={name}
-          senderPhone={
-            item?.item?.roomDetails?.participant_list[0]?.participant_details
-              ?.phoneNumber
-          }
-          senderName={senderName}
-          actionName={actionName}
-          groupImage={groupImage}
-          lastMessage={""}
-          isForwarded={true}
-          imageUrl={image}
-          senderId={senderId}
-          time={0}
-          messageType={messageType}
-          unreadCount={unRead_count}
-          groupName={groupName}
-          isGroup={isGroup}
-          onPress={() => {
-            _toggleSelectContact(item);
-          }}
-        />
+        {isBlocked ? null : (
+          <ChatListCard
+            name={name}
+            senderPhone={
+              item?.item?.roomDetails?.participant_list[0]?.participant_details
+                ?.phoneNumber
+            }
+            senderName={senderName}
+            actionName={actionName}
+            groupImage={groupImage}
+            lastMessage={""}
+            isForwarded={true}
+            imageUrl={image}
+            senderId={senderId}
+            time={0}
+            messageType={messageType}
+            unreadCount={unRead_count}
+            groupName={groupName}
+            isGroup={isGroup}
+            onPress={() => {
+              _toggleSelectContact(item);
+            }}
+          />
+        )}
         <TouchableOpacity
           style={{ position: "absolute", right: 20 }}
           onPress={() => {
@@ -909,31 +1168,35 @@ const ForwardMessage = ({ navigation, route }: any) => {
       )
     );
   };
-  Logger.log("chatRooms", chatRooms);
+
+  const filteredRooms = useMemo(() => {}, [chatRooms]);
+
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
       <AuthHeader title={"Forward to"} children={<></>} />
-      <AppView>
+      <ScrollView>
+        <AppView>
+          <AppList
+            data={Array.from(chatRooms)}
+            contentContainerStyle={{
+              marginHorizontal: 20,
+              paddingTop: 10,
+            }}
+            renderItem={_renderItem}
+          />
+        </AppView>
+
+        <AppText style={{ marginHorizontal: 20, marginTop: 20 }}>
+          {"Other contacts"}
+        </AppText>
         <AppList
-          data={Array.from(chatRooms)}
+          data={contacts}
           contentContainerStyle={{
             marginHorizontal: 20,
-            paddingTop: 10,
           }}
-          renderItem={_renderItem}
+          renderItem={_renderContactItem}
         />
-      </AppView>
-
-      <AppText style={{ marginHorizontal: 20, marginTop: 20 }}>
-        {"Other contacts"}
-      </AppText>
-      <AppList
-        data={contacts}
-        contentContainerStyle={{
-          marginHorizontal: 20,
-        }}
-        renderItem={_renderContactItem}
-      />
+      </ScrollView>
       {selectedContacts.length > 0 || selectedOtherContacts.length > 0 ? (
         <AppButton
           onPress={() => _send()}

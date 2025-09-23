@@ -117,6 +117,7 @@ const ChatHeader = ({
               contentStyle={{ borderRadius: 5 }}
               content={
                 <TouchableOpacity
+                  style={{}}
                   onPress={() => {
                     navigation.navigate(RouteNames.createGroup, {
                       fromGroup: true,
