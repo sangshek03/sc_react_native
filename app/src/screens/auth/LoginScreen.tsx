@@ -98,15 +98,17 @@ const LoginScreen: React.FC<
         if (res?.code == 200) {
           saveData("loginTimeStamp", String(Date.now() / 1000));
           NetworkManager.networkManagerInstance!.token = res?.data?.accessToken;
-          const socket = initSocket(`${SOCKET_URL}?userId=${res?.data?._id}`);
-          socketRef.current = socket;
+          // const socket = initSocket(`${SOCKET_URL}?userId=${res?.data?._id}`);
+          // socketRef.current = socket;
 
-          socket.on("connect", () => {
-            Logger.log("Socket connected!");
-          });
-          const data = {
-            roomId: res?.data?._id,
-          };
+          // socket.on("connect", () => {
+          //   Logger.log("Socket connected!");
+          //   Logger.log("socket id", socket.id);
+          //   socket.emit("heartbeat", { userId: res?.data?._id });
+          // });
+          // const data = {
+          //   roomId: res?.data?._id,
+          // };
           //socket.emit("join_global_room", data);
           if (res?.data?.loginKey && res?.data?.loginKey == 2) {
             try {

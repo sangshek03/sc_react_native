@@ -16,7 +16,6 @@ import { ChatRoom } from "../realm/realmSchema";
 import { Logger } from "../../res/Helper";
 
 export const useChatRooms = (realm: any, userId: string) => {
-  Logger.log("userIddddd", userId);
   const [chatRooms, setChatRooms] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

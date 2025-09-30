@@ -105,6 +105,7 @@ export function updateMessageStatus({
 
         if (idx !== -1) {
           // update in place
+          //if (details[idx].status === "seen") return;
           details[idx].status = newStatus;
         }
       });

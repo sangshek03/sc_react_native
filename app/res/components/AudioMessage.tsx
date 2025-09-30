@@ -1,5 +1,6 @@
 import { StyleSheet, View, TouchableOpacity, Animated } from "react-native";
 import React, { useEffect, useContext, useRef, useState } from "react";
+import { PanGestureHandler, State } from "react-native-gesture-handler";
 import { AppIcon, AppText, AppView } from "./commonComponents";
 import ChatAudio from "../assets/svg/chataudio.svg";
 import Play from "../assets/svg/play.svg";
@@ -24,10 +25,20 @@ const AudioMessage = (props: any) => {
   const totalWidth = barCount * (barWidth + 2);
   const progress = useRef(new Animated.Value(0)).current;
   const theme = useContext(ThemeContext);
-  const { currentId, isPlaying, play, isPaused, positions, durations } =
-    useAudioPlayer();
+  const {
+    currentId,
+    isPlaying,
+    play,
+    isPaused,
+    positions,
+    durations,
+    stop,
+    seek,
+  } = useAudioPlayer();
 
   const [time, setTime] = useState(0);
+  const [isSeeking, setIsSeeking] = useState(false);
+  const [seekPosition, setSeekPosition] = useState(0);
   const position = positions[messageId] || 0;
   const isThisPlaying = currentId === messageId;
   const duration =
@@ -35,24 +46,78 @@ const AudioMessage = (props: any) => {
   const current = positions[messageId] || 0;
 
   useEffect(() => {
-    progress.setValue(current / duration);
-  }, [current, duration]);
+    if (!isSeeking) {
+      progress.setValue(current / duration);
+    }
+  }, [current, duration, isSeeking]);
 
   useEffect(() => {
-    const ratio = Math.min(position / duration, 1);
-    Animated.timing(progress, {
-      toValue: ratio,
-      duration: 100, // quick smoothing
-      useNativeDriver: false,
-    }).start();
-    setTime(position);
-  }, [position, duration]);
+    if (!isSeeking) {
+      const ratio = Math.min(position / duration, 1);
+      Animated.timing(progress, {
+        toValue: ratio,
+        duration: 100, // quick smoothing
+        useNativeDriver: false,
+      }).start();
+      setTime(position);
+    }
+  }, [position, duration, isSeeking]);
+
+  // Reset waveform when audio is not playing or when positions are reset
+  useEffect(() => {
+    if (!isThisPlaying || current === 0) {
+      progress.setValue(0);
+      setTime(0);
+    }
+  }, [isThisPlaying, current, progress]);
+
+  // Reset waveform when component mounts to ensure clean state
+  useEffect(() => {
+    if (!isThisPlaying) {
+      progress.setValue(0);
+      setTime(0);
+    }
+  }, []);
+
+  // Force reset waveform when no audio is playing globally
+  useEffect(() => {
+    if (!isPlaying && !isPaused) {
+      progress.setValue(0);
+      setTime(0);
+    }
+  }, [isPlaying, isPaused, progress]);
 
   const formatTime = (milliseconds: any) => {
     const totalSeconds = Math.floor(milliseconds / 1000);
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
     return `${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
+  };
+
+  const onGestureEvent = (event: any) => {
+    if (!isThisPlaying || duration === 0) return;
+
+    const { translationX } = event.nativeEvent;
+    const seekRatio = Math.max(0, Math.min(1, translationX / totalWidth));
+    const newPosition = seekRatio * duration;
+
+    setSeekPosition(newPosition);
+    progress.setValue(seekRatio);
+    setTime(newPosition);
+  };
+
+  const onHandlerStateChange = (event: any) => {
+    if (event.nativeEvent.state === State.BEGAN) {
+      setIsSeeking(true);
+    } else if (
+      event.nativeEvent.state === State.END ||
+      event.nativeEvent.state === State.CANCELLED
+    ) {
+      setIsSeeking(false);
+      if (isThisPlaying && seekPosition > 0) {
+        seek(messageId, seekPosition);
+      }
+    }
   };
   return (
     <AppView isRow style={{ alignItems: "center", marginHorizontal: 10 }}>
@@ -76,30 +141,36 @@ const AudioMessage = (props: any) => {
           <Play />
         )}
       </TouchableOpacity>
-      <View style={[styles.waveform, { width: totalWidth }]}>
-        {waveformData.map((h, i) => (
-          <View key={i} style={[styles.bar, { height: h, opacity: 0.5 }]} />
-        ))}
+      <PanGestureHandler
+        onGestureEvent={onGestureEvent}
+        onHandlerStateChange={onHandlerStateChange}
+        enabled={isThisPlaying}
+      >
+        <View style={[styles.waveform, { width: totalWidth }]}>
+          {waveformData.map((h, i) => (
+            <View key={i} style={[styles.bar, { height: h, opacity: 0.5 }]} />
+          ))}
 
-        {/* Waveform Foreground (played part) */}
-        <Animated.View
-          style={[
-            styles.progressOverlay,
-            {
-              width: progress.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0, totalWidth],
-              }),
-            },
-          ]}
-        >
-          <View style={[styles.waveform]}>
-            {waveformData.map((h, i) => (
-              <View key={i} style={[styles.bar, { height: h }]} />
-            ))}
-          </View>
-        </Animated.View>
-      </View>
+          {/* Waveform Foreground (played part) */}
+          <Animated.View
+            style={[
+              styles.progressOverlay,
+              {
+                width: progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, totalWidth],
+                }),
+              },
+            ]}
+          >
+            <View style={[styles.waveform]}>
+              {waveformData.map((h, i) => (
+                <View key={i} style={[styles.bar, { height: h }]} />
+              ))}
+            </View>
+          </Animated.View>
+        </View>
+      </PanGestureHandler>
 
       {/* Duration Display */}
       <AppText
@@ -109,7 +180,9 @@ const AudioMessage = (props: any) => {
           color: theme.color89,
         }}
       >
-        {isThisPlaying ? formatTime(time) : formatTime(duration)}
+        {isThisPlaying
+          ? formatTime(isSeeking ? seekPosition : time)
+          : formatTime(duration)}
       </AppText>
     </AppView>
   );

@@ -12,6 +12,9 @@ import Utility, { requestContactsPermission } from "../../src/utils/Utility";
 import { useImagePreview } from "../HOC/withImagePreview";
 import Contacts from "react-native-contacts";
 import { useFocusEffect } from "@react-navigation/native";
+import People from "../assets/svg/people.svg";
+import { updateParticipantDetails } from "../../src/realm/chatRoomUtils";
+import { useRealm } from "@realm/react";
 interface ChatListCardProps {
   name: any;
   lastMessage: string;
@@ -29,7 +32,10 @@ interface ChatListCardProps {
   isGroup?: boolean;
   groupName?: string;
   isForwarded?: boolean;
-  serverTime?: number;
+  serverTime?: number | null;
+  roomId?: string;
+  participantId?: string;
+  userId?: string;
 }
 
 const ChatListCard: React.FC<ChatListCardProps> = ({
@@ -49,6 +55,9 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
   isForwarded = false,
   senderPhone,
   serverTime,
+  roomId,
+  participantId,
+  userId,
 }) => {
   const message =
     messageType == "text"
@@ -68,6 +77,7 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
       : "";
   const { user, searchValue, hasContactsPermission, setHasContactsPermission } =
     useStore();
+  const realm = useRealm();
   const avatarUrl = imageUrl?.startsWith("/")
     ? ASSET_URL + imageUrl
     : ASSET_URL + `/${imageUrl}`;
@@ -104,6 +114,9 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
       Logger.log("results", results);
       const found = results?.[0]?.displayName ?? key;
       nameCache.current[key] = found;
+      updateParticipantDetails(realm, roomId!, participantId!, {
+        name: found,
+      });
       setDisplayName(nameCache.current[key]);
     } catch (error) {
       console.error("Error fetching contact name:", error);
@@ -114,12 +127,17 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
     //return found;
   };
 
-  const getAdjustedTime = (messageTime: number): Date => {
+  const getAdjustedTime = (messageTime: number): Date | null => {
     messageTime = messageTime * 1000; // normalize to ms
+
+    // If serverTime is not available or invalid, return null to indicate we should wait
+    if (!serverTime || isNaN(Number(serverTime))) {
+      return null;
+    }
 
     const deviceTime = Date.now();
 
-    const diff = deviceTime - serverTime! * 1000;
+    const diff = deviceTime - Number(serverTime) * 1000;
 
     let adjusted: number;
     if (diff > 0) {
@@ -131,6 +149,57 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
     }
 
     return new Date(adjusted);
+  };
+
+  const formatTime = (messageTime: number): string => {
+    const messageDate = getAdjustedTime(messageTime);
+
+    // If serverTime is not loaded yet, return empty string
+    if (!messageDate) {
+      return "";
+    }
+
+    const now = new Date();
+
+    // Reset time to start of day for accurate day comparison
+    const messageDay = new Date(
+      messageDate.getFullYear(),
+      messageDate.getMonth(),
+      messageDate.getDate()
+    );
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    // Check if it's today
+    if (messageDay.getTime() === today.getTime()) {
+      return messageDate.toLocaleString(undefined, {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+    }
+
+    // Check if it's yesterday
+    if (messageDay.getTime() === yesterday.getTime()) {
+      return "Yesterday";
+    }
+
+    // Check if it's within the past week (last 7 days)
+    const weekAgo = new Date(today);
+    weekAgo.setDate(weekAgo.getDate() - 7);
+
+    if (messageDay.getTime() >= weekAgo.getTime()) {
+      // Return day name (Monday, Tuesday, etc.)
+      return messageDate.toLocaleDateString(undefined, { weekday: "long" });
+    }
+
+    // For messages older than a week, show date
+    return messageDate.toLocaleDateString(undefined, {
+      month: "2-digit",
+      day: "2-digit",
+      year: "2-digit",
+    });
   };
 
   return (
@@ -149,16 +218,17 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
           </TouchableOpacity>
         ) : (
           <AppView style={styles.circle}>
-            <ContactIcon />
+            {isGroup ? <People width={30} height={30} /> : <ContactIcon />}
           </AppView>
         )}
       </AppView>
       <AppView style={styles.textContainer}>
-        <AppView isRow style={styles.header}>
+        <AppView isRow style={{ ...styles.header }}>
           <AppText
+            numberOfLines={1}
             style={{
               ...apptheme.h15,
-
+              maxWidth: phoneWidth - 150,
               //top: message ? 0 : 12,
             }}
           >
@@ -167,13 +237,7 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
               : displayName ?? senderPhone?.replace("+91", "")}
           </AppText>
           {time == 0 ? null : (
-            <AppText style={styles.time}>
-              {getAdjustedTime(time).toLocaleString(undefined, {
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: true,
-              })}
-            </AppText>
+            <AppText style={styles.time}>{formatTime(time)}</AppText>
           )}
         </AppView>
 
@@ -183,12 +247,14 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
               {you
                 ? you + " " + messageType + " " + actionName
                 : LeftName
-                ? LeftName + " " + message
+                ? LeftName +
+                  " " +
+                  (message == "Left the room" ? "left the group" : message)
                 : isGroup
                 ? senderId == user?._id
-                  ? `You :${message}`
+                  ? `You: ${message}`
                   : senderName
-                  ? `${senderName} : ${message}`
+                  ? `${senderName}: ${message}`
                   : ""
                 : message}
             </AppText>

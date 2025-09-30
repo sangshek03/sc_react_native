@@ -42,8 +42,12 @@ export async function resumePlayback() {
   Logger.log("resumePlayback", result);
 }
 
-export async function stopPlayback() {
+export async function stopPlayback(reset = false) {
   const result = await AudioRecorderPlayer.stopPlayer();
   Logger.log("stopPlayback", result);
   AudioRecorderPlayer.removePlayBackListener();
+
+  // If reset is true, we need to reset the audio player state
+  // This will be handled by the AudioPlayerProvider's stop function
+  return { result, reset };
 }

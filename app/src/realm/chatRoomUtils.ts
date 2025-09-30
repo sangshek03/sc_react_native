@@ -275,20 +275,21 @@ export const updateChatRoomAfterMessageDelete = (
   deletedIds: string[]
 ): void => {
   try {
+    Logger.log("updateChatRoomAfterMessageDelete", roomId, deletedIds);
     const chatRoom: any = realm.objectForPrimaryKey("ChatRoom", roomId);
     if (!chatRoom) return;
 
     realm.write(() => {
       // current last message id
       const lastLocalId = chatRoom?.roomDetails?.message_details?.message;
-
-      if (lastLocalId && deletedIds.includes(lastLocalId)) {
+      Logger.log("lastLocalId", lastLocalId);
+      if (lastLocalId) {
         // get latest remaining message
         const lastMsg = realm
           .objects("Message")
           .filtered("roomId == $0", roomId)
           .sorted("send_timeStamp", true)[0];
-
+        Logger.log("lastMsg", lastMsg);
         if (lastMsg) {
           // update with latest message
           chatRoom.roomDetails.message_details = {
@@ -314,7 +315,7 @@ export const updateChatRoomAfterMessageDelete = (
             unRead_count: 0,
             senderName: "",
             actionName: "",
-            sender_phoneNumber: lastMsg?.sender_phoneNumber || "",
+            sender_phoneNumber: "",
           };
           chatRoom.lastMessageTime = 0;
         }

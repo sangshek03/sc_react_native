@@ -42,6 +42,11 @@ const useStore = create((set) => ({
   hasContactsPermission: false,
   setHasContactsPermission: (hasContactsPermission) =>
     set({ hasContactsPermission }),
+  isPickingMedia: false,
+  setIsPickingMedia: (isPickingMedia) => set({ isPickingMedia }),
+  isSocketInstanceChanged: false,
+  setIsSocketInstanceChanged: (isSocketInstanceChanged) =>
+    set({ isSocketInstanceChanged }),
   clearUser: () => set({ user: null }),
   clearAllChat: () => set({ allchat: [] }),
   clearGroupList: () => set({ groupList: [] }),

@@ -1,5 +1,5 @@
-import {useEffect, useRef, useState, useCallback} from 'react';
-import {AppState, AppStateStatus} from 'react-native';
+import { useEffect, useRef, useState, useCallback } from "react";
+import { AppState, AppStateStatus } from "react-native";
 
 export interface UseAppVisibilityOptions {
   /** Fires on *every* state change */
@@ -33,10 +33,10 @@ export const useAppVisibility = ({
     const now = Date.now();
     return {
       appState: init,
-      isBackground: init !== 'active',
-      isForeground: init === 'active',
-      lastBackgroundAt: init !== 'active' ? now : undefined,
-      lastForegroundAt: init === 'active' ? now : undefined,
+      isBackground: init !== "active",
+      isForeground: init === "active",
+      lastBackgroundAt: init !== "active" ? now : undefined,
+      lastForegroundAt: init === "active" ? now : undefined,
     };
   });
 
@@ -46,8 +46,8 @@ export const useAppVisibility = ({
     (next: AppStateStatus) => {
       if (appStateRef.current === next) return;
       const now = Date.now();
-      const wasForeground = appStateRef.current === 'active';
-      const willBeForeground = next === 'active';
+      const wasForeground = appStateRef.current === "active";
+      const willBeForeground = next === "active";
 
       const backgroundDuration =
         wasForeground && trackDurations && state.lastForegroundAt
@@ -61,7 +61,7 @@ export const useAppVisibility = ({
           ? now - state.lastBackgroundAt
           : undefined;
 
-      setState(prev => ({
+      setState((prev) => ({
         ...prev,
         appState: next,
         isBackground: !willBeForeground,
@@ -87,11 +87,11 @@ export const useAppVisibility = ({
       trackDurations,
       state.lastForegroundAt,
       state.lastBackgroundAt,
-    ],
+    ]
   );
 
   useEffect(() => {
-    const sub = AppState.addEventListener('change', handleChange);
+    const sub = AppState.addEventListener("change", handleChange);
     return () => sub.remove();
   }, [handleChange]);
 

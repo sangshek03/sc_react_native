@@ -67,6 +67,7 @@ import {
 import { getSocket } from "../../utils/socket";
 import { ChatRoom } from "../../realm/realmSchema";
 import Contacts from "react-native-contacts";
+import useNetworkStatus from "../../../res/hooks/useNetworkStatus";
 
 const ChatListScreen = (props: any) => {
   const { navigation, chatData, onRefresh } = props;
@@ -88,9 +89,10 @@ const ChatListScreen = (props: any) => {
   } = useStore();
   const [refreshing, setrefreshing] = useState(false);
   const { isForeground } = useAppVisibility();
-  const [serverTime, setServerTime] = useState<any>("");
+  const [serverTime, setServerTime] = useState<number | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [senderDisplayName, setSenderDisplayName] = useState("");
+  const isConnected = useNetworkStatus();
 
   // Get Realm instance and chat rooms
   const realm = useRealm();
@@ -161,8 +163,7 @@ const ChatListScreen = (props: any) => {
                 serverRoom?.roomDetails?.chat_encryptedId ||
                 roomDetails.chat_encryptedId;
               roomDetails.participant_list = participants as any;
-              roomDetails.created_by =
-                serverRoom?.roomDetails?.created_by || "";
+              roomDetails.created_by = serverRoom?.addBy || "";
               const md = roomDetails?.message_details || {};
               if (md) {
                 roomDetails.message_details = {
@@ -212,6 +213,20 @@ const ChatListScreen = (props: any) => {
             "syncRoomsFromServer: skipping creation for non-existing room",
             serverRoom._id
           );
+          if (isGroup && serverRoom?.addBy == userId) {
+            createRoomForRecipient(
+              realm,
+              userId,
+              serverRoom?.roomDetails?.participant_list,
+              serverRoom?._id,
+              isGroup,
+              serverRoom?.roomDetails?.groupName,
+              serverRoom?.roomDetails?.image,
+              serverRoom?.roomDetails?.chat_encryptedId,
+              serverRoom?.roomDetails?.lastMessageTime,
+              serverRoom?.roomDetails?.created_by
+            );
+          }
         }
       }
     } catch (error) {
@@ -219,81 +234,48 @@ const ChatListScreen = (props: any) => {
     }
   };
 
+  const _getStoreServerTime = async () => {
+    const serverTime = await getData("serverTime");
+    Logger.log("Retrieved serverTime from storage:", serverTime);
+    if (serverTime && !isNaN(Number(serverTime))) {
+      setServerTime(Number(serverTime));
+    }
+  };
+
+  useEffect(() => {
+    !isConnected && _getStoreServerTime();
+  }, [isConnected]);
+
   useFocusEffect(
     useCallback(() => {
       setSearchValue("");
+      // Load serverTime from storage first (synchronously available), then fetch fresh from API
+      _getStoreServerTime();
       _getServerTime();
     }, [])
   );
 
   const _getServerTime = async () => {
-    const res = await NetworkManager?.networkManagerInstance?.get(
-      UTC_NOW,
-      undefined,
-      false
-    );
-    Logger.log("utc now", res);
-    setServerTime(res?.utc);
+    try {
+      const res = await NetworkManager?.networkManagerInstance?.get(
+        UTC_NOW,
+        undefined,
+        false
+      );
+      Logger.log("utc now", res);
+      if (res?.utc && !isNaN(Number(res.utc))) {
+        setServerTime(Number(res.utc));
+        saveData("serverTime", Number(res.utc));
+      }
+    } catch (error) {
+      Logger.log("Error fetching server time:", error);
+      // Try to load from storage if API call fails
+      await _getStoreServerTime();
+    }
   };
   useEffect(() => {
     _getUserDetails();
   }, [isNotificationReceived]);
-
-  // Load chat rooms when user data becomes available
-  // useEffect(() => {
-  //   if (user?._id && realm && !realm.isClosed) {
-  //     loadChatRooms(realm);
-  //   }
-  // }, [user?._id, realm, loadChatRooms]);
-
-  //Refresh chat rooms when app comes to foreground or notification is received
-  // useEffect(() => {
-  //   if (isNotificationReceived || isGroupNotificationReceived || isForeground) {
-  //     setSearchValue("");
-  //     if (user?._id && realm) {
-  //       loadChatRooms(realm);
-  //     }
-  //     setIsNotificationReceived(false);
-  //   }
-  // }, [
-  //   isNotificationReceived,
-  //   isGroupNotificationReceived,
-  //   realm,
-  //   loadChatRooms,
-  //   isForeground,
-  // ]);
-
-  // Update allchat when chatRooms change
-  // useEffect(() => {
-  //   if (chatRooms && chatRooms.length > 0) {
-  //     // Include all rooms (groups and one-on-one)
-  //     let filteredRooms = [...chatRooms];
-  //     Logger.log("chatRooms inside", chatRooms);
-  //     if (searchValue) {
-  //       Logger.log("searchvalue", searchValue);
-  //       const q = String(searchValue).toLowerCase();
-  //       filteredRooms = filteredRooms.filter((room) => {
-  //         const isGroup = !!room?.roomDetails?.isGroup;
-  //         if (isGroup) {
-  //           const groupName = String(
-  //             room?.roomDetails?.groupName || ""
-  //           ).toLowerCase();
-  //           return groupName.includes(q);
-  //         } else {
-  //           const participantName = String(
-  //             room?.roomDetails?.participant_list?.[0]?.participant_details
-  //               ?.name || ""
-  //           ).toLowerCase();
-  //           return participantName.includes(q);
-  //         }
-  //       });
-  //     }
-
-  //     setAllChat(filteredRooms);
-  //   } else {
-  //     setAllChat([]);
-  //   }
-  // }, [chatRooms, searchValue]);
 
   const _getContactList = async (userId: string) => {
     try {
@@ -308,12 +290,7 @@ const ChatListScreen = (props: any) => {
       if (response != undefined && response?.data?.list?.length > 0) {
         // Update local Realm with any new rooms from server
         await syncRoomsFromServer(response.data.list, userId);
-        //await loadChatRooms(realm);
       } else {
-        // Even if no new rooms from server, load existing local rooms
-        if (userId && realm && !realm.isClosed) {
-          // await loadChatRooms(realm);
-        }
       }
 
       Logger.log(userId);
@@ -335,11 +312,6 @@ const ChatListScreen = (props: any) => {
   const _getUserDetails = async () => {
     const localUserData = await getData("userData");
     await setUser(localUserData);
-
-    // Load chat rooms immediately after setting user data
-    if (localUserData?._id && realm && !realm.isClosed) {
-      //await loadChatRooms(realm);
-    }
 
     await _getContactList(localUserData?._id);
     await _getUnDeliveredMessages(localUserData);
@@ -388,7 +360,9 @@ const ChatListScreen = (props: any) => {
             if (item.messageType == "delete_msg") {
               const ids = [];
               ids.push(item.localId);
-
+              const socket: any = getSocket();
+              Logger.log("socketttt", socket);
+              socket?.emit("ack_global_messages", item);
               deleteMessagesFromRealm(realm, ids);
               return;
             }
@@ -411,6 +385,7 @@ const ChatListScreen = (props: any) => {
               groupImage,
               sender_phoneNumber,
               roomName,
+              actionId,
               chatkeyId,
               seen_details,
               mediaType,
@@ -419,7 +394,9 @@ const ChatListScreen = (props: any) => {
               addedTo_name,
               receiverPhoneNumber,
             } = item;
-            const contactName = await _getContactName(receiverPhoneNumber);
+            const contactName = await _getContactName(
+              receiverPhoneNumber ?? sender_phoneNumber
+            );
             const senderContactName = await _getSenderContactName(
               sender_phoneNumber
             );
@@ -433,17 +410,20 @@ const ChatListScreen = (props: any) => {
                 ? sender_phoneNumber
                 : senderContactName,
               senderId: senderId,
-              isDownloaded: false,
+              isDownloaded: messageType == "text" ? true : false,
               message: message,
               messageType: messageType, // text,image,video,voice, doc, sticker
               send_timeStamp: send_timeStamp, // In seconds
               seen_details: [],
               addedTo_name: isGroup
-                ? contactName == ""
+                ? actionId == user?._id
+                  ? "You"
+                  : contactName == ""
                   ? receiverPhoneNumber
                   : contactName
                 : "",
               sender_phoneNumber: sender_phoneNumber,
+              receiverPhoneNumber: receiverPhoneNumber ?? sender_phoneNumber,
               mediaType: mediaType,
               media_name: media_name,
               media_duration: media_duration ?? "",
@@ -534,7 +514,9 @@ const ChatListScreen = (props: any) => {
                 : senderContactName,
               sender_phoneNumber: sender_phoneNumber,
               actionName: isGroup
-                ? contactName == ""
+                ? actionId == user?._id
+                  ? "You"
+                  : contactName == ""
                   ? receiverPhoneNumber
                   : contactName
                 : "",
@@ -617,7 +599,7 @@ const ChatListScreen = (props: any) => {
   };
 
   const _renderItem = (item: any) => {
-    const { message_details, groupName, isGroup, groupImage } =
+    const { message_details, groupName, isGroup, groupImage, _id } =
       item?.item?.roomDetails || {};
     const {
       message,
@@ -648,10 +630,14 @@ const ChatListScreen = (props: any) => {
       ? ""
       : item?.item?.roomDetails?.participant_list[0]?.participant_details
           ?.phoneNumber;
-
+    const participantId =
+      item?.item?.roomDetails?.participant_list[0]?.participant_details?._id;
     return (
       <ChatListCard
         name={name}
+        userId={item?.item?.userId}
+        roomId={_id}
+        participantId={participantId}
         serverTime={serverTime}
         senderPhone={sender_phoneNumber}
         senderName={senderName}
@@ -666,16 +652,16 @@ const ChatListScreen = (props: any) => {
         groupName={groupName}
         isGroup={isGroup}
         onPress={() => {
-          item?.item?.roomDetails.isGroup
-            ? setIsBlocked(false)
-            : setIsBlocked(
-                item?.item?.roomDetails?.participant_list?.[0]?.isBlocked ||
-                  false
-              );
+          // item?.item?.roomDetails.isGroup
+          //   ? setIsBlocked(false)
+          //   : setIsBlocked(
+          //       item?.item?.roomDetails?.participant_list?.[0]?.isBlocked ||
+          //         false
+          //     );
           navigation.navigate(RouteNames.chatmessages, {
             chat_encryptedId: item?.item?.roomDetails?.chat_encryptedId,
             roomId: item?.item?._id,
-            userId: item?.item?.userId,
+            userId: user?._id,
             roomDetails: item?.item?.roomDetails,
             participantList: item?.item?.roomDetails?.participant_list,
             participantDetails: {
@@ -694,13 +680,44 @@ const ChatListScreen = (props: any) => {
     if (!searchValue) return chatRooms;
     const q = searchValue.toLowerCase();
     return chatRooms.filter((room) => {
+      // Search in group name for group chats
       if (room.roomDetails?.isGroup) {
-        return room.roomDetails.groupName?.toLowerCase().includes(q);
+        const groupName = room.roomDetails.groupName?.toLowerCase() || "";
+        if (groupName.includes(q)) return true;
+      } else {
+        // Search in participant name for individual chats
+        const name =
+          room.roomDetails?.participant_list?.[0]?.participant_details?.name ||
+          "";
+        if (name.toLowerCase().includes(q)) return true;
       }
-      const name =
-        room.roomDetails?.participant_list?.[0]?.participant_details?.name ||
-        "";
-      return name.toLowerCase().includes(q);
+      // Search in participant phone number
+      const phoneNumber =
+        room.roomDetails?.participant_list?.[0]?.participant_details
+          ?.phoneNumber || "";
+      if (phoneNumber.toLowerCase().includes(q)) return true;
+      // Search in message content
+      const message = room.roomDetails?.message_details?.message || "";
+      if (message) {
+        // Decrypt message if it's encrypted
+        const chatKey = MasterDecrypt(room?.roomDetails?.chat_encryptedId);
+        const decryptedMessage =
+          room.roomDetails?.message_details?.messageType === "left" ||
+          room.roomDetails?.message_details?.messageType === "added" ||
+          room.roomDetails?.message_details?.messageType === "removed"
+            ? message
+            : decrypt(message, chatKey);
+
+        if (
+          decryptedMessage &&
+          typeof decryptedMessage === "string" &&
+          decryptedMessage.toLowerCase().includes(q)
+        ) {
+          return true;
+        }
+      }
+
+      return false;
     });
   }, [chatRooms, searchValue, isNotificationReceived]);
   Logger.log("chatrooms", filteredRooms);

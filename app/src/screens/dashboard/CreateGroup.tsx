@@ -7,6 +7,7 @@ import {
   PermissionsAndroid,
   Alert,
   Linking,
+  AppState,
 } from "react-native";
 import React, { useContext, useRef } from "react";
 import {
@@ -17,7 +18,7 @@ import {
   AppText,
   AppView,
 } from "../../../res/components/commonComponents";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import Chatback from "../../../res/assets/svg/chatback.svg";
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
 import { apptheme } from "../../../res/Theme/theme";
@@ -52,7 +53,7 @@ import {
 } from "../../realm/chatRoomUtils";
 import { useQuery, useRealm } from "@realm/react";
 import { upsertMessage } from "../../realm/saveToRealm";
-import { getData } from "../../utils/storage";
+import { getData, saveData } from "../../utils/storage";
 
 interface BackendUser {
   _id: string;
@@ -68,15 +69,72 @@ const CreateGroup = ({ navigation, route }: any) => {
   Logger.log("route", route);
   const theme = useContext(ThemeContext);
   const roomId = route?.params?.groupId;
-  const { user } = useStore();
+  const { user, setHasContactsPermission } = useStore();
   const [contacts, setContacts] = useState<any>([]);
+  const [originalContacts, setOriginalContacts] = useState<any>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [searchText, setSearchText] = useState("");
   const realm = useRealm();
+  const appState = useRef(AppState.currentState);
 
   useEffect(() => {
     _getContactList();
   }, []);
 
+  // Listen for app state changes to detect when user returns from settings
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState: any) => {
+      if (
+        appState.current.match(/inactive|background/) &&
+        nextAppState === "active"
+      ) {
+        // App has come to the foreground, check if permission was granted
+        _checkPermissionAndUpdate();
+      }
+      appState.current = nextAppState;
+    };
+
+    const subscription = AppState.addEventListener(
+      "change",
+      handleAppStateChange
+    );
+    return () => subscription?.remove();
+  }, []);
+
+  // Refresh contacts when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      _checkPermissionAndUpdate();
+    }, [])
+  );
+
+  const _checkPermissionAndUpdate = async () => {
+    if (isAndroid) {
+      try {
+        const granted = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+        );
+        if (granted) {
+          setHasContactsPermission(true);
+          saveData("hasContactsPermission", JSON.stringify(true));
+          Logger.log("Permission granted, refreshing contacts...");
+          _getContactList();
+        } else {
+          setHasContactsPermission(false);
+          saveData("hasContactsPermission", JSON.stringify(false));
+          Logger.log("Permission still not granted");
+        }
+      } catch (error) {
+        Logger.log("Error checking permission:", error);
+      }
+    } else {
+      // For iOS, just refresh the contact list
+      _getContactList();
+    }
+  };
+
   const _getContactList = async () => {
+    setIsLoading(true);
     const url = route?.params?.fromGroup
       ? `${CONTACT_LIST}?groupId=${route?.params?.groupId}`
       : `${CONTACT_LIST}`;
@@ -94,6 +152,8 @@ const CreateGroup = ({ navigation, route }: any) => {
           )
             .then((ress) => {
               if (ress === PermissionsAndroid.RESULTS.GRANTED) {
+                setHasContactsPermission(true);
+                saveData("hasContactsPermission", JSON.stringify(true));
                 Contacts.getAll()
                   .then((allContacts) => {
                     const cleaned = allContacts.map((c) => {
@@ -146,10 +206,16 @@ const CreateGroup = ({ navigation, route }: any) => {
 
                     Logger.log(registeredContacts);
                     setContacts(registeredContacts);
+                    setOriginalContacts(registeredContacts);
+                    setIsLoading(false);
                   })
-
-                  .catch((e) => console.log(e));
+                  .catch((e) => {
+                    console.log(e);
+                    setIsLoading(false);
+                  });
               } else {
+                setHasContactsPermission(false);
+                setIsLoading(false);
                 Alert.alert(
                   "Permission Needed",
                   "Please enable contacts permission in Settings to continue.",
@@ -170,6 +236,8 @@ const CreateGroup = ({ navigation, route }: any) => {
 
             .catch((error) => {
               console.error("Permission error: ", error);
+              setHasContactsPermission(false);
+              setIsLoading(false);
               Alert.alert(
                 "Permission Needed",
                 "Please enable contacts permission in Settings to continue.",
@@ -237,9 +305,12 @@ const CreateGroup = ({ navigation, route }: any) => {
 
               Logger.log(registeredContacts);
               setContacts(registeredContacts);
+              setOriginalContacts(registeredContacts);
+              setIsLoading(false);
             })
             .catch((e) => {
               console.log(e);
+              setIsLoading(false);
               Alert.alert(
                 "Permission Needed",
                 "Please enable contacts permission in Settings to continue.",
@@ -263,6 +334,7 @@ const CreateGroup = ({ navigation, route }: any) => {
       }
     } catch (error) {
       Logger.log("error", error);
+      setIsLoading(false);
     }
   };
   const _selectContact = (item: any) => {
@@ -271,16 +343,25 @@ const CreateGroup = ({ navigation, route }: any) => {
       Utility.sharedInstance.showToast(item?.participants_exists_message);
       return;
     }
-    const updatedContacts = contacts.map((contact: any) => {
-      if (contact._id === item._id) {
-        return {
-          ...contact,
-          isSelected: !contact.isSelected,
-        };
-      }
-      return contact;
-    });
+
+    // Update both contacts and originalContacts to maintain selection state
+    const updateContactSelection = (contactList: any[]) => {
+      return contactList.map((contact: any) => {
+        if (contact._id === item._id) {
+          return {
+            ...contact,
+            isSelected: !contact.isSelected,
+          };
+        }
+        return contact;
+      });
+    };
+
+    const updatedContacts = updateContactSelection(contacts);
+    const updatedOriginalContacts = updateContactSelection(originalContacts);
+
     setContacts(updatedContacts);
+    setOriginalContacts(updatedOriginalContacts);
   };
   const _renderItem = ({ item }: any) => {
     const isBlocked = item.isBlocked;
@@ -334,7 +415,7 @@ const CreateGroup = ({ navigation, route }: any) => {
     Logger.log("UTC_NOW", serverTime);
     const params = {
       groupId: route?.params?.groupId,
-      participantIds: contacts
+      participantIds: originalContacts
         .filter((item: any) => item.isSelected)
         .map((item: any) => item._id),
     };
@@ -347,7 +428,7 @@ const CreateGroup = ({ navigation, route }: any) => {
       Logger.log("add participants response", res);
       if (res != undefined) {
         const chatRoom = getChatRoomById(realm, roomId);
-        contacts.forEach((element: any) => {
+        originalContacts.forEach((element: any) => {
           if (!element.isSelected) return;
           const localId = generateLocalId();
           const newMessage = {
@@ -387,11 +468,22 @@ const CreateGroup = ({ navigation, route }: any) => {
   const normalize = (s: string) => s?.replace(/\s+/g, "").toLowerCase(); // remove all spaces, lowercase
 
   const _searchContact = (text: string) => {
+    setSearchText(text);
     if (text == "") {
-      _getContactList();
+      // When search is cleared, show all original contacts
+      setContacts(originalContacts);
     } else {
-      const filteredContacts = contacts.filter((contact: any) => {
-        return normalize(contact?.name)?.includes(normalize(text));
+      // Filter from original contacts, not the current filtered contacts
+      const filteredContacts = originalContacts?.filter((contact: any) => {
+        const normalizedText = normalize(text);
+        const normalizedName = normalize(contact?.name);
+        const fullPhoneNumber = `${contact?.countryCode}${contact?.number}`;
+        const normalizedPhoneNumber = normalize(fullPhoneNumber);
+
+        return (
+          normalizedName?.includes(normalizedText) ||
+          normalizedPhoneNumber?.includes(normalizedText)
+        );
       });
       setContacts(filteredContacts);
     }
@@ -425,18 +517,28 @@ const CreateGroup = ({ navigation, route }: any) => {
       <AppView style={{ marginTop: 15 }}>
         <HomerSearchBar onChangeText={(text: string) => _searchContact(text)} />
       </AppView>
-      <AppList
-        data={contacts}
-        ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}
-        contentContainerStyle={{
-          marginTop: 20,
-          marginHorizontal: 15,
-          paddingBottom: 90,
-        }}
-        renderItem={_renderItem}
-      />
+      {isLoading ? (
+        <AppView
+          style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
+        >
+          <AppText style={{ ...apptheme.h16, color: theme.primaryBlack }}>
+            Loading contacts...
+          </AppText>
+        </AppView>
+      ) : (
+        <AppList
+          data={contacts}
+          ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}
+          contentContainerStyle={{
+            marginTop: 20,
+            marginHorizontal: 15,
+            paddingBottom: 90,
+          }}
+          renderItem={_renderItem}
+        />
+      )}
 
-      {contacts.filter((item: any) => item.isSelected).length > 0 && (
+      {originalContacts.filter((item: any) => item.isSelected).length > 0 && (
         <AppView style={styles.selectedContactsContainer}>
           {route?.params?.fromGroup ? (
             <AppButton
@@ -455,7 +557,7 @@ const CreateGroup = ({ navigation, route }: any) => {
               ]}
               onPress={() => {
                 navigation.navigate(RouteNames.newGroup, {
-                  selectedContacts: contacts.filter(
+                  selectedContacts: originalContacts.filter(
                     (item: any) => item.isSelected
                   ),
                 });
@@ -473,7 +575,7 @@ const CreateGroup = ({ navigation, route }: any) => {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.selectedContactsList}
             >
-              {contacts
+              {originalContacts
                 .filter((item: any) => item.isSelected)
                 .map((item: any) => (
                   <AppView key={item._id} style={styles.selectedContactItem}>

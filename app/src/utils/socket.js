@@ -7,7 +7,7 @@ const customParser = require("socket.io-msgpack-parser");
 
 let socket = null;
 
-export const initSocket = (
+export const initSocket = async (
   url,
 
   options = {
@@ -22,12 +22,13 @@ export const initSocket = (
     transports: ["websocket"],
     randomizationFactor: 0.5,
     parser: customParser,
+    forceNew: true,
   }
 ) => {
   Logger.log("Socket url", url);
 
   socket = io(url, options);
-  Logger.log("Socket initialized", socket);
+  Logger.log("Socket initialized", socket.id);
 
   return socket;
 };
@@ -42,7 +43,11 @@ export const getSocket = () => {
 
 export const disconnectSocket = () => {
   if (socket) {
+    socket.removeAllListeners();
     socket.disconnect();
+    if (socket.io?.engine) {
+      socket.io.engine.close();
+    }
     Logger.log("Socket disconnected");
     socket = null;
   }

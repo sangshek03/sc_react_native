@@ -27,6 +27,7 @@ interface ChatHeaderProps {
   roomDetails?: any;
   creaded_by?: string;
   isFeedChat?: boolean;
+  isTyping?: boolean;
   onPressBlock?: () => void;
 }
 
@@ -42,6 +43,7 @@ const ChatHeader = ({
   creaded_by,
   isFeedChat = false,
   onPressBlock,
+  isTyping = false,
 }: ChatHeaderProps) => {
   const theme = useContext(ThemeContext);
   const { user, isBlocked } = useStore();
@@ -71,6 +73,7 @@ const ChatHeader = ({
           </AppView>
         )}
         <TouchableOpacity
+          disabled={isFeedChat}
           style={styles.nameContainer}
           onPress={() => {
             if (isGroup) {
@@ -86,7 +89,10 @@ const ChatHeader = ({
             }
           }}
         >
-          <AppText style={{ ...apptheme.h15, color: theme.primaryBlack }}>
+          <AppText
+            numberOfLines={1}
+            style={{ ...apptheme.h15, color: theme.primaryBlack }}
+          >
             {name}
           </AppText>
           {isGroup ? (
@@ -105,7 +111,7 @@ const ChatHeader = ({
                 color: onlineStatus ? theme.color8A : "red",
               }}
             >
-              {onlineStatus ? "Online" : "Offline"}
+              {isTyping ? "Typing..." : onlineStatus ? "Online" : "Offline"}
             </AppText>
           )}
         </TouchableOpacity>

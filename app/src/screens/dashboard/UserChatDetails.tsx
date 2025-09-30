@@ -210,7 +210,11 @@ const UserChatDetails = ({ navigation, route }: any) => {
               paddingTop: contactName ? 0 : 16,
             }}
           >
-            {`${countryCode} ${phoneNumber}`}
+            {`${
+              phoneNumber.startsWith("+")
+                ? phoneNumber
+                : countryCode + `${phoneNumber}`
+            }`}
           </AppText>
         </AppView>
 

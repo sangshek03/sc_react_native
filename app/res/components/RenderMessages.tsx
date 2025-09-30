@@ -21,7 +21,7 @@ import Utility, {
 } from "../../src/utils/Utility";
 import { useRealm } from "@realm/react";
 import { markMessageDownloaded } from "../../src/realm/saveToRealm";
-import { clockIcon, downlaodIcon } from "../assets/Assets";
+import { clockIcon, downlaodIcon, notSendingIcon } from "../assets/Assets";
 import SingleTick from "../assets/svg/singletick.svg";
 import DoubleTick from "../assets/svg/doubletick.svg";
 import { ThemeContext } from "../Theme/ThemeContext";
@@ -213,13 +213,14 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
       : message
       ? decrypt(message?.message ?? item.message, chatKey)
       : "";
+
   const mediaPath = message?.isDownloaded
     ? `file://${chatMessage}`
     : `${ASSET_URL}${chatMessage}`;
-  Logger.log("mediaPath", item);
   const audioPath = message?.isDownloaded
     ? `file://${chatMessage}`
     : `${ASSET_URL}${chatMessage}`;
+
   const getAdjustedTime = (messageTime: number): Date => {
     messageTime = messageTime * 1000; // normalize to ms
 
@@ -261,10 +262,18 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
         </AppText>
       ) : null}
       {fileType === "image" ? (
-        <>
+        <AppView
+          style={{
+            ...styles.messageMediaContainer,
+            ...(senderId == user?._id
+              ? styles.sentMessage
+              : styles.receivedMessage),
+          }}
+        >
           {isGroup && (
             <AppText
               style={{
+                ...apptheme.h14_600,
                 ...(senderId == user?._id
                   ? { alignSelf: "flex-end" }
                   : { alignSelf: "flex-start" }),
@@ -283,7 +292,6 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             }}
           >
             <AppFastImage
-              //resizeMode="contain"
               source={
                 message.uploadStatus === "uploading"
                   ? { uri: chatMessage }
@@ -309,6 +317,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                 <ActivityIndicator size="large" color={theme.themeColor} />
               </AppView>
             )}
+
             {senderId != user?._id &&
               !message?.isDownloaded &&
               !downloadedMessages.has(message.localId || "") && (
@@ -361,9 +370,16 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                 />
               )}
           </TouchableOpacity>
-        </>
+        </AppView>
       ) : fileType === "video" ? (
-        <>
+        <AppView
+          style={{
+            ...styles.messageMediaContainer,
+            ...(senderId == user?._id
+              ? styles.sentMessage
+              : styles.receivedMessage),
+          }}
+        >
           {isGroup && (
             <AppText
               style={{
@@ -399,6 +415,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                 <ActivityIndicator size="large" color={theme.themeColor} />
               </AppView>
             )}
+
             {senderId != user?._id &&
             !message?.isDownloaded &&
             !downloadedMessages.has(message.localId || "") ? (
@@ -509,9 +526,16 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               </AppView>
             )}
           </TouchableOpacity>
-        </>
+        </AppView>
       ) : fileType === "document" ? (
-        <>
+        <AppView
+          style={{
+            ...styles.messageMediaContainer,
+            ...(senderId == user?._id
+              ? styles.sentMessage
+              : styles.receivedMessage),
+          }}
+        >
           {isGroup && (
             <AppText
               style={{
@@ -604,9 +628,16 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               </AppView>
             )}
           </AppView>
-        </>
+        </AppView>
       ) : fileType === "voice" ? (
-        <>
+        <AppView
+        // style={{
+        //   ...styles.messageMediaContainer,
+        //   ...(senderId == user?._id
+        //     ? styles.sentMessage
+        //     : styles.receivedMessage),
+        // }}
+        >
           {isGroup && (
             <AppText
               style={{
@@ -660,7 +691,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               storedDuration={message.media_duration}
             />
           </AppView>
-        </>
+        </AppView>
       ) : fileType === "text" ? (
         <>
           {isGroup && (
@@ -723,34 +754,47 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               hour12: true,
             })}
           </AppText>
-          {senderId === user?._id
-            ? (() => {
-                const seenDetails = message?.seen_details || [];
+          {message.uploadStatus === "not_sending" ? (
+            <TouchableOpacity
+              onPress={() => {
+                Utility.sharedInstance.showToast(
+                  "This file is larger than our 25 MB limit and can’t be sent. Try reducing its size."
+                );
+              }}
+            >
+              <AppIcon
+                source={notSendingIcon}
+                iconstyle={{ width: 14, height: 14, marginLeft: 5 }}
+              />
+            </TouchableOpacity>
+          ) : senderId === user?._id ? (
+            (() => {
+              const seenDetails = message?.seen_details || [];
 
-                if (seenDetails.length === 0) {
-                  return <SingleTick />;
-                }
+              if (seenDetails.length === 0) {
+                return <SingleTick />;
+              }
 
-                const statuses = seenDetails.map((s: any) => s.status);
+              const statuses = seenDetails.map((s: any) => s.status);
 
-                if (statuses.every((s: any) => s === "seen")) {
-                  return <DoubleTick />;
-                } else if (statuses.some((s: any) => s === "seen")) {
-                  return <Delivered />;
-                } else if (statuses.some((s: any) => s === "delivered")) {
-                  return <Delivered />;
-                } else if (statuses.some((s: any) => s === "pending")) {
-                  return (
-                    <AppIcon
-                      source={clockIcon}
-                      iconstyle={{ marginLeft: 5, width: 14, height: 14 }}
-                    />
-                  );
-                } else {
-                  return <SingleTick />;
-                }
-              })()
-            : null}
+              if (statuses.every((s: any) => s === "seen")) {
+                return <DoubleTick />;
+              } else if (statuses.some((s: any) => s === "seen")) {
+                return <Delivered />;
+              } else if (statuses.some((s: any) => s === "delivered")) {
+                return <Delivered />;
+              } else if (statuses.some((s: any) => s === "pending")) {
+                return (
+                  <AppIcon
+                    source={clockIcon}
+                    iconstyle={{ marginLeft: 5, width: 14, height: 14 }}
+                  />
+                );
+              } else {
+                return <SingleTick />;
+              }
+            })()
+          ) : null}
         </AppView>
       )}
     </AppView>
@@ -771,17 +815,26 @@ const styles = StyleSheet.create({
     maxWidth: "70%", // take up to ~70 % of the chat screen width
     maxHeight: 300,
     borderWidth: 1,
+
     borderColor: "#E9E4F3",
     borderRadius: 1,
     //alignItems: "center",
     //justifyContent: "center",
   },
+  messageMediaContainer: {
+    //maxWidth: "80%",
+    padding: 8,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   image: {
     //width: 200,
     //height: 300,
+    overflow: "hidden",
     width: "100%", // fill the container’s width
     aspectRatio: 1,
-    borderRadius: 1,
+    borderRadius: 10,
   },
   documentmediaContainer: {
     width: 174,

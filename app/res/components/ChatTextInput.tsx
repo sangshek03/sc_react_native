@@ -9,10 +9,17 @@ import {
   Dimensions,
   Alert,
   Linking,
+  AppState,
 } from "react-native";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { AppIcon, AppView, ImagePickerBottomSheet } from "./commonComponents";
-import { formatTime, isAndroid, Logger, phoneWidth } from "../Helper";
+import {
+  formatTime,
+  isAndroid,
+  Logger,
+  phoeHeight,
+  phoneWidth,
+} from "../Helper";
 import { TextInput } from "react-native";
 import { TouchableOpacity } from "react-native";
 import Paperclip from "../assets/svg/paperclip.svg";
@@ -23,10 +30,16 @@ import { ThemeContext } from "../Theme/ThemeContext";
 import ImageCropPicker from "react-native-image-crop-picker";
 import { BottomModalMethods } from "./BottomSheet";
 import MediaBottomSheet from "./MediaBottomSheet";
-import Utility from "../../src/utils/Utility";
+import Utility, { requestAllPermissions } from "../../src/utils/Utility";
 import { requestAudioPermission } from "../../src/utils/permissionHandler";
 import { startRecording, stopRecording } from "../../src/utils/audioUtils";
 import { Vibration } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAudioPlayer } from "./AudioPlayerProvider";
+
+//import {CallDetectorManager} from "@huddle01/react-native-call-detection";
+// @ts-ignore
+//import CallDetectorManager from "react-native-call-detection";
 
 const ChatTextInput = (props: any) => {
   const {
@@ -39,6 +52,7 @@ const ChatTextInput = (props: any) => {
     onPressAttachment,
     showAttachmentPicker,
     activeOpacity,
+    onChangeText,
   } = props;
   const [inputText, setInputText] = useState("");
   //const [showAttachmentPicker, setShowAttachmentPicker] = useState(false);
@@ -49,6 +63,7 @@ const ChatTextInput = (props: any) => {
   const [audioPath, setAudioPath] = useState("");
   const sheetRef = useRef<BottomModalMethods>(null);
   const [inputHeight, setInputHeight] = useState(44);
+  const { stop: stopAudioPlayer } = useAudioPlayer();
 
   // Swipe-to-cancel states
   const [isSwipeToCancel, setIsSwipeToCancel] = useState(false);
@@ -57,6 +72,7 @@ const ChatTextInput = (props: any) => {
   const scale = useRef(new Animated.Value(1)).current;
   const cancelOpacity = useRef(new Animated.Value(0)).current;
   const { width: screenWidth } = Dimensions.get("window");
+  const [recordingDisabled, setRecordingDisabled] = useState(false);
 
   // Touch tracking
   const touchStartX = useRef(0);
@@ -64,12 +80,37 @@ const ChatTextInput = (props: any) => {
   const isLongPressActive = useRef(false);
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
 
+  let callDetector: any = null;
+  // useEffect(() => {
+  //   // Start listening for call events
+  //   callDetector = new CallDetectorManager((event: any, number: any) => {
+  //     if (event === "Incoming" || event === "Offhook") {
+  //       // Call in progress → disable recording
+  //       setRecordingDisabled(true);
+  //       //Utility.sharedInstance.showToast("You cannot record while on a phone call.");
+  //     } else if (event === "Disconnected") {
+  //       // Call ended → enable recording again
+  //       setRecordingDisabled(false);
+  //     }
+  //   });
+  //   return () => {
+  //     // Clean up when leaving the screen
+  //     if (callDetector) {
+  //       callDetector.dispose();
+  //     }
+  //   };
+  // }, []);
+
   const sendMe = () => {
     sendMessage(inputText);
     setInputText("");
   };
 
   const handleCamera = async () => {
+    const permission = await requestAllPermissions();
+    if (!permission) {
+      return;
+    }
     try {
       const result = await ImageCropPicker.openCamera({
         mediaType: "photo",
@@ -116,66 +157,106 @@ const ChatTextInput = (props: any) => {
 
   const _stopRecording = async () => {
     if (isRecording) {
-      const res = await stopRecording();
-      Logger.log("resssss", res);
-      setIsRecording(false);
-      setRecordTime(0);
+      try {
+        const res = await stopRecording();
+        Logger.log("resssss", res);
+        setIsRecording(false);
+        setRecordTime(0);
 
-      if (!shouldCancelRecording) {
-        onStopRecording?.(audioPath, recordTime);
-      } else {
-        // Cancel recording - don't send the audio
+        if (!shouldCancelRecording) {
+          onStopRecording?.(audioPath, recordTime);
+        } else {
+          // Cancel recording - don't send the audio
+          setShouldCancelRecording(false);
+          setIsSwipeToCancel(false);
+        }
+
+        // Reset animations
+        Animated.parallel([
+          Animated.timing(translateX, {
+            toValue: 0,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+          Animated.timing(scale, {
+            toValue: 1,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+          Animated.timing(cancelOpacity, {
+            toValue: 0,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      } catch (error) {
+        // Handle recording stop errors gracefully
+        const errorMessage =
+          error instanceof Error ? error.message : String(error);
+        if (
+          !errorMessage.includes("Recorder not started") &&
+          !errorMessage.includes("path is unavailable") &&
+          !errorMessage.includes("Recorder not started or path is unavailable")
+        ) {
+          Logger.log("Error stopping recording:", error);
+        } else {
+          Logger.log("No active recording to stop - this is normal");
+        }
+        // Reset state even if stop failed
+        setIsRecording(false);
+        setRecordTime(0);
         setShouldCancelRecording(false);
         setIsSwipeToCancel(false);
       }
-
-      // Reset animations
-      Animated.parallel([
-        Animated.timing(translateX, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scale, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(cancelOpacity, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
     }
   };
 
   const _cancelRecording = async () => {
     if (isRecording) {
-      const res = await stopRecording();
-      setIsRecording(false);
-      setRecordTime(0);
-      setShouldCancelRecording(false);
-      setIsSwipeToCancel(false);
+      try {
+        const res = await stopRecording();
+        setIsRecording(false);
+        setRecordTime(0);
+        setShouldCancelRecording(false);
+        setIsSwipeToCancel(false);
 
-      // Reset animations
-      Animated.parallel([
-        Animated.timing(translateX, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scale, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(cancelOpacity, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
+        // Reset animations
+        Animated.parallel([
+          Animated.timing(translateX, {
+            toValue: 0,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+          Animated.timing(scale, {
+            toValue: 1,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+          Animated.timing(cancelOpacity, {
+            toValue: 0,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      } catch (error) {
+        // Handle recording stop errors gracefully
+        const errorMessage =
+          error instanceof Error ? error.message : String(error);
+        if (
+          !errorMessage.includes("Recorder not started") &&
+          !errorMessage.includes("path is unavailable") &&
+          !errorMessage.includes("Recorder not started or path is unavailable")
+        ) {
+          Logger.log("Error canceling recording:", error);
+        } else {
+          Logger.log("No active recording to cancel - this is normal");
+        }
+        // Reset state even if stop failed
+        setIsRecording(false);
+        setRecordTime(0);
+        setShouldCancelRecording(false);
+        setIsSwipeToCancel(false);
+      }
     }
   };
   const sdkVersion = Platform.Version;
@@ -184,6 +265,7 @@ const ChatTextInput = (props: any) => {
 
   // Touch handlers for swipe-to-cancel
   const handleTouchStart = async (event: any) => {
+    if (recordingDisabled) return;
     const { pageX, pageY } = event.nativeEvent;
     touchStartX.current = pageX;
     touchStartY.current = pageY;
@@ -317,8 +399,43 @@ const ChatTextInput = (props: any) => {
     return () => {
       keyboardDidShowListener.remove();
       keyboardDidHideListener.remove();
+      // Stop any ongoing recording when component unmounts
+      if (isRecording) {
+        _stopRecording();
+      }
     };
-  }, []);
+  }, [isRecording]);
+
+  // Stop recording and audio playback when app goes to background
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState: string) => {
+      if (nextAppState === "background" || nextAppState === "inactive") {
+        if (isRecording) {
+          _stopRecording();
+        }
+        // Also stop any ongoing audio playback
+        _stopAnyOngoingAudioPlayback();
+      }
+    };
+
+    const subscription = AppState.addEventListener(
+      "change",
+      handleAppStateChange
+    );
+    return () => subscription?.remove();
+  }, [isRecording]);
+
+  const _stopAnyOngoingAudioPlayback = async () => {
+    try {
+      // Use AudioPlayerProvider's stop function with reset=true to reset positions
+      await stopAudioPlayer(true);
+      Logger.log(
+        "Stopped any ongoing audio playback and reset UI state due to app state change"
+      );
+    } catch (error) {
+      Logger.log("Error stopping audio playback:", error);
+    }
+  };
 
   return (
     <>
@@ -328,7 +445,7 @@ const ChatTextInput = (props: any) => {
           // alignItems: "center",
           //alignSelf: "center",
 
-          marginBottom: bottomMargin,
+          marginBottom: useSafeAreaInsets().bottom + 120,
           justifyContent: "space-between",
           marginHorizontal: 16,
         }}
@@ -338,19 +455,25 @@ const ChatTextInput = (props: any) => {
             onPressIn={onFocus}
             caretHidden={isRecording}
             cursorColor={theme.themeColor}
-            placeholderTextColor={theme.color89}
+            placeholderTextColor={isRecording ? "red" : theme.color89}
             style={[
               styles.input,
-              { flex: 0.75, height: Math.min(inputHeight, 140) },
+              {
+                color: "#000",
+                flex: 0.75,
+                fontWeight: isRecording ? "bold" : "normal",
+                height: Math.min(inputHeight, 140),
+              },
             ]}
             placeholder={
-              isRecording
-                ? `Recording ${formatTime(recordTime)}`
-                : "Type something"
+              isRecording ? `Recording ${formatTime(recordTime)}` : "Message"
             }
             value={inputText}
             onFocus={onFocus}
-            onChangeText={setInputText}
+            onChangeText={(text) => {
+              setInputText(text);
+              onChangeText?.(text);
+            }}
             onSubmitEditing={sendMe}
             multiline
             numberOfLines={5}
@@ -399,10 +522,10 @@ const ChatTextInput = (props: any) => {
               {/* <View style={styles.cancelContainer}>
                 <DeleteIcon color={"#FFFF"} />
               </View> */}
-              <AppIcon
+              {/* <AppIcon
                 source={require("../../res/assets/png/bin.png")}
                 iconstyle={{ width: 40, height: 40 }}
-              />
+              /> */}
             </Animated.View>
 
             {/* Record Button with Touch Handlers */}
@@ -444,7 +567,10 @@ const ChatTextInput = (props: any) => {
                 right: 0,
               },
             ]}
-            onPress={sendMe}
+            onPress={() => {
+              sendMe();
+              setInputHeight(44);
+            }}
           >
             <Send width={26} height={26} />
           </TouchableOpacity>
@@ -498,7 +624,6 @@ const styles = StyleSheet.create({
     padding: 10,
     marginRight: 10,
     maxHeight: 100,
-    color: "#000",
   },
   attachmentButton: {
     marginRight: 10,

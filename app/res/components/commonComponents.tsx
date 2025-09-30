@@ -32,6 +32,8 @@ import {
   ImageBackground,
   StatusBar,
   Touchable,
+  Alert,
+  Linking,
 } from "react-native";
 
 import { Controller, Control } from "react-hook-form";
@@ -244,9 +246,16 @@ interface AppListProps {
   inverted?: boolean;
   extraData?: any;
   onEndReachedThreshold?: number;
+  onEndReached?: (() => void) | null;
+  onScroll?: (event: any) => void;
+  scrollEventThrottle?: number;
+  maxToRenderPerBatch?: number;
+  windowSize?: number;
+  removeClippedSubviews?: boolean;
   renderItem: ListRenderItem<any> | SectionListRenderItem<any>;
   sections?: readonly SectionListData<any, DefaultSectionT>[];
   ListFooterComponent?: React.ComponentType<any>;
+  ListHeaderComponent?: React.ComponentType<any>;
   numColumns?: number;
   ListEmptyComponent?: React.ComponentType<any>;
   initialScrollIndex?: number;
@@ -272,9 +281,16 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
       initialNumToRender,
       extraData,
       onEndReachedThreshold,
+      onEndReached,
+      onScroll,
+      scrollEventThrottle,
+      maxToRenderPerBatch,
+      windowSize,
+      removeClippedSubviews,
       sections,
       renderItem,
       ListFooterComponent,
+      ListHeaderComponent,
       numColumns,
       ListEmptyComponent,
       initialScrollIndex,
@@ -322,6 +338,12 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
     const flatListProps: FlatListProps<any> = {
       ...props,
       onEndReachedThreshold: onEndReachedThreshold || 0.2,
+      onEndReached,
+      onScroll,
+      scrollEventThrottle,
+      maxToRenderPerBatch,
+      windowSize,
+      removeClippedSubviews,
       data,
       inverted,
       scrollEnabled: bounces,
@@ -336,6 +358,7 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
       renderItem: renderItem as ListRenderItem<any>,
       ItemSeparatorComponent,
       ListFooterComponent,
+      ListHeaderComponent,
       numColumns,
       ListEmptyComponent,
       initialScrollIndex,
@@ -697,6 +720,17 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
     } catch (error) {
       Logger.log("error", error);
       // Handle cancellation or error
+      const message = error;
+      if (message?.toString().includes("User did not grant camera")) {
+        Alert.alert(
+          "Permission Needed",
+          "Please enable camera permission in Settings to continue.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Open Settings", onPress: () => Linking.openSettings() },
+          ]
+        );
+      }
     }
     onClose();
   };
@@ -711,6 +745,7 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
       });
       onImagePicked?.(result);
     } catch (error) {
+      Logger.log("error", error);
       // Handle cancellation or error
     }
     onClose();

@@ -6,6 +6,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   Alert,
+  InteractionManager,
 } from "react-native";
 import PdfPageImage from "react-native-pdf-page-image";
 import RNFS from "react-native-fs";
@@ -30,37 +31,104 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
   const extension = name?.split(".").pop();
   const [pageCount, setPageCount] = useState(0);
   const [size, setSize] = useState("");
+  const [isLoading, setIsLoading] = useState(false); // Start as false to show UI immediately
+  const [metadataLoaded, setMetadataLoaded] = useState(false);
   const isMountedRef = useRef(true);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Only load thumbnail, skip metadata loading initially
   useEffect(() => {
-    const generateThumbnail = async () => {
+    // Create new AbortController for this effect
+    abortControllerRef.current = new AbortController();
+    const signal = abortControllerRef.current.signal;
+
+    // Use InteractionManager to defer thumbnail generation
+    const handle = InteractionManager.runAfterInteractions(async () => {
+      // Check if component is still mounted before starting
+      if (!isMountedRef.current || signal.aborted) return;
+
+      // Only generate PDF thumbnail (lighter operation)
       if (isPdf) {
         try {
           const result = await PdfPageImage.generate(uri, 0);
-          // Only update state if component is still mounted
-          if (isMountedRef.current) {
+          // Only update state if component is still mounted and not aborted
+          if (isMountedRef.current && !signal.aborted) {
             setThumbnail(result.uri);
-            Logger.log("result", result);
           }
         } catch (err) {
-          console.error("PDF thumbnail error:", err);
+          if (!signal.aborted) {
+            console.error("PDF thumbnail error:", err);
+          }
         }
       }
-      const documentMeta = await getDocumentMeta(uri);
-      Logger.log("documentMeta", documentMeta);
-      // Only update state if component is still mounted
-      if (isMountedRef.current) {
-        setPageCount(documentMeta.pageCount);
-        setSize(documentMeta.size);
+    });
+
+    // Cleanup function
+    return () => {
+      handle.cancel();
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
       }
     };
-    generateThumbnail();
   }, [uri]);
+
+  // Auto-load metadata after a delay (only for PDFs)
+  useEffect(() => {
+    if (!isPdf || metadataLoaded || isLoading) return;
+
+    const timer = setTimeout(() => {
+      if (isMountedRef.current) {
+        loadMetadata();
+      }
+    }, 2000); // Load after 2 seconds
+
+    return () => clearTimeout(timer);
+  }, [isPdf, metadataLoaded, isLoading]);
+
+  // Separate effect for metadata loading - only when needed
+  const loadMetadata = () => {
+    if (metadataLoaded || isLoading) return;
+
+    setIsLoading(true);
+    abortControllerRef.current = new AbortController();
+    const signal = abortControllerRef.current.signal;
+
+    InteractionManager.runAfterInteractions(async () => {
+      if (!isMountedRef.current || signal.aborted) return;
+
+      try {
+        const documentMeta = await getDocumentMeta(uri);
+        Logger.log("documentMeta", documentMeta);
+
+        // Only update state if component is still mounted and not aborted
+        if (isMountedRef.current && !signal.aborted) {
+          setPageCount(documentMeta.pageCount);
+          setSize(documentMeta.size);
+          setIsLoading(false);
+          setMetadataLoaded(true);
+        }
+      } catch (err) {
+        if (!signal.aborted) {
+          console.error("Document processing error:", err);
+          if (isMountedRef.current) {
+            setIsLoading(false);
+          }
+        }
+      }
+    });
+  };
 
   // Cleanup function to prevent state updates on unmounted components
   useEffect(() => {
     return () => {
       isMountedRef.current = false;
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
     };
   }, []);
 
@@ -81,7 +149,17 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
   };
 
   return (
-    <TouchableOpacity onLongPress={onLongPress} onPress={() => viewDoc(uri)}>
+    <TouchableOpacity
+      style={{}}
+      onLongPress={onLongPress}
+      onPress={() => {
+        // Load metadata if not already loaded
+        if (!metadataLoaded && !isLoading) {
+          loadMetadata();
+        }
+        viewDoc(uri);
+      }}
+    >
       {isPdf && thumbnail ? (
         <Image source={{ uri: thumbnail }} style={styles.preview} />
       ) : (
@@ -116,7 +194,13 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
                 color: theme.color89,
               }}
             >
-              {extension === "pdf" ? `${pageCount} page` : ""}
+              {extension === "pdf"
+                ? isLoading
+                  ? "Loading..."
+                  : metadataLoaded
+                  ? `${pageCount} page`
+                  : "PDF"
+                : ""}
             </AppText>
             <AppText
               style={{
@@ -124,7 +208,13 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
                 color: theme.color89,
               }}
             >
-              {extension === "pdf" ? `${size} mb` : ""}
+              {extension === "pdf"
+                ? isLoading
+                  ? ""
+                  : metadataLoaded
+                  ? `${size} mb`
+                  : ""
+                : ""}
             </AppText>
             <AppText
               style={{
@@ -151,6 +241,7 @@ const styles = StyleSheet.create({
   preview: {
     width: 174,
     height: 80,
+    borderRadius: 10,
   },
   iconContainer: {
     //width: 120,

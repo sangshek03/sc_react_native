@@ -1,11 +1,19 @@
 import React, { useState, useEffect, useRef } from "react";
-import { View, Text, StatusBar, Alert, TouchableOpacity } from "react-native";
+import {
+  View,
+  Text,
+  StatusBar,
+  Alert,
+  TouchableOpacity,
+  AppState,
+} from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import AuthNavigator from "../res/navigation/authNavigator";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import Utility, {
   addQueryParamsToUrl,
   decrypt,
+  MasterDecrypt,
   requestContactsPermission,
 } from "./utils/Utility";
 import ParentNavigator from "../res/navigation/bottomTabNavigator";
@@ -42,6 +50,7 @@ import { Buffer } from "buffer";
 import BootSplash from "react-native-bootsplash";
 import messaging from "@react-native-firebase/messaging";
 import isAndroid from "../res/Helper";
+import NotificationService from "../res/services/NotificationService";
 
 global.Buffer = global.Buffer || Buffer;
 import { atob, btoa } from "react-native-quick-base64";
@@ -102,6 +111,10 @@ const App = () => {
     setInitialRouteName,
     hasContactsPermission,
     setHasContactsPermission,
+    isPickingMedia,
+    setIsPickingMedia,
+    isSocketInstanceChanged,
+    setIsSocketInstanceChanged,
   } = useStore();
   const [previewVisible, setPreviewVisible] = React.useState(false);
   const [previewImage, setPreviewImage] = useState(null);
@@ -111,18 +124,56 @@ const App = () => {
   const isConnected = useNetworkStatus();
   const socket = getSocket();
   const userId = user?._id;
+  const notificationService = NotificationService.getInstance();
+  const appState = useRef(AppState.currentState);
+
+  // useEffect(() => {
+  //   Logger.log("is calling again");
+  //   if (user?._id && NetworkManager.networkManagerInstance.token) {
+  //     _initializeSocket(user._id);
+  //   }
+  // }, [user?._id, NetworkManager.networkManagerInstance.token]);
+
   useEffect(() => {
-    Logger.log(
-      "decrypt test message",
-      decrypt(
-        "d42facf960f8a5532041bf32dea5aa28:c076603e09b43b38e9d1f8af54d4db60749bb23b4927238a4a353a543f11cf573658998cb566176f19164d76b1e65c4acafdbb4c89669bf409e8e50b9998a71517a701cfedc67c73898ffa970e223e27c1364df3cd61df42c416a24c4a155c95",
-        "SIREN_chat_roomMFQFDZ9J511758261"
-      )
-    );
+    getData("isPickingMedia").then(async (res) => {
+      Logger.log("isPickingMediaaaa", res);
+      if (res == "true") return;
+      if (!isForeground && socket) {
+        setIsSocketInstanceChanged(false);
+        Logger.log("App went to background - disconnecting socket");
+        socket?.off();
+        socket.io.opts.reconnection = false; // stop auto reconnect
+        disconnectSocket();
+      } else if (
+        isForeground &&
+        user?._id &&
+        NetworkManager.networkManagerInstance.token
+      ) {
+        Logger.log("App came to foreground - checking socket connection");
+
+        // Add a small delay to avoid rapid reconnection attempts
+
+        try {
+          const currentSocket = getSocket();
+          if (!currentSocket || !currentSocket.connected) {
+            Logger.log("Socket not connected - reinitializing");
+            await _initializeSocket(user._id);
+
+            Logger.log("Socket reconnected successfully on foreground");
+          } else {
+            Logger.log("Socket already connected on foreground");
+          }
+        } catch (error) {
+          Logger.log("Socket reconnection failed on foreground:", error);
+        }
+      }
+    });
+  }, [isForeground, NetworkManager.networkManagerInstance.token, isConnected]);
+  useEffect(() => {
     // Only delete Realm file in development or when needed
     // Commenting out to preserve chat rooms between app launches
     //Realm.deleteFile(realmConfig);
-    //testRealmChat();
+
     getData("isOnboardingCompleted").then((res) => {
       console.log("isOnboardingCompleted", res);
       setIsOnboardingCompleted(res);
@@ -143,17 +194,26 @@ const App = () => {
 
     getToken();
     notificationListner();
+    notificationService.initialize();
+
+    //Test notification after 3 seconds
+    // setInterval(() => {
+    //   console.log("Testing local notification...");
+    //   notificationService.testNotification();
+    // }, 9000);
+
     return () => {};
   }, []);
 
   useEffect(() => {
     if (NetworkManager.networkManagerInstance.token) {
-      const HEARTBEAT_INTERVAL = 20000; // 20 sec
+      const HEARTBEAT_INTERVAL = 10000; // 20 sec
       const sendHeartbeat = () => {
-        Logger.log("userId", userId);
-        Logger.log("sendHeartbeat");
-        if (socket.connect) {
-          socket.emit("heartbeat", { userId });
+        const currentSocket = getSocket();
+        if (currentSocket?.connected) {
+          Logger.log("userId", userId);
+          Logger.log("sendHeartbeat");
+          currentSocket.emit("heartbeat", { userId: userId });
         }
       };
       // send immediately + schedule
@@ -163,59 +223,260 @@ const App = () => {
     }
   }, [NetworkManager.networkManagerInstance.token]);
 
-  // useEffect(() => {
-  //   if(isForeground){
-  //     const userData = getData("userData");
-  //     _initializeSocket(userData?._id);
-  //   }
+  // Re-attach socket events when socket changes
+  useEffect(() => {
+    Logger.log("isSocketInstanceChanged", isSocketInstanceChanged);
+    const currentSocket = getSocket();
+    Logger.log("currentSocket", currentSocket);
 
-  // }, [isForeground]);
+    if (isSocketInstanceChanged && currentSocket && currentSocket.connected) {
+      Logger.log(
+        "Setting up App.js socket events for socket:",
+        currentSocket.id
+      );
 
-  // // Handle network status changes and socket reconnection
-  // useEffect(() => {
-  //   const handleNetworkChange = async () => {
-  //     if (
-  //       isConnected &&
-  //       user?._id &&
-  //       NetworkManager.networkManagerInstance.token
-  //     ) {
-  //       Logger.log("Network connected - attempting socket reconnection");
+      currentSocket.on("connect", async () => {
+        Logger.log("Socket connected successfully!", currentSocket.id);
+        const isLocalRoomData = await getData("localRoomData");
+        Logger.log("isLocalRoomData", isLocalRoomData);
+        if (isLocalRoomData?.roomId) {
+          setTimeout(() => {
+            const socket = getSocket(); // Get current socket at emit time
+            socket?.emit("join_room", isLocalRoomData);
+          }, 50);
+        }
+      });
 
-  //       // Add a small delay to avoid rapid reconnection attempts
-  //       setTimeout(async () => {
-  //         // Check if socket is disconnected or not connected
-  //         const currentSocket = getSocket();
-  //         if (!currentSocket || !currentSocket.connected) {
-  //           Logger.log(
-  //             "Socket disconnected - reinitializing socket connection"
-  //           );
-  //           try {
-  //             // Disconnect existing socket if any
-  //             disconnectSocket();
+      currentSocket.on("reconnect", (attemptNumber) => {
+        Logger.log("Socket reconnected after", attemptNumber, "attempts");
+      });
 
-  //             // Reinitialize socket connection
-  //             await _initializeSocket(user._id);
+      currentSocket.on("reconnect_failed", () => {
+        Logger.log("Socket reconnection failed - will retry on network change");
+      });
 
-  //             Logger.log("Socket reconnection successful");
-  //           } catch (error) {
-  //             Logger.log("Socket reconnection failed:", error);
-  //           }
-  //         } else {
-  //           Logger.log("Socket already connected");
-  //         }
-  //       }, 1000); // 1 second delay
-  //     } else if (!isConnected) {
-  //       Logger.log("Network disconnected");
-  //       // Optionally disconnect socket when network is offline to save resources
-  //       // disconnectSocket();
-  //     }
-  //   };
+      currentSocket.on("connect_error", (err) => {
+        Logger.log("Socket connection error:", err.message);
+      });
 
-  //   // Only handle network changes if user is logged in
-  //   if (user?._id && NetworkManager.networkManagerInstance.token) {
-  //     handleNetworkChange();
-  //   }
-  // }, [isConnected, user?._id, NetworkManager.networkManagerInstance.token]);
+      currentSocket.on("disconnect", (reason) => {
+        Logger.log("Socket disconnected. Reason:", reason);
+        if (
+          reason === "io server disconnect" ||
+          reason === "io client disconnect"
+        ) {
+          // Server disconnected or client disconnected - don't auto reconnect
+          Logger.log("Socket disconnected by server or client");
+        }
+      });
+
+      currentSocket.on("error", (err) => {
+        Logger.log("Socket error from server:", err);
+      });
+      currentSocket.on("missedMessages", (data) => {
+        Logger.log("missedMessages", data);
+        missedMessages(data, currentSocket);
+      });
+      const data = {
+        roomId: userId,
+      };
+      //socket.emit("join_global_room", data);
+      currentSocket.on("user_global_notification_for_seen_msg", (data) => {
+        try {
+          updateMessageStatus({
+            realm,
+            roomId: data?.roomId,
+            participantId: data?.seenBy,
+            newStatus: "seen",
+          });
+          // Bulk mark all messages in this room as seen for the joining user
+          // markAllSeenInRoomForUser(
+          //   realm,
+          //   String(data?.roomId),
+          //   String(data?.seenBy)
+          // );
+        } catch (e) {
+          Logger.log("bulk mark seen error", e);
+        }
+        Logger.log("user_global_notification_for_seen_msg", data);
+        _updateDBSeenMsg(data);
+      });
+
+      currentSocket.on("user_global_notification", async (data, ackData) => {
+        if (ackData) ackData({ status: "ok" });
+        if (data?.type == "profile_update") {
+          updateParticipantDetails(realm, data?._id, data?.details?.userId, {
+            image: data?.details?.image,
+          });
+        }
+        Logger.log("user_global_notification", data, ackData);
+        const skipTypes = ["text", "image", "video", "voice", "doc"];
+
+        if (skipTypes.includes(data?.messageType)) {
+          currentSocket?.emit("ack_global_messages", data);
+        }
+        try {
+          if (data?.isGroup) {
+            if (data?.messageType == "delete_msg") {
+              const ids = [data?.localId];
+              const messageId = [data?.message];
+              deleteMessagesFromRealm(realm, ids);
+              updateChatRoomAfterMessageDelete(realm, data?.roomId, messageId);
+            } else {
+              if (skipTypes.includes(data?.messageType)) return;
+
+              _handleGroupRoom(data);
+            }
+          } else {
+            if (data?.messageType == "delete_msg") {
+              Logger.log("delete_msg", data);
+              const ids = [data?.localId];
+              const messageId = [data?.message];
+              deleteMessagesFromRealm(realm, ids);
+              Logger.log("updaiting chatroom", data?.roomId, messageId);
+              updateChatRoomAfterMessageDelete(realm, data?.roomId, messageId);
+            }
+            if (data?.messageType == "left") {
+              //Logger.log("delete chatroom by admin", data?.roomId);
+              //deleteChatRoom(realm, data?.roomId);
+              //setIsNotificationReceived(true);
+            }
+            if (skipTypes.includes(data?.messageType)) {
+              _createRoom(data);
+            }
+          }
+        } catch (e) {
+          Logger.log("user_global_notification error", e);
+        }
+      });
+
+      currentSocket.on("ack_user_global_receiver", (data) => {
+        Logger.log("ack_user_global_receiver", data);
+
+        if (data?.isGroup) {
+          const {
+            roomId,
+            messageType,
+            message,
+            actionId,
+            localId,
+            toId,
+            sender_name,
+            userId,
+            send_timeStamp,
+            seen_details,
+            addedTo_name,
+          } = data;
+          const skipTypes = [
+            "added",
+            "removed",
+            "online",
+            "offline",
+            "profile_update",
+          ];
+          if (skipTypes.includes(data?.messageType)) return;
+          if (messageType == "left") {
+            const newMessage = {
+              localId: localId,
+              roomId: roomId,
+              sender_name: sender_name,
+              roomName: "",
+              senderId: toId,
+              message: message,
+              addedTo_name: addedTo_name,
+              messageType: messageType, // text,image,video,voice, doc, sticker
+              send_timeStamp: send_timeStamp, // In seconds
+              seen_details: [],
+            };
+            upsertMessage(realm, newMessage);
+            const chatRoom = getChatRoomById(realm, roomId);
+            const currentUnread =
+              chatRoom?.roomDetails?.message_details?.unRead_count || 0;
+            updateChatRoomMessage(realm, roomId, {
+              lastMessageTime: send_timeStamp,
+              senderId: toId,
+              message: message,
+              sender_phoneNumber: data?.sender_phoneNumber || "",
+              messageType: messageType,
+              unRead_count: currentUnread + 1,
+              senderName: sender_name || "",
+              actionName: addedTo_name,
+            });
+          }
+        }
+        const skipTypes = ["text", "image", "video", "voice", "doc"];
+
+        if (skipTypes.includes(data?.messageType)) {
+          _updateDBDeliveredMsg(data);
+
+          updateMessageStatus({
+            realm,
+            roomId: data?.roomId,
+            participantId: userId == data?.toId ? data?.userId : data?.toId,
+            newStatus: "delivered",
+            localId: data?.localId,
+          });
+        }
+        // markDeliveredByLocalId(
+        //   realm,
+        //   String(data?.localId),
+        //   String(data?.userId),
+        //   true
+        // );
+      });
+
+      // Reset the flag after setting up events
+      setIsSocketInstanceChanged(false);
+    }
+  }, [isSocketInstanceChanged, userId, realm]);
+
+  // Handle network status changes and socket reconnection
+  useEffect(() => {
+    const handleNetworkChange = async () => {
+      if (
+        isConnected &&
+        user?._id &&
+        NetworkManager.networkManagerInstance.token
+      ) {
+        Logger.log("Network connected - attempting socket reconnection");
+
+        // Add a small delay to avoid rapid reconnection attempts
+        setTimeout(async () => {
+          // Check if socket is disconnected or not connected
+          const currentSocket = getSocket();
+          if (!currentSocket || !currentSocket.connected) {
+            Logger.log(
+              "Socket disconnected - reinitializing socket connection"
+            );
+            try {
+              currentSocket?.off();
+              currentSocket.io.opts.reconnection = false; // stop auto reconnect
+              // Disconnect existing socket if any
+              disconnectSocket();
+
+              // Reinitialize socket connection
+              await _initializeSocket(user._id);
+
+              Logger.log("Socket reconnection successful");
+            } catch (error) {
+              Logger.log("Socket reconnection failed:", error);
+            }
+          } else {
+            Logger.log("Socket already connected");
+          }
+        }, 1000); // 1 second delay
+      } else if (!isConnected) {
+        Logger.log("Network disconnected");
+        // Optionally disconnect socket when network is offline to save resources
+        // disconnectSocket();
+      }
+    };
+
+    // Only handle network changes if user is logged in
+    if (user?._id && NetworkManager.networkManagerInstance.token) {
+      //handleNetworkChange();
+    }
+  }, [isConnected]);
 
   useEffect(() => {
     // Check every minute, regardless of foreground/background
@@ -277,252 +538,22 @@ const App = () => {
       // Ensure singleton socket exists
       Logger.log("Initializing socket for userId:", userId);
 
-      const socket = initSocket(`${SOCKET_URL}?userId=${userId}`);
-      socketRef.current = socket;
-
+      const socket = await initSocket(`${SOCKET_URL}?userId=${userId}`);
+      //socketRef.current = socket;
       socket.on("connect", async () => {
-        Logger.log("Socket connected successfully!");
+        Logger.log("Socket connected successfully!", socket.id);
+        // Set flag to trigger useEffect in App.js
+        setIsSocketInstanceChanged(true);
         const isLocalRoomData = await getData("localRoomData");
         Logger.log("isLocalRoomData", isLocalRoomData);
-        if (isLocalRoomData) {
-          socketRef.current?.emit("join_room", isLocalRoomData);
+        if (isLocalRoomData?.roomId) {
+          setTimeout(() => {
+            const socket = getSocket(); // Get current socket at emit time
+            socket?.emit("join_room", isLocalRoomData);
+          }, 50);
         }
       });
-
-      socket.on("reconnect", (attemptNumber) => {
-        Logger.log("Socket reconnected after", attemptNumber, "attempts");
-      });
-
-      socket.on("reconnect_failed", () => {
-        Logger.log("Socket reconnection failed - will retry on network change");
-      });
-
-      socket.on("connect_error", (err) => {
-        Logger.log("Socket connection error:", err.message);
-      });
-
-      socket.on("disconnect", (reason) => {
-        Logger.log("Socket disconnected. Reason:", reason);
-        if (
-          reason === "io server disconnect" ||
-          reason === "io client disconnect"
-        ) {
-          // Server disconnected or client disconnected - don't auto reconnect
-          Logger.log("Socket disconnected by server or client");
-        }
-      });
-
-      socket.on("error", (err) => {
-        Logger.log("Socket error from server:", err);
-      });
-      socket.on("missedMessages", (data) => {
-        Logger.log("missedMessages", data);
-        missedMessages(data);
-      });
-      const data = {
-        roomId: userId,
-      };
-      //socket.emit("join_global_room", data);
-      socket.on("user_global_notification_for_seen_msg", (data) => {
-        try {
-          updateMessageStatus({
-            realm,
-            roomId: data?.roomId,
-            participantId: data?.toId,
-            newStatus: "seen",
-          });
-          // Bulk mark all messages in this room as seen for the joining user
-          // markAllSeenInRoomForUser(
-          //   realm,
-          //   String(data?.roomId),
-          //   String(data?.seenBy)
-          // );
-        } catch (e) {
-          Logger.log("bulk mark seen error", e);
-        }
-        Logger.log("user_global_notification_for_seen_msg", data);
-        _updateDBSeenMsg(data);
-      });
-
-      socket.on("user_global_notification", async (data, ackData) => {
-        if (ackData) ackData({ status: "ok" });
-        if (data?.type == "profile_update") {
-          updateParticipantDetails(realm, data?._id, data?.details?.userId, {
-            image: data?.details?.image,
-          });
-        }
-        Logger.log("user_global_notification", data, ackData);
-        const skipTypes = ["online", "offline", "profile_update"];
-        const existingRoom = realm.objectForPrimaryKey(
-          "ChatRoom",
-          data?.roomId
-        );
-        Logger.log("existingRoom", existingRoom);
-        if (
-          existingRoom &&
-          data?.messageType == "online" &&
-          data?.messageType == "offline"
-        ) {
-          const roomDetails = existingRoom?.roomDetails;
-          const participants = (roomDetails?.participant_list || []).map(
-            (item) => ({
-              _id: item?.participant_details?._id,
-              isBlocked: item?.isBlocked,
-              participant_details: {
-                _id: item?.participant_details?._id,
-                name:
-                  roomDetails?.participant_list?.[0]?.participant_details
-                    ?.name ?? "",
-                countryCode: item?.participant_details?.countryCode,
-                phoneNumber: item?.participant_details?.phoneNumber,
-                onlineStatus: data?.messageType == "online" ? true : false,
-                isDelete: false,
-                image: item?.participant_details?.image || "",
-              },
-            })
-          );
-          try {
-            realm.write(() => {
-              roomDetails.isGroup;
-              roomDetails.groupName;
-              roomDetails.image;
-              roomDetails.chat_encryptedId;
-              roomDetails.participant_list = participants;
-              const md = roomDetails?.message_details || {};
-              if (md) {
-                roomDetails.message_details = {
-                  lastMessageTime: Number(
-                    roomDetails.message_details?.lastMessageTime ?? 0
-                  ),
-                  senderId: String(roomDetails.message_details?.senderId ?? ""),
-                  message: String(roomDetails.message_details?.message ?? ""),
-                  messageType: String(
-                    roomDetails.message_details?.messageType ?? "text"
-                  ),
-                  unRead_count: Number(
-                    roomDetails.message_details?.unRead_count ?? 0
-                  ),
-                  senderName: String(
-                    roomDetails.message_details?.senderName ?? ""
-                  ),
-                  actionName: String(
-                    roomDetails.message_details?.actionName ?? ""
-                  ),
-                };
-
-                existingRoom.lastMessageTime = Number(
-                  roomDetails.message_details.lastMessageTime || 0
-                );
-              }
-            });
-          } catch (e) {
-            Logger.log("update existing room error", e);
-          }
-        }
-
-        socket.emit("ack_global_messages", data);
-        try {
-          if (data?.isGroup) {
-            if (data?.messageType == "delete_msg") {
-              const ids = [data?.localId];
-              const messageId = [data?.message];
-              deleteMessagesFromRealm(realm, ids);
-              updateChatRoomAfterMessageDelete(realm, data?.roomId, messageId);
-            } else {
-              if (skipTypes.includes(data?.messageType)) return;
-
-              _handleGroupRoom(data);
-            }
-          } else {
-            if (data?.messageType == "delete_msg") {
-              const ids = [data?.localId];
-              const messageId = [data?.message];
-              deleteMessagesFromRealm(realm, ids);
-              updateChatRoomAfterMessageDelete(realm, data?.roomId, messageId);
-            }
-            if (data?.messageType == "left" && data?.leftBy_name == "admin") {
-              Logger.log("delete chatroom by admin", data?.roomId);
-              deleteChatRoom(realm, data?.roomId);
-              setIsNotificationReceived(true);
-            } else if (skipTypes.includes(data?.messageType)) return;
-
-            _createRoom(data);
-          }
-        } catch (e) {
-          Logger.log("user_global_notification error", e);
-        }
-      });
-
-      socket.on("ack_user_global_receiver", (data) => {
-        Logger.log("ack_user_global_receiver", data);
-
-        if (data?.isGroup) {
-          const {
-            roomId,
-            messageType,
-            message,
-            actionId,
-            localId,
-            toId,
-            sender_name,
-            userId,
-            send_timeStamp,
-            seen_details,
-            addedTo_name,
-          } = data;
-          const skipTypes = [
-            "added",
-            "removed",
-            "online",
-            "offline",
-            "profile_update",
-          ];
-          if (skipTypes.includes(data?.messageType)) return;
-          if (messageType == "left") {
-            const newMessage = {
-              localId: localId,
-              roomId: roomId,
-              sender_name: sender_name,
-              roomName: "",
-              senderId: toId,
-              message: message,
-              addedTo_name: addedTo_name,
-              messageType: messageType, // text,image,video,voice, doc, sticker
-              send_timeStamp: send_timeStamp, // In seconds
-              seen_details: [],
-            };
-            upsertMessage(realm, newMessage);
-            const chatRoom = getChatRoomById(realm, roomId);
-            const currentUnread =
-              chatRoom?.roomDetails?.message_details?.unRead_count || 0;
-            updateChatRoomMessage(realm, roomId, {
-              lastMessageTime: send_timeStamp,
-              senderId: toId,
-              message: message,
-              sender_phoneNumber: data?.sender_phoneNumber,
-              messageType: messageType,
-              unRead_count: currentUnread + 1,
-              senderName: sender_name || "",
-              actionName: addedTo_name,
-            });
-          }
-        }
-
-        data?.messageType == "delete_msg" ? null : _updateDBDeliveredMsg(data);
-        updateMessageStatus({
-          realm,
-          roomId: data?.roomId,
-          participantId: data?.userId,
-          newStatus: "delivered",
-          localId: data?.localId,
-        });
-        // markDeliveredByLocalId(
-        //   realm,
-        //   String(data?.localId),
-        //   String(data?.userId),
-        //   true
-        // );
-      });
+      // Setup socket events - these will always use the current socket instance
     } catch (e) {
       Logger.log("Global socket init error", e);
     }
@@ -572,7 +603,9 @@ const App = () => {
       ];
 
       if (checkMessageType.includes(messageType)) {
-        const contactName = await _getContactName(receiverPhoneNumber);
+        const contactName = await _getContactName(
+          receiverPhoneNumber ?? sender_phoneNumber
+        );
 
         const senderContactName = await _getSenderContactName(
           sender_phoneNumber ?? receiverPhoneNumber
@@ -586,11 +619,16 @@ const App = () => {
           senderId: senderId,
           message: message,
           messageType: messageType,
+
           isDownloaded: messageType == "text" ? true : false,
           sender_phoneNumber: "",
           addedTo_name:
-            localUserData?._id == actionId
-              ? "You"
+            messageType == "added"
+              ? localUserData?._id == actionId
+                ? "You"
+                : contactName == ""
+                ? receiverPhoneNumber
+                : contactName
               : contactName == ""
               ? receiverPhoneNumber
               : contactName,
@@ -610,6 +648,7 @@ const App = () => {
           senderId: senderId,
           message: message,
           sender_phoneNumber: "",
+
           messageType: messageType,
           unRead_count:
             messageType == "added" ||
@@ -637,14 +676,17 @@ const App = () => {
 
       if (messageType == "left") {
         Logger.log("group deleting room");
-        const existingRoom = realm.objectForPrimaryKey("ChatRoom", roomId);
-        const roomDetails = existingRoom.roomDetails;
-        setIsNotificationReceived(true);
+        const chatRoom = getChatRoomById(realm, roomId);
+        // const existingRoom = realm.objectForPrimaryKey("ChatRoom", roomId);
+        // Logger.log("existingRoom", existingRoom);
+        Logger.log("chatRoom", chatRoom);
+        const roomDetails = chatRoom?.roomDetails;
+        //setIsNotificationReceived(true);
         Logger.log("actionId", actionId);
         Logger.log("roomDetails?.created_by", roomDetails?.created_by);
         if (actionId == roomDetails?.created_by) {
           deleteChatRoom(realm, String(data?.roomId));
-          setIsNotificationReceived(true);
+          //setIsNotificationReceived(true);
         }
       }
     } catch (e) {
@@ -695,16 +737,6 @@ const App = () => {
         data?.userId,
         ""
       );
-      // const room = await createRoom({
-      //   realm,
-      //   receiverId,
-      //   roomId: roomId,
-      //   chat_encryptedId: "",
-      //   isGroup,
-      //   groupName: isGroup ? data?.groupName || "" : undefined,
-      //   groupImage: isGroup ? data?.image || "" : undefined,
-      //   participants,
-      // });
 
       Logger.log("room created:", room?._id);
     }
@@ -732,8 +764,10 @@ const App = () => {
     saveIncomingMessage(realm, data);
   };
 
-  const missedMessages = async (messages) => {
+  const missedMessages = async (messages, currentSocket) => {
+    const localUserData = await getData("userData");
     messages?.data?.forEach(async (item) => {
+      Logger.log("item.messageType", item.messageType);
       if (item.messageType == "delete_msg") {
         const ids = [];
         ids.push(item.localId);
@@ -766,37 +800,45 @@ const App = () => {
         media_name,
         media_duration,
         addedTo_name,
+        isForwarded,
+        actionId,
         receiverPhoneNumber,
       } = item;
-      const contactName = await _getContactName(receiverPhoneNumber);
+      const contactName = await _getContactName(
+        receiverPhoneNumber ?? sender_phoneNumber
+      );
       const senderContactName = await _getSenderContactName(sender_phoneNumber);
+
       const newMessage = {
         localId: localId,
         roomId: roomId,
-        roomName: localUserData?.name,
-        sender_name: isGroup
+        roomName: isGroup ? roomName : localUserData?.name,
+        isDownloaded: messageType == "text" ? true : false,
+        sender_name: !isGroup
           ? sender_name
           : senderContactName == ""
           ? sender_phoneNumber
           : senderContactName,
         senderId: senderId,
+        isForwarded: isForwarded || false,
         message: message,
         messageType: messageType, // text,image,video,voice, doc, sticker
         send_timeStamp: send_timeStamp, // In seconds
         seen_details: [],
         addedTo_name: isGroup
-          ? contactName == ""
+          ? actionId == localUserData?._id
+            ? "You"
+            : contactName == ""
             ? receiverPhoneNumber
             : contactName
           : "",
         sender_phoneNumber: sender_phoneNumber,
-        mediaType: mediaType,
-        media_name: media_name,
+        mediaType: mediaType ?? "",
+        media_name: media_name ?? "",
         media_duration: media_duration ?? "",
       };
-      const socket = getSocket();
-      Logger.log("socketttt", socket);
-      socket?.emit("ack_global_messages", item);
+
+      currentSocket?.emit("ack_global_messages", item);
 
       const existing = realm.objectForPrimaryKey("Message", String(localId));
       if (existing) return;
@@ -856,7 +898,7 @@ const App = () => {
           }
         }
       }
-
+      Logger.log("missedMessages newMessage", newMessage);
       upsertMessage(realm, newMessage);
 
       // Update chat room last message + unread count
@@ -981,7 +1023,7 @@ const App = () => {
           setUser(userData);
           setLoginToken(access_token);
           NetworkManager.networkManagerInstance.token = access_token;
-          _initializeSocket(userData?._id);
+          //_initializeSocket(userData?._id);
           setIsLoading(false);
         } else {
           setIsLoading(false);
@@ -1023,7 +1065,7 @@ const App = () => {
                 encryptionKey
               );
               NetworkManager.networkManagerInstance.token = res?.accessToken;
-              _initializeSocket(userData?._id);
+              //_initializeSocket(userData?._id);
             } else {
               regenerateAccessToken(userData?._id);
             }
@@ -1062,7 +1104,7 @@ const App = () => {
         NetworkManager.networkManagerInstance.token = res?.data?.accessToken;
         const userData = await getData("userData");
         setUser(userData);
-        _initializeSocket(userData?._id);
+        //_initializeSocket(userData?._id);
       } else {
         removeData(asyncStorageKey.access_token);
         removeData(asyncStorageKey.refresh_token);
@@ -1076,7 +1118,6 @@ const App = () => {
 
   const _saveNotificationMessage = async (message) => {
     Logger.log("_saveNotificationMessage", message);
-    //socket.emit("ack_global_messages", message?.data);
     const {
       isGroup,
       roomId,
@@ -1123,6 +1164,7 @@ const App = () => {
       messageType: messageType,
       send_timeStamp: Number(send_timeStamp),
       seen_details: [],
+      addedTo_name: "",
     };
     try {
       // Check if room exists locally, if not create it
@@ -1200,6 +1242,33 @@ const App = () => {
         //markDeliveredByLocalId(realm, String(localId), String(sendBy), true);
       }
 
+      // Show local notification with sender name as title (only when app is in background)
+      if (sender_phoneNumber) {
+        // Create message preview based on message type
+        const chatKeyId = MasterDecrypt(chatkeyId);
+        let messagePreview = decrypt(encrypted_message, chatKeyId);
+        if (messageType === "image") {
+          messagePreview = "📷 Photo";
+        } else if (messageType === "video") {
+          messagePreview = "🎥 Video";
+        } else if (messageType === "voice") {
+          messagePreview = "🎵 Audio";
+        } else if (messageType === "doc") {
+          messagePreview = "📄 Document";
+        }
+
+        await notificationService.showNotificationWithSenderName(
+          sender_phoneNumber,
+          messagePreview,
+          message?.data,
+          isGroup === "true",
+          roomName
+        );
+        console.log("showNotificationWithSenderName completed");
+      } else {
+        console.log("No sender_phoneNumber provided, skipping notification");
+      }
+
       if (isGroup == "true") {
         setIsGroupNotificationReceived(true);
       } else {
@@ -1239,17 +1308,36 @@ const App = () => {
       });
     messaging().onMessage(async (message) => {
       Logger.log("message", message);
+
       if (message?.data?.roomId) {
         _saveNotificationMessage(message);
       }
+      // Prevent Firebase notification from showing by not returning anything
+      // This suppresses the default notification display
     });
     //setMessagingUnsubscribe(unsubscribe);
+    // Background message handler for when app is in background (not killed)
     messaging().setBackgroundMessageHandler(async (remoteMessage) => {
+      Logger.log(
+        "Background message received (app in background):",
+        remoteMessage
+      );
+
       if (remoteMessage?.data?.roomId) {
-        _saveNotificationMessage(remoteMessage);
+        try {
+          // Save the message to Realm
+          await _saveNotificationMessage(remoteMessage);
+
+          Logger.log("Background message processed successfully");
+        } catch (error) {
+          Logger.log("Error processing background message:", error);
+        }
+      } else {
+        Logger.log("No roomId in message data, skipping processing");
       }
-      Logger.log("Message handled in the background!===>", remoteMessage);
-      //_navigationOnTap(remoteMessage);
+
+      // Return a promise to indicate the message was processed
+      return Promise.resolve();
     });
   };
 

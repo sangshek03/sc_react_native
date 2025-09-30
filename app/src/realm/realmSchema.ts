@@ -89,6 +89,7 @@ export class MessageDetails extends Realm.Object {
 export class RoomDetails extends Realm.Object {
   _id!: string;
   chat_encryptedId!: string;
+  created_by!: string;
   groupName!: string;
   isGroup!: boolean;
   image!: string;
@@ -102,6 +103,7 @@ export class RoomDetails extends Realm.Object {
     properties: {
       _id: "string",
       chat_encryptedId: "string",
+      created_by: "string",
       groupName: "string",
       isGroup: "bool",
       image: "string",

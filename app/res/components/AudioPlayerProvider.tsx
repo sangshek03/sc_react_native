@@ -17,6 +17,7 @@ type AudioPlayerContextType = {
   play: (id: string, path: string) => Promise<void>;
   pause: (id: string) => Promise<void>;
   stop: (reset?: boolean) => Promise<void>;
+  seek: (id: string, position: number) => Promise<void>;
   isPaused: boolean;
 };
 
@@ -158,6 +159,20 @@ export const AudioPlayerProvider = ({
     [currentId]
   );
 
+  const seek = useCallback(
+    async (id: string, position: number) => {
+      if (currentId !== id) return;
+
+      try {
+        await AudioRecorderPlayer.seekToPlayer(position);
+        setPositions((prev) => ({ ...prev, [id]: position }));
+      } catch (err) {
+        console.log("seek error", err);
+      }
+    },
+    [currentId]
+  );
+
   return (
     <AudioPlayerContext.Provider
       value={{
@@ -169,6 +184,7 @@ export const AudioPlayerProvider = ({
         play,
         pause,
         stop,
+        seek,
       }}
     >
       {children}

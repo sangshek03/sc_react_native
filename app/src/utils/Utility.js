@@ -252,6 +252,7 @@ export default class Utility {
     const sdkVersion = parseInt(Platform.Version);
     if (isAndroid) {
       const isPermissionGranted = await requestAllPermissions();
+      Logger.log("isPermissionGranted", isPermissionGranted);
       if (!isPermissionGranted) {
         return;
       }
@@ -263,19 +264,31 @@ export default class Utility {
           ? `${RNFS.ExternalDirectoryPath}/HiSiren`
           : `${RNFS.ExternalStorageDirectoryPath}/HiSiren`,
     });
-    const subDir = `${baseDir}/${messageType.toLowerCase()}s`; // images, videos...
+    const subDir = `${baseDir}/${"HiSiren " + messageType.toLowerCase()}s`; // images, videos...
     Logger.log("subDir", subDir);
     try {
       // make sure folders exist
       await RNFS.mkdir(subDir);
 
       const destPath = `${subDir}/${fileName}`;
+      Logger.log("destPath", destPath);
+      Logger.log("Copying file from:", localUri, "to:", destPath);
+
       //const data = await RNFetchBlob.fs.readFile(localUri, "base64");
       //await RNFS.writeFile(destPath, data, "base64");
       await RNFS.copyFile(localUri, destPath);
+      Logger.log("File copied successfully to:", destPath);
       return destPath; // <- store this in Realm
     } catch (error) {
-      Logger.log("Error in saveToHiSiren:", error);
+      Logger.log("Error in saveToHiSiren:", {
+        error: error.message || error,
+        stack: error.stack,
+        localUri,
+        destPath: `${subDir}/${fileName}`,
+        fileName,
+        messageType,
+      });
+      throw error; // Re-throw the error so it can be caught by the caller
     }
   };
 
@@ -340,7 +353,7 @@ export default class Utility {
 
 const { AllFilesPermission } = NativeModules;
 
-const requestAllPermissions = async () => {
+export const requestAllPermissions = async () => {
   try {
     const sdkVersion = Platform.Version;
 
@@ -793,8 +806,7 @@ export function encrypt(text, key) {
     return text;
   }
 }
-const testmessage =
-  "99d204ba60befac0e46bcd22144f76cd:3bc85a347fc49c162c7861c72f90db795c81e2b951b391828a9d9c06cefbb9bc66597a29b68f8f6390d59d66f57604388522749763f701b199a928ab6d56d0f8180a244736c24773b0d3e81c2179e0a41c2f6c05e84362ce4ef9e5dcce4aef84a1be6bb4333869dfe7f24fcf6c73815f";
+
 export function decrypt(encryptedText, key) {
   const [ivHex, encrypted] = encryptedText.split(":");
   const ivBuffer = Buffer.from(ivHex, "hex");

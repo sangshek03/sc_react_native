@@ -1,5 +1,6 @@
 import {
   Alert,
+  AppState,
   Linking,
   PermissionsAndroid,
   ScrollView,
@@ -23,6 +24,7 @@ import {
   getBestNumber,
   isAndroid,
   Logger,
+  phoneWidth,
   splitNumber,
 } from "../../../res/Helper";
 import useStore from "../../zustand/store";
@@ -30,7 +32,12 @@ import ChatListCard from "../../../res/components/ChatListCard";
 import { RouteNames } from "../../../res/navigation/routenames";
 import SelectContact from "../../../res/assets/svg/selectcontact.svg";
 import { getSocket, initSocket } from "../../utils/socket";
-import { CREATE_ROOM, SOCKET_URL, UTC_NOW } from "../../../res/Network/URL";
+import {
+  ASSET_URL,
+  CREATE_ROOM,
+  SOCKET_URL,
+  UTC_NOW,
+} from "../../../res/Network/URL";
 import { saveData } from "../../utils/storage";
 import { Socket } from "socket.io-client";
 import NetworkManager from "../../../res/Network/NetworkManager";
@@ -47,6 +54,8 @@ import { apptheme } from "../../../res/Theme/theme";
 import ContactIcon from "../../../res/assets/svg/contactpic.svg";
 import { useChatRooms } from "../../hooks/useChatRooms";
 import { duration } from "moment";
+import HomerSearchBar from "../../../res/components/HomerSearchBar";
+import { useFocusEffect } from "@react-navigation/native";
 
 interface BackendUser {
   _id: string;
@@ -65,7 +74,8 @@ const ForwardMessage = ({ navigation, route }: any) => {
   const socketRef = useRef<Socket | null>(null);
   const [selectedContacts, setSelectedContacts] = useState<any[]>([]);
   const [selectedOtherContacts, setSelectedOtherContacts] = useState<any[]>([]);
-
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const appState = useRef(AppState.currentState);
   const realm = useRealm();
   const isConnected = useNetworkStatus();
   const { uploadChatMedia, uploadedUrl, upload_Url } = useChatUpload();
@@ -80,6 +90,58 @@ const ForwardMessage = ({ navigation, route }: any) => {
     _socketConnect();
     _getContactList();
   }, []);
+
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState: any) => {
+      if (
+        appState.current.match(/inactive|background/) &&
+        nextAppState === "active"
+      ) {
+        // App has come to the foreground, check if permission was granted
+        _checkPermissionAndUpdate();
+      }
+      appState.current = nextAppState;
+    };
+
+    const subscription = AppState.addEventListener(
+      "change",
+      handleAppStateChange
+    );
+    return () => subscription?.remove();
+  }, []);
+
+  // Refresh contacts when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      _checkPermissionAndUpdate();
+    }, [])
+  );
+
+  const _checkPermissionAndUpdate = async () => {
+    if (isAndroid) {
+      try {
+        const granted = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+        );
+        if (granted) {
+          setHasContactsPermission(true);
+          saveData("hasContactsPermission", JSON.stringify(true));
+          Logger.log("Permission granted, refreshing contacts...");
+          _getContactList();
+        } else {
+          setHasContactsPermission(false);
+          saveData("hasContactsPermission", JSON.stringify(false));
+          Logger.log("Permission still not granted");
+        }
+      } catch (error) {
+        Logger.log("Error checking permission:", error);
+      }
+    } else {
+      // For iOS, just refresh the contact list
+      _getContactList();
+    }
+  };
+
   const _getContactList = async () => {
     const url = `${CONTACT_LIST}`;
     try {
@@ -94,6 +156,7 @@ const ForwardMessage = ({ navigation, route }: any) => {
           .then((ress) => {
             if (ress === PermissionsAndroid.RESULTS.GRANTED) {
               setHasContactsPermission(true);
+              saveData("hasContactsPermission", JSON.stringify(true));
               if (isAndroid) {
                 Contacts.getAll()
                   .then((allContacts) => {
@@ -260,7 +323,7 @@ const ForwardMessage = ({ navigation, route }: any) => {
     const socket = await getSocket(); //initSocket(`${SOCKET_URL}?userId=${userId}`);
     Logger.log("sssss", socket);
     if (socket == null || socket?.connected == false) {
-      const socket = initSocket(`${SOCKET_URL}?userId=${user._id}`);
+      const socket = await initSocket(`${SOCKET_URL}?userId=${user._id}`);
       socket.on("connect", () => {
         Logger.log("Socket connected!");
         socketRef.current = socket;
@@ -296,6 +359,56 @@ const ForwardMessage = ({ navigation, route }: any) => {
         return [...prev, item];
       }
     });
+  };
+
+  // Use useMemo to create filtered data that only updates when searchQuery changes
+  const filteredChatRooms = useMemo(() => {
+    if (!searchQuery.trim()) {
+      return Array.from(chatRooms);
+    }
+
+    const lowerQuery = searchQuery.toLowerCase();
+    return Array.from(chatRooms).filter((room: any) => {
+      const { groupName, isGroup } = room?.roomDetails || {};
+      const participantName =
+        room?.roomDetails?.participant_list?.[0]?.participant_details?.name ||
+        "";
+      const participantPhoneNumber =
+        room?.roomDetails?.participant_list?.[0]?.participant_details
+          ?.phoneNumber || "";
+      const searchName = isGroup ? groupName : participantName;
+      const searchPhoneNumber = isGroup ? "" : participantPhoneNumber;
+
+      return (
+        searchName?.toLowerCase().includes(lowerQuery) ||
+        searchPhoneNumber?.toLowerCase().includes(lowerQuery)
+      );
+    });
+  }, [chatRooms, searchQuery]);
+
+  const filteredContacts = useMemo(() => {
+    if (!searchQuery.trim()) {
+      return contacts;
+    }
+
+    const lowerQuery = searchQuery.toLowerCase();
+    return contacts.filter((contact: any) => {
+      const contactName = contact?.name || "";
+      const sirenName = contact?.sirenName || "";
+      const fullPhoneNumber = `${contact?.countryCode || ""}${
+        contact?.number || ""
+      }`;
+
+      return (
+        contactName.toLowerCase().includes(lowerQuery) ||
+        sirenName.toLowerCase().includes(lowerQuery) ||
+        fullPhoneNumber.toLowerCase().includes(lowerQuery)
+      );
+    });
+  }, [contacts, searchQuery]);
+
+  const _handleSearch = (query: string) => {
+    setSearchQuery(query);
   };
 
   const _send = async () => {
@@ -513,7 +626,9 @@ const ForwardMessage = ({ navigation, route }: any) => {
               isForwarded: true,
               isDownloaded: true,
               media_duration: "",
-              sender_phoneNumber: user?.countryCode + user?.phoneNumber || "",
+              sender_phoneNumber: isGroup
+                ? user?.countryCode + user?.phoneNumber || ""
+                : msg?.sender_phoneNumber || "",
               receiverPhoneNumber: user?.countryCode + user?.phoneNumber || "",
               roomName: isGroup ? groupName : user?.name || "",
               senderId: user?._id,
@@ -529,7 +644,9 @@ const ForwardMessage = ({ navigation, route }: any) => {
             try {
               upsertMessage(realm, newMessage);
               updateChatRoomMessage(realm, roomId, {
-                sender_phoneNumber: msg?.sender_phoneNumber || "",
+                sender_phoneNumber: isGroup
+                  ? user?.countryCode + user?.phoneNumber || ""
+                  : msg?.sender_phoneNumber || "",
                 lastMessageTime: serverTime,
                 senderId: user?._id,
                 message: encryptedForRecipient,
@@ -669,8 +786,12 @@ const ForwardMessage = ({ navigation, route }: any) => {
 
     const localMessage = {
       localId: tempId,
-      sender_phoneNumber: msg?.sender_phoneNumber,
-      receiverPhoneNumber: msg?.sender_phoneNumber,
+      sender_phoneNumber: isGroup
+        ? user?.countryCode + user?.phoneNumber || ""
+        : msg?.sender_phoneNumber || "",
+      receiverPhoneNumber: isGroup
+        ? user?.countryCode + user?.phoneNumber || ""
+        : msg?.sender_phoneNumber || "",
       roomId: roomId,
       mediaType: msg?.mediaType,
       message: encryptedForRecipient, // local path
@@ -737,7 +858,6 @@ const ForwardMessage = ({ navigation, route }: any) => {
       const SocketMessage = {
         ...localMessage,
         chatkeyId: contact.roomDetails?.chat_encryptedId,
-        sender_phoneNumber: user?.countryCode + user?.phoneNumber || "",
         message: encryptedMessage,
         uploadStatus: "done",
         isDownloaded: false,
@@ -966,9 +1086,7 @@ const ForwardMessage = ({ navigation, route }: any) => {
       const SocketMessage = {
         ...item,
         chatkeyId: contact.roomDetails?.chat_encryptedId,
-        sender_phoneNumber: isGroup
-          ? ""
-          : user?.countryCode + user?.phoneNumber || "",
+        sender_phoneNumber: user?.countryCode + user?.phoneNumber || "",
         message: encryptedMessage,
         uploadStatus: "done",
         isDownloaded: false,
@@ -1034,7 +1152,7 @@ const ForwardMessage = ({ navigation, route }: any) => {
         ...finalMessage,
         lastMessageTime: serverTime,
         unRead_count: 0,
-        sender_phoneNumber: isGroup ? "" : msg?.sender_phoneNumber || "",
+        sender_phoneNumber: msg?.sender_phoneNumber || "",
         senderName: user?.name || "",
         actionName: "",
       };
@@ -1053,10 +1171,7 @@ const ForwardMessage = ({ navigation, route }: any) => {
   };
 
   const _renderItem = (item: any) => {
-    const { message_details, groupName, isGroup, groupImage } =
-      item?.item?.roomDetails || {};
-    const { messageType, unRead_count, senderId, actionName, senderName } =
-      message_details || {};
+    const { groupName, isGroup } = item?.item?.roomDetails || {};
 
     const image = isGroup
       ? item?.item?.roomDetails?.image
@@ -1067,32 +1182,41 @@ const ForwardMessage = ({ navigation, route }: any) => {
       item?.item?.roomDetails?.participant_list[0]?.participant_details || {};
     const isSelected = selectedContacts.some((c) => c._id === item?.item?._id);
 
-    return (
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        {isBlocked ? null : (
-          <ChatListCard
-            name={name}
-            senderPhone={
-              item?.item?.roomDetails?.participant_list[0]?.participant_details
-                ?.phoneNumber
-            }
-            senderName={senderName}
-            actionName={actionName}
-            groupImage={groupImage}
-            lastMessage={""}
-            isForwarded={true}
-            imageUrl={image}
-            senderId={senderId}
-            time={0}
-            messageType={messageType}
-            unreadCount={unRead_count}
-            groupName={groupName}
-            isGroup={isGroup}
-            onPress={() => {
-              _toggleSelectContact(item);
+    return isBlocked ? null : (
+      <TouchableOpacity
+        onPress={() => {
+          _toggleSelectContact(item);
+        }}
+        style={styles.contactItem}
+      >
+        {image ? (
+          <AppIcon
+            source={{
+              uri: `${ASSET_URL}${image}`,
+            }}
+            iconstyle={{
+              width: 46,
+              height: 46,
+              borderRadius: 100,
+              marginRight: 10,
             }}
           />
+        ) : (
+          <AppView style={styles.circle}>
+            <ContactIcon />
+          </AppView>
         )}
+
+        <AppText
+          numberOfLines={1}
+          style={{
+            ...apptheme.h18,
+            maxWidth: phoneWidth - 140,
+            color: theme.primaryBlack,
+          }}
+        >
+          {isGroup ? groupName : name}
+        </AppText>
         <TouchableOpacity
           style={{ position: "absolute", right: 20 }}
           onPress={() => {
@@ -1113,7 +1237,7 @@ const ForwardMessage = ({ navigation, route }: any) => {
             />
           )}
         </TouchableOpacity>
-      </View>
+      </TouchableOpacity>
     );
   };
   const _renderContactItem = ({ item }: any) => {
@@ -1169,15 +1293,26 @@ const ForwardMessage = ({ navigation, route }: any) => {
     );
   };
 
-  const filteredRooms = useMemo(() => {}, [chatRooms]);
+  const debouncedSearch = useRef(
+    Utility.debounce((text: string) => {
+      _handleSearch(text);
+    }, 350)
+  ).current;
 
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
       <AuthHeader title={"Forward to"} children={<></>} />
+      <HomerSearchBar
+        //value={searchQuery}
+        onChangeText={(text: string) => {
+          Logger.log("text", text);
+          debouncedSearch(text);
+        }}
+      />
       <ScrollView>
         <AppView>
           <AppList
-            data={Array.from(chatRooms)}
+            data={filteredChatRooms}
             contentContainerStyle={{
               marginHorizontal: 20,
               paddingTop: 10,
@@ -1190,7 +1325,7 @@ const ForwardMessage = ({ navigation, route }: any) => {
           {"Other contacts"}
         </AppText>
         <AppList
-          data={contacts}
+          data={filteredContacts}
           contentContainerStyle={{
             marginHorizontal: 20,
           }}

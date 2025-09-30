@@ -346,6 +346,7 @@ const GroupDetails = ({ navigation, route }: any) => {
               color: theme.primaryBlack,
               alignSelf: "center",
               paddingTop: 10,
+              textAlign: "center",
             }}
           >
             {groupDetails?.groupName}

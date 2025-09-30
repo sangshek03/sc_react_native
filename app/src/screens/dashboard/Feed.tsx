@@ -65,13 +65,41 @@ const Feed = ({ navigation }: any) => {
             }}
           />
         </TouchableOpacity>
+        <AppView style={{ flex: 1 }}>
+          <AppText
+            style={{
+              ...apptheme.h15,
+              marginLeft: 15,
+            }}
+          >
+            {item.name}
+          </AppText>
+          <AppText
+            numberOfLines={1}
+            style={{
+              ...apptheme.h14,
+              marginLeft: 15,
+              maxWidth: phoneWidth - 150,
+              color: "#555",
+            }}
+          >
+            {item.messageList[item.messageList.length - 1].message}
+          </AppText>
+        </AppView>
         <AppText
           style={{
-            ...apptheme.h15,
-            marginLeft: 15,
+            ...apptheme.h12_400,
+
+            color: "#888",
           }}
         >
-          {item.name}
+          {new Date(
+            item.messageList[item.messageList.length - 1].timestamp
+          ).toLocaleString(undefined, {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          })}
         </AppText>
       </TouchableOpacity>
     );
@@ -82,7 +110,7 @@ const Feed = ({ navigation }: any) => {
       <AppList
         data={feedList}
         renderItem={_renderItem}
-        contentContainerStyle={{ marginVertical: 20 }}
+        contentContainerStyle={{ marginVertical: 10 }}
         ItemSeparatorComponent={() => (
           <AppView
             style={{

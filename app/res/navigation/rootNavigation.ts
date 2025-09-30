@@ -59,19 +59,18 @@ export const _navigationOnTap = (remoteMessage: any): void => {
       senderName: remoteMessage?.data?.sender_name,
       receiverName: remoteMessage?.data?.receiverName,
       image: remoteMessage?.data?.image,
-      phoneNumber: "+91" + remoteMessage?.data?.sender_phoneNumber,
+      phoneNumber: remoteMessage?.data?.sender_phoneNumber,
+      isGroup: remoteMessage?.data?.isGroup == "true" ? true : false,
       onlineStatus: remoteMessage?.data?.onlineStatus == "true" ? true : false,
-      _id: remoteMessage?.data?.receiverId,
+      _id: remoteMessage?.data?.sendBy,
     };
 
-    setTimeout(() => {
-      navigate(RouteNames.chatmessages, {
-        chat_encryptedId: remoteMessage?.data?.chatkeyId,
-        roomId: remoteMessage?.data?.roomId,
-        userId: remoteMessage?.data?.receiverId,
-        participantDetails: details,
-      });
-    }, 1000);
+    navigate(RouteNames.chatmessages, {
+      chat_encryptedId: remoteMessage?.data?.chatkeyId,
+      roomId: remoteMessage?.data?.roomId,
+      userId: remoteMessage?.data?.receiverId,
+      participantDetails: details,
+    });
   } else {
     navigate(RouteNames.notification);
   }

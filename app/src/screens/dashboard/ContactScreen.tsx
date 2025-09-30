@@ -49,13 +49,16 @@ import {
 import { useRealm } from "@realm/react";
 import { useFocusEffect } from "@react-navigation/native";
 import { useAppVisibility } from "../../../res/hooks/useAppVisibility";
+import { saveData } from "../../utils/storage";
 
 // Example usage in your component:
 const ContactScreen = ({ navigation }: any) => {
   const realm = useRealm();
   const theme = useContext(ThemeContext);
   const [contacts, setContacts] = useState<any>([]);
-  const { user } = useStore();
+  const [originalContacts, setOriginalContacts] = useState<any>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const { user, setHasContactsPermission } = useStore();
   const appState = useRef(AppState.currentState);
 
   const userId = user?._id; // Get this from your auth state
@@ -74,29 +77,68 @@ const ContactScreen = ({ navigation }: any) => {
     _getContactList();
   }, []);
 
-  // useEffect(() => {
-  //   const sub = AppState.addEventListener("change", (nextState) => {
-  //     Logger.log("nextState", nextState);
-  //     const prevState = appState.current;
-  //     appState.current = nextState; // keep updated
+  // Listen for app state changes to detect when user returns from settings
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState: any) => {
+      if (
+        appState.current.match(/inactive|background/) &&
+        nextAppState === "active"
+      ) {
+        // App has come to the foreground, check if permission was granted
+        _checkPermissionAndRefresh();
+      }
+      appState.current = nextAppState;
+    };
 
-  //     if (prevState.match(/inactive|background/) && nextState === "active") {
-  //       Logger.log("Back from settings – refresh contacts");
-  //       _getContactList();
-  //     }
-  //   });
+    const subscription = AppState.addEventListener(
+      "change",
+      handleAppStateChange
+    );
+    return () => subscription?.remove();
+  }, []);
 
-  //   return () => {
-  //     // 🧹 remove exactly the listener you added
-  //     sub.remove();
-  //   };
-  // }, []); // <-- empty dependency array = add once
+  // Refresh contacts when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      _checkPermissionAndRefresh();
+    }, [])
+  );
+
+  const _checkPermissionAndRefresh = async () => {
+    if (isAndroid) {
+      try {
+        const granted = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+        );
+        if (granted) {
+          saveData("hasContactsPermission", JSON.stringify(true));
+          setHasContactsPermission(true);
+          // Permission is granted, refresh the contact list
+          Logger.log("Permission granted, refreshing contacts...");
+          _getContactList();
+        } else {
+          setHasContactsPermission(false);
+          saveData("hasContactsPermission", JSON.stringify(false));
+          Logger.log("Permission still not granted");
+        }
+      } catch (error) {
+        Logger.log("Error checking permission:", error);
+      }
+    } else {
+      // For iOS, just refresh the contact list
+      _getContactList();
+    }
+  };
 
   const _getContactList = async () => {
+    setIsLoading(true);
+
     if (isAndroid) {
       PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CONTACTS)
         .then((res) => {
           if (res === PermissionsAndroid.RESULTS.GRANTED) {
+            saveData("hasContactsPermission", JSON.stringify(true));
+
             Contacts.getAll()
               .then((allContacts) => {
                 Logger.log("allContacts", allContacts);
@@ -125,9 +167,15 @@ const ContactScreen = ({ navigation }: any) => {
 
                 Logger.log("sorted", sorted);
                 setContacts(sorted);
+                setOriginalContacts(sorted);
+                setIsLoading(false);
               })
-              .catch((e) => console.log(e));
+              .catch((e) => {
+                console.log(e);
+                setIsLoading(false);
+              });
           } else {
+            setIsLoading(false);
             Alert.alert(
               "Permission Needed",
               "Please enable contacts permission in Settings to continue.",
@@ -143,11 +191,10 @@ const ContactScreen = ({ navigation }: any) => {
                 },
               ]
             );
-            //_getContactList();
-            //navigation.goBack();
           }
         })
         .catch((error) => {
+          setIsLoading(false);
           Alert.alert(
             "Permission Needed",
             "Please enable contacts permission in Settings to continue.",
@@ -163,7 +210,6 @@ const ContactScreen = ({ navigation }: any) => {
               },
             ]
           );
-          //navigation.goBack();
         });
     } else {
       Contacts.getAll()
@@ -191,8 +237,13 @@ const ContactScreen = ({ navigation }: any) => {
 
           Logger.log("sorted", sorted);
           setContacts(sorted);
+          setOriginalContacts(sorted);
+          setIsLoading(false);
         })
-        .catch((e) => console.log(e));
+        .catch((e) => {
+          console.log(e);
+          setIsLoading(false);
+        });
     }
   };
 
@@ -331,10 +382,20 @@ const ContactScreen = ({ navigation }: any) => {
 
   const _searchContact = (text: string) => {
     if (text == "") {
-      _getContactList();
+      // When search is cleared, show all original contacts
+      setContacts(originalContacts);
     } else {
-      const filteredContacts = contacts?.filter((contact: any) => {
-        return normalize(contact?.name)?.includes(normalize(text));
+      // Filter from original contacts, not the current filtered contacts
+      const filteredContacts = originalContacts?.filter((contact: any) => {
+        const normalizedText = normalize(text);
+        const normalizedName = normalize(contact?.name);
+        const fullPhoneNumber = `${contact?.countryCode}${contact?.number}`;
+        const normalizedPhoneNumber = normalize(fullPhoneNumber);
+
+        return (
+          normalizedName?.includes(normalizedText) ||
+          normalizedPhoneNumber?.includes(normalizedText)
+        );
       });
       setContacts(filteredContacts);
     }
@@ -438,16 +499,26 @@ const ContactScreen = ({ navigation }: any) => {
       <AppView style={{ marginTop: 15 }}>
         <HomerSearchBar onChangeText={(text: string) => _searchContact(text)} />
       </AppView>
-      <AppList
-        data={contacts}
-        ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}
-        contentContainerStyle={{
-          marginTop: 20,
-          marginHorizontal: 15,
-          paddingBottom: 20,
-        }}
-        renderItem={_renderItem}
-      />
+      {isLoading ? (
+        <AppView
+          style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
+        >
+          <AppText style={{ ...apptheme.h16, color: theme.primaryBlack }}>
+            Loading contacts...
+          </AppText>
+        </AppView>
+      ) : (
+        <AppList
+          data={contacts}
+          ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}
+          contentContainerStyle={{
+            marginTop: 20,
+            marginHorizontal: 15,
+            paddingBottom: 20,
+          }}
+          renderItem={_renderItem}
+        />
+      )}
     </AppSafeArea>
   );
 };

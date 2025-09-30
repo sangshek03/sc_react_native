@@ -11,6 +11,8 @@ import {
   TouchableWithoutFeedback,
   ScrollView,
   RefreshControl,
+  AppState,
+  PermissionsAndroid,
 } from "react-native";
 import Skeleton from "react-native-reanimated-skeleton";
 import {
@@ -60,7 +62,7 @@ import Line from "../../../res/assets/svg/Line.svg";
 import Group from "./Group";
 import { disconnectSocket, getSocket } from "../../utils/socket";
 import { asyncStorageKey } from "../../utils/constant";
-import { removeData } from "../../utils/storage";
+import { removeData, saveData } from "../../utils/storage";
 import { reset } from "../../../res/navigation/rootNavigation";
 
 const HomeScreen: React.FC = ({ navigation }: any) => {
@@ -79,6 +81,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
     clearUser,
     setHasContactsPermission,
     tabIndex,
+    setIsSocketInstanceChanged,
   } = useStore();
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
@@ -89,20 +92,43 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
   const [showMenuPopup, setMenuPopUp] = useState(false);
   const [unreadNotificationCount, setUnreadNotificationCount] =
     React.useState(0);
-  const [refreshing, setRefreshing] = React.useState(false);
+  const appState = useRef(AppState.currentState);
+
   useEffect(() => {
     const checkPermission = async () => {
       const permission = await requestContactsPermission();
       Logger.log("permission", permission);
       setHasContactsPermission(permission);
+      saveData("hasContactsPermission", JSON.stringify(permission));
     };
     checkPermission();
+  }, []);
+
+  // Listen for app state changes to detect when user returns from settings
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState: any) => {
+      if (
+        appState.current.match(/inactive|background/) &&
+        nextAppState === "active"
+      ) {
+        // App has come to the foreground, check if permission was granted
+        _checkPermissionAndUpdate();
+      }
+      appState.current = nextAppState;
+    };
+
+    const subscription = AppState.addEventListener(
+      "change",
+      handleAppStateChange
+    );
+    return () => subscription?.remove();
   }, []);
   useFocusEffect(
     React.useCallback(() => {
       saveMasterKey();
       setMenuPopUp(false);
       _getUnreadNotificationCount();
+      _checkPermissionAndUpdate(); // Check permission when screen comes into focus
       if (user?.loginKey == 2) {
         clearAllChat();
         clearGroupList();
@@ -121,6 +147,33 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
       setLoading(false);
     }, 1000);
   }, []);
+
+  const _checkPermissionAndUpdate = async () => {
+    if (isAndroid) {
+      try {
+        const granted = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+        );
+        if (granted) {
+          setHasContactsPermission(true);
+          saveData("hasContactsPermission", JSON.stringify(true));
+          Logger.log(
+            "Permission granted, updating contact permission state..."
+          );
+        } else {
+          setHasContactsPermission(false);
+          saveData("hasContactsPermission", JSON.stringify(false));
+          Logger.log("Permission still not granted");
+        }
+      } catch (error) {
+        Logger.log("Error checking permission:", error);
+      }
+    } else {
+      // For iOS, just update the permission state
+      const permission = await requestContactsPermission();
+      setHasContactsPermission(permission);
+    }
+  };
 
   const debouncedSearch = useRef(
     Utility.debounce((text: string) => {
@@ -153,6 +206,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           socket?.off();
           socket.io.opts.reconnection = false; // stop auto reconnect
         }
+        setIsSocketInstanceChanged(false);
         disconnectSocket();
         clearUser();
         setInitialRouteName(RouteNames.login);
@@ -160,6 +214,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
         removeData(asyncStorageKey.refresh_token);
         removeData("userData");
         removeData("loginTimeStamp");
+        removeData("localRoomData");
         NetworkManager.networkManagerInstance!.token = null;
         reset(RouteNames.auth);
       }
@@ -365,7 +420,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           <AppView
             style={{
               position: "absolute",
-              bottom: 90,
+              bottom: useSafeAreaInsets().bottom + 130,
               right: 20,
               //left: 0,
               justifyContent: "center",

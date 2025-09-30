@@ -8,9 +8,6 @@ import RNFS from "react-native-fs";
 import Utility from "../../src/utils/Utility";
 import RNBlobUtil from "react-native-blob-util";
 
-const BASE_API_URL =
-  "https://48a8f7d30696.ngrok-free.app/api/v1/common/list/generatePresignedUrl";
-
 interface UploadOptions {
   groupName?: string;
   mediaType: "images" | "videos" | "documents" | "audios";
@@ -30,9 +27,9 @@ export const useChatUpload = () => {
   const uploadChatMedia = async (
     options: UploadOptions
   ): Promise<string | null> => {
-    setIsUploading(true);
-    setUploadError(null);
-    setUploadedUrl(null);
+    //setIsUploading(true);
+    //setUploadError(null);
+    //setUploadedUrl(null);
 
     try {
       const payload = {
@@ -53,7 +50,7 @@ export const useChatUpload = () => {
       const { signedUrl } = presignRes?.pre_signedUrl ?? {};
 
       if (!signedUrl) {
-        Utility.sharedInstance.HOC.showHideProgressBar(false);
+        //Utility.sharedInstance.HOC.showHideProgressBar(false);
         throw new Error("Invalid presigned URL response");
       }
       // 2️⃣ Upload file using RNBlobUtil
@@ -99,19 +96,21 @@ export const useChatUpload = () => {
       const baseUrl = signedUrl.split("?")[0];
       let pathAfterCom = baseUrl.split(".com")[1];
       upload_Url = pathAfterCom;
-      setUploadedUrl(pathAfterCom);
-      Utility.sharedInstance.HOC.showHideProgressBar(false);
+      //setUploadedUrl(pathAfterCom);
+      //Utility.sharedInstance.HOC.showHideProgressBar(false);
       // if (uploadRes?.status === 200) {
       // }
+      const finalPath = signedUrl.split("?")[0].split(".com")[1];
+      return finalPath;
       return upload_Url;
     } catch (error: any) {
       console.log("Image Upload Error:", error);
-      setUploadError(error.message || "Upload failed");
+      //setUploadError(error.message || "Upload failed");
       Utility.sharedInstance.HOC.showHideProgressBar(false);
       return null;
     } finally {
       Utility.sharedInstance.HOC.showHideProgressBar(false);
-      setIsUploading(false);
+      //setIsUploading(false);
     }
   };
 

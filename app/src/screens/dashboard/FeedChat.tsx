@@ -104,7 +104,7 @@ const FeedChat = ({ route, navigation }: any) => {
             color: theme.color89,
           }}
         >
-          {new Date(timestamp * 1000).toLocaleString(undefined, {
+          {new Date(timestamp).toLocaleString(undefined, {
             hour: "2-digit",
             minute: "2-digit",
             hour12: true,

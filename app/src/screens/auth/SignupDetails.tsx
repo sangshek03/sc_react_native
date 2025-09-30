@@ -133,17 +133,7 @@ const SignUpDetails = ({ navigation, route }: any) => {
       if (res?.code == 201) {
         NetworkManager.networkManagerInstance!.token = res?.data?.accessToken;
         saveData("loginTimeStamp", String(Date.now() / 1000));
-
-        const socket = initSocket(`${SOCKET_URL}?userId=${res?.data?._id}`);
-        socketRef.current = socket;
-
-        socket.on("connect", () => {
-          Logger.log("Socket connected!");
-        });
-        const data = {
-          roomId: res?.data?._id,
-        };
-        socket.emit("join_global_room", data);
+        setUser(res?.data);
         _storeData(
           "text",
           asyncStorageKey.access_token,
@@ -158,7 +148,7 @@ const SignUpDetails = ({ navigation, route }: any) => {
         );
         saveData("phonenumber", res?.data?.phoneNumber);
         saveData("userData", res?.data);
-        setUser(res?.data);
+
         reset(RouteNames.bottomTab);
       }
     } catch (error) {

@@ -12,6 +12,9 @@ import ImageCropPicker, {
 } from "react-native-image-crop-picker";
 
 import { Logger, phoneWidth } from "../Helper";
+import Utility, { requestAllPermissions } from "../../src/utils/Utility";
+import useStore from "../../src/zustand/store";
+import { removeData, saveData } from "../../src/utils/storage";
 
 interface MediaPickerBottomSheetProps {
   visible: boolean;
@@ -58,8 +61,12 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
     inputRange: [0, 1],
     outputRange: [250, 0], // slides from bottom
   });
-
+  const { setIsPickingMedia } = useStore();
   const handleCamera = async () => {
+    const isPermissionGranted = await requestAllPermissions();
+    if (!isPermissionGranted) {
+      return;
+    }
     try {
       const result = await ImageCropPicker.openCamera({
         mediaType: "photo",
@@ -86,25 +93,13 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
     onClose();
   };
 
-  const handleGallery = async () => {
-    try {
-      const result = await ImageCropPicker.openPicker({
-        mediaType: "photo",
-        cropping: true,
-
-        width: 400,
-        height: 400,
-      });
-      Logger.log("result", result);
-      onImagePicked?.(result);
-    } catch (error) {
-      Logger.log("error", error);
-      // Handle cancellation or error
-    }
-    //onClose();
-  };
-
   const pickImageVideo = async () => {
+    saveData("isPickingMedia", JSON.stringify(true));
+    const isPermissionGranted = await requestAllPermissions();
+    if (!isPermissionGranted) {
+      return;
+    }
+
     try {
       const pickerResult = await pick({
         allowMultiSelection: true,
@@ -114,12 +109,18 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
       console.log(pickerResult);
       onImagePickedVideo?.(pickerResult);
     } catch (error) {
+      removeData("isPickingMedia");
       // Handle cancellation or error
     }
     onClose();
   };
 
   const pickDocument = async () => {
+    saveData("isPickingMedia", JSON.stringify(true));
+    const isPermissionGranted = await requestAllPermissions();
+    if (!isPermissionGranted) {
+      return;
+    }
     try {
       const pickerResult = await pick({
         allowMultiSelection: true,
@@ -137,6 +138,7 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
       onDocumentPicked?.(pickerResult);
     } catch (error) {
       Logger.log("document error", error);
+      removeData("isPickingMedia");
       // Handle cancellation or error
     }
     onClose();

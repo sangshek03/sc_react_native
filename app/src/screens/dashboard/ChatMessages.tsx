@@ -1,4 +1,11 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useCallback,
+  useMemo,
+} from "react";
 import { Socket } from "socket.io-client";
 import {
   StyleSheet,
@@ -8,6 +15,7 @@ import {
   TouchableWithoutFeedback,
   Alert,
   PermissionsAndroid,
+  ActivityIndicator,
 } from "react-native";
 import {
   AppList,
@@ -49,6 +57,7 @@ import useStore from "../../zustand/store";
 import { useChatUpload } from "../../../res/hooks/useChatUpload";
 import useNetworkStatus from "../../../res/hooks/useNetworkStatus";
 import { useFocusEffect } from "@react-navigation/native";
+import { useAudioPlayer } from "../../../res/components/AudioPlayerProvider";
 import Preview from "../../../res/components/Preview";
 import keys from "../../utils/keys";
 import { reset } from "../../../res/navigation/rootNavigation";
@@ -57,7 +66,7 @@ import MultiMediaPreview from "../MediaPreview";
 import { useMultiMediaUpload } from "../../../res/hooks/useMultiMediaUpload";
 import { ChatSelectionHeader } from "../../../res/components/ChatSelectionHeader";
 import Clipboard from "@react-native-clipboard/clipboard";
-import { useRealm } from "@realm/react";
+import { useRealm, useQuery } from "@realm/react";
 import {
   saveIncomingMessage,
   upsertMessage,
@@ -79,6 +88,7 @@ import {
   updateParticipantBlockStatus,
   updateParticipantDetails,
   ParticipantUpdateData,
+  getChatRoomById,
 } from "../../realm/chatRoomUtils";
 import { useChatRooms } from "../../hooks/useChatRooms";
 import { getData, removeData, saveData } from "../../utils/storage";
@@ -143,8 +153,9 @@ const ChatMessages = ({ route, navigation }: any) => {
     user,
     isBlocked,
     setChatroomId,
-
+    setIsPickingMedia,
     setIsBlocked,
+    setIsSocketInstanceChanged,
   } = useStore();
   const {
     chatRooms,
@@ -155,9 +166,13 @@ const ChatMessages = ({ route, navigation }: any) => {
     updateMessage,
     updateUnread,
   } = useChatRooms(realm, userId);
-  const [messages, setMessages] = useState<ChatListItem[]>([]);
+  // Use direct Realm query for instant loading
+  const realmMessages = useQuery("Message", (messages) =>
+    messages.filtered("roomId == $0", roomId).sorted("send_timeStamp", true)
+  );
   const { uploadChatMedia, uploadedUrl, upload_Url } = useChatUpload();
   const { uploadMultipleChatMediaSequential } = useMultiMediaUpload();
+  const { stop: stopAudioPlayer } = useAudioPlayer();
   const [serverTime, setServerTime] = useState<any>("");
   const flatListRef = useRef<FlatList>(null);
   const socketRef = useRef<Socket | null>(null);
@@ -174,8 +189,12 @@ const ChatMessages = ({ route, navigation }: any) => {
   const [isGroup, setIsGroup] = useState(
     route?.params?.roomDetails?.isGroup || false
   );
-  const [groupName, setGroupName] = useState("");
-  const [groupImage, setGroupImage] = useState("");
+  const [groupName, setGroupName] = useState(
+    route?.params?.roomDetails?.groupName || ""
+  );
+  const [groupImage, setGroupImage] = useState(
+    route?.params?.roomDetails?.image || ""
+  );
   const [showSendButton, setShowSendButton] = useState(false);
   const [userOnlineStatus, setUserOnlineStatus] = useState(onlineStatus);
   const [selectedMedia, setSelectedMedia] = useState<any>();
@@ -191,6 +210,71 @@ const ChatMessages = ({ route, navigation }: any) => {
     useState(false);
   const roomActiveUsers = useRef<any>([]);
   const deleteMessageBottomSheetRef = useRef<BottomModalMethods>(null);
+  const [isTyping, setIsTyping] = useState(false);
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Pagination state for Realm - simplified
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasMoreMessages, setHasMoreMessages] = useState(true);
+  const [currentOffset, setCurrentOffset] = useState(20); // Start with initial page
+  const MESSAGES_PER_PAGE = 20; // Load 20 messages per page
+  const [isInitializing, setIsInitializing] = useState(false); // Start as false for faster initial render
+
+  // Build API-like flattened structure grouped by date - optimized with useCallback
+  const _buildDateGroupedList = useCallback((msgs: any[]): ChatListItem[] => {
+    const groups: Record<string, Message[]> = {};
+    msgs.forEach((m: any) => {
+      const ts = Number(m.send_timeStamp || 0) * 1000;
+      const d = new Date(ts);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+        2,
+        "0"
+      )}-${String(d.getDate()).padStart(2, "0")}`;
+      if (!groups[key]) groups[key] = [] as any;
+      groups[key].push(m as Message);
+    });
+
+    const sortedDates = Object.keys(groups).sort((a, b) => (a > b ? 1 : -1));
+    const flattened: ChatListItem[] = [];
+    sortedDates.forEach((dateKey) => {
+      flattened.push({ type: "date", _id: dateKey });
+      // sort messages within a day ascending by time
+      const dayMsgs = groups[dateKey].sort(
+        (x: any, y: any) => Number(x.send_timeStamp) - Number(y.send_timeStamp)
+      );
+      dayMsgs.forEach((msg: any) => {
+        flattened.push({ type: "message", message: msg });
+      });
+    });
+
+    return flattened.reverse();
+  }, []);
+  const _getChatKey = async (encryptedId: string) => {
+    Logger.log("encryptedId", encryptedId);
+    if (!encryptedId) {
+      setIsInitializing(false);
+      return;
+    }
+
+    setIsInitializing(true); // Start initializing when we have encryptedId
+    try {
+      const aesKey = MasterDecrypt(encryptedId);
+      Logger.log("aesKey", aesKey);
+      setChatKey(aesKey);
+      setIsInitializing(false); // Chat key is ready, messages can now render
+    } catch (error) {
+      Logger.log("error", error);
+      setIsInitializing(false); // Even on error, stop initializing to prevent infinite loading
+    }
+  };
+  // Memoized messages list with pagination - only render when chatKey is available
+  const messages = useMemo(() => {
+    if (!chatKey) return []; // Don't render messages until chatKey is available
+    const allMessages = Array.from(realmMessages);
+    const paginatedMessages = allMessages.slice(0, currentOffset);
+    return _buildDateGroupedList(paginatedMessages);
+  }, [realmMessages, currentOffset, _buildDateGroupedList, chatKey]);
+
   useEffect(() => {
     getContactName();
     if (isConnected && pendingMessagesRef.current.length > 0) {
@@ -275,6 +359,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     const status = await PermissionsAndroid.check(
       PermissionsAndroid.PERMISSIONS.READ_CONTACTS
     );
+    Logger.log("getContactNamestatus", status);
     if (status) {
       _getContactName(phoneNumber);
     }
@@ -287,6 +372,7 @@ const ChatMessages = ({ route, navigation }: any) => {
   const _getContactName = async (phoneNumber: string) => {
     const key = phoneNumber.replace("+91", "");
     const hasContactsPermission = await getData("hasContactsPermission");
+    Logger.log("hasContactsPermission", hasContactsPermission);
     if (hasContactsPermission == "true") {
       const results = await Contacts.getContactsMatchingString(key);
       Logger.log("results", results);
@@ -414,22 +500,48 @@ const ChatMessages = ({ route, navigation }: any) => {
 
   useFocusEffect(
     React.useCallback(() => {
-      _loadMessagesFromRealm();
+      // Fast initial setup - only essential operations
+      setCurrentOffset(MESSAGES_PER_PAGE);
+      setIsLoadingMore(false);
+      //setGroupImage("");
+
+      // Get chat key immediately for message decryption
       _getChatKey(route?.params?.chat_encryptedId);
-      setGroupImage("");
-      _getGroupDetails(roomId);
 
-      // Reset unread count for this room when entering chat screen
-      try {
-        updateUnreadCount(realm, String(roomId), 0);
-      } catch (e) {
-        Logger.log("unread reset error", e);
-      }
-
-      // Load and resend pending messages from previous app sessions
-      _loadAndResendPendingMessages();
+      // Cleanup function when screen loses focus
+      return () => {
+        setIsSocketInstanceChanged(false);
+        _stopAllAudio();
+        removeData("isPickingMedia");
+      };
     }, [roomId])
   );
+
+  // Heavy operations moved to useEffect for better navigation performance
+  useEffect(() => {
+    // Get server time for message timestamps
+    NetworkManager?.networkManagerInstance
+      ?.get(UTC_NOW, undefined, false)
+      .then((res) => {
+        setServerTime(res?.utc);
+        saveData("serverTime", res?.utc);
+      })
+      .catch((err) => {
+        Logger.log("error", err);
+      });
+
+    _getGroupDetails(roomId);
+
+    // Reset unread count for this room when entering chat screen
+    try {
+      updateUnreadCount(realm, String(roomId), 0);
+    } catch (e) {
+      Logger.log("unread reset error", e);
+    }
+
+    // Load and resend pending messages from previous app sessions
+    _loadAndResendPendingMessages();
+  }, [roomId]);
 
   useEffect(() => {
     messagesList = [];
@@ -441,19 +553,232 @@ const ChatMessages = ({ route, navigation }: any) => {
       };
       socketRef.current?.emit("leaveRoom", LeaveRoom);
       removeData("localRoomData");
+      // Stop all audio when component unmounts
+      _stopAllAudio();
       //disconnectSocket();
     };
   }, []);
-  const handleReceiveMessage = async (data: any, ack: any) => {
+
+  // Re-attach event listeners when socket reconnects
+  useEffect(() => {
+    const checkSocketAndReattach = () => {
+      const currentSocket = getSocket();
+      if (
+        currentSocket &&
+        currentSocket.connected &&
+        currentSocket !== socketRef.current
+      ) {
+        Logger.log("Socket reconnected, re-attaching event listeners");
+        socketRef.current = currentSocket;
+
+        // Re-attach event listeners
+        const attachEventListeners = (socketInstance: Socket) => {
+          if (!socketInstance) return;
+
+          // Remove existing listeners to avoid duplicates
+          socketInstance.off("reconnect");
+          socketInstance.off("connect_error");
+          socketInstance.off("error");
+          socketInstance.off("receive_messages");
+          socketInstance.off("user_typing");
+          socketInstance.off("user_notification");
+          socketInstance.off("user_joined");
+          socketInstance.off("messageSeenByUser");
+          socketInstance.off("block_user_emit");
+
+          socketInstance.on("reconnect", (attempt: any) => {
+            console.log("✅ Reconnected on attempt:", attempt);
+            // Re-attach event listeners after reconnection
+            attachEventListeners(socketInstance);
+          });
+
+          socketInstance.on("connect_error", (err: any) => {
+            Logger.log("❌ Connection error:", err.message);
+          });
+
+          socketInstance.on("error", (err: any) => {
+            Logger.log("⚠️ Socket error from server:", err);
+          });
+
+          socketInstance.on("receive_messages", handleReceiveMessage);
+
+          socketInstance.on("user_typing", (data: any) => {
+            Logger.log("typing", data);
+            setIsTyping(true);
+
+            // Clear existing timeout
+            if (typingTimeoutRef.current) {
+              clearTimeout(typingTimeoutRef.current);
+            }
+
+            // Set new timeout to stop typing after 3 seconds
+            typingTimeoutRef.current = setTimeout(() => {
+              setIsTyping(false);
+            }, 3000);
+          });
+
+          socketInstance.on("user_notification", async (data: any) => {
+            Logger.log("user_notification", data);
+
+            if (data?.roomId == roomId) {
+              if (data?.isGroup || isGroup) {
+                if (data.messageType == "removed" && data.actionId == userId) {
+                  try {
+                    deleteChatRoom(realm, String(roomId));
+                  } catch (e) {
+                    Logger.log("delete chatroom error", e);
+                  }
+                  Utility.sharedInstance.showToast(
+                    "You have been removed by group admin"
+                  );
+                  navigation.goBack();
+                }
+                if (data.messageType == "left") {
+                  const chatRoom = getChatRoomById(realm, roomId);
+                  const roomDetails = chatRoom?.roomDetails as any;
+
+                  //setIsNotificationReceived(true);
+                  Logger.log("actionId", data?.actionId);
+                  Logger.log(
+                    "roomDetails?.created_by",
+                    roomDetails?.created_by
+                  );
+                  if (data?.actionId == roomDetails?.created_by) {
+                    try {
+                      deleteChatRoom(realm, String(roomId));
+                      //setIsNotificationReceived(true);
+                      navigation.goBack();
+                    } catch (e) {
+                      Logger.log("delete chatroom error", e);
+                    }
+                  }
+                }
+
+                if (
+                  data.messageType == "added" ||
+                  data.messageType == "left" ||
+                  data.messageType == "removed"
+                ) {
+                  const contactName = await _getContactName(
+                    data?.receiverPhoneNumber
+                  );
+                  const senderContactName = await _getSenderContactName(
+                    data?.sender_phoneNumber
+                  );
+                  const existing = realm.objectForPrimaryKey(
+                    "Message",
+                    String(data?.localId)
+                  );
+                  if (!existing) {
+                    const newMessage = {
+                      localId: data?.localId,
+                      roomId: roomId,
+                      sender_name:
+                        senderContactName == ""
+                          ? data?.sender_phoneNumber
+                          : senderContactName,
+                      roomName: data?.roomName,
+                      senderId: data?.userId ?? data?.senderId,
+                      message: data?.message,
+                      messageType: data?.messageType,
+                      addedTo_name:
+                        contactName == ""
+                          ? data?.receiverPhoneNumber
+                          : contactName,
+                      send_timeStamp: data?.send_timeStamp, // In seconds
+                      seen_details: [],
+                    };
+                    data?.senderId == user?._id
+                      ? null
+                      : upsertMessage(realm, newMessage);
+                  }
+                  updateChatRoomMessage(realm, roomId, {
+                    lastMessageTime: data?.send_timeStamp,
+                    senderId: data?.userId ?? data?.senderId,
+                    message: data?.message,
+                    sender_phoneNumber: "",
+                    messageType: data?.messageType,
+                    unRead_count: 0,
+                    senderName: data?.sender_name || "",
+                    actionName: data?.isGroup
+                      ? contactName == ""
+                        ? data?.receiverPhoneNumber
+                        : contactName
+                      : "",
+                  });
+                }
+              } else {
+                if (data?.messageType == "online" && data?.senderId != userId) {
+                  setUserOnlineStatus(true);
+                }
+                if (data.messageType == "offline" && data?.senderId != userId) {
+                  setUserOnlineStatus(false);
+                }
+                if (data.messageType == "left") {
+                  try {
+                    setPanicStatus(true);
+                    //deleteChatRoom(realm, String(roomId));
+                  } catch (e) {
+                    Logger.log("delete chatroom error", e);
+                  }
+                }
+              }
+            }
+          });
+
+          socketInstance.on("user_joined", (data: any) => {
+            Logger.log("user_joined", data);
+            if (data.roomId === roomId) {
+              Logger.log("isGroup", isGroup);
+
+              try {
+                // Bulk mark all messages in this room as seen for the joining user
+                updateMessageStatus({
+                  realm,
+                  roomId: roomId,
+                  participantId: data?.joinedBy,
+                  newStatus: "seen",
+                });
+              } catch (e) {
+                Logger.log("bulk mark seen error", e);
+              }
+            }
+          });
+
+          socketInstance.on("messageSeenByUser", handleSeen);
+          socketInstance.on("block_user_emit", (data: any) => {
+            Logger.log("block_user_emitttt", data);
+            if (data?.messageType == "blocked") {
+              setUserBlocked(true);
+            }
+            if (data?.messageType == "unblocked") {
+              setUserBlocked(false);
+            }
+          });
+        };
+
+        attachEventListeners(currentSocket);
+      }
+    };
+
+    // Check every 2 seconds for socket reconnection
+    const interval = setInterval(checkSocketAndReattach, 2000);
+
+    return () => clearInterval(interval);
+  }, [roomId, isGroup, userId, realm, navigation, user?._id]);
+  const handleReceiveMessage = async (data: any) => {
     const seen_data = {
       roomId: data?.roomId,
       messageId: data?.localId,
       localId: data?.localId,
-      isGroup: isGroup,
+      isGroup: data?.isGroup,
     };
     Logger.log("messages", messages);
     setServerTime(data?.send_timeStamp);
     console.log("receive_messages", data);
+    const currentSocket = getSocket();
+    Logger.log("currentSocket", currentSocket.id);
+    currentSocket?.emit("messageSeen", seen_data);
 
     // Persist received message to Realm and create room if needed; live listener will update UI
     try {
@@ -491,7 +816,6 @@ const ChatMessages = ({ route, navigation }: any) => {
           : data?.sender_name,
         actionName: "", // optional; keep "" unless you use action labels
       });
-      socketRef.current?.emit("messageSeen", seen_data);
       // Explicitly reset unread count when receiving messages while on this screen
       try {
         updateUnreadCount(realm, String(roomId), 0);
@@ -504,263 +828,288 @@ const ChatMessages = ({ route, navigation }: any) => {
     }
     _scrollToBottom();
   };
-
   const _socketConnect = async (isGroup: boolean) => {
-    const socket = await getSocket(); //initSocket(`${SOCKET_URL}?userId=${userId}`);
+    let socket = getSocket();
     Logger.log("sssss", socket);
     if (socket == null || socket?.connected == false) {
-      const socket = initSocket(`${SOCKET_URL}?userId=${userId}`);
+      socket = await initSocket(`${SOCKET_URL}?userId=${userId}`);
       if (!isSocketConnected) {
         socket.on("connect", () => {
           Logger.log("Socket connected!");
+          Logger.log("socket reconnect id in chat messages", socket.id);
           const data = {
             roomId: roomId,
-            roomType: isGroup ? "group" : "one-to-one",
+            roomType: route?.params?.isGroup
+              ? "group"
+              : isGroup
+              ? "group"
+              : "one-to-one",
           };
+          Logger.log("akshay data", data);
+          socket.emit("join_room", data);
+          Logger.log("isGroupp", isGroup);
           saveData("localRoomData", data);
-          socketRef.current?.emit("join_room", data);
           setIsSocketConnected(true);
+          setIsSocketInstanceChanged(true);
         });
       }
       socketRef.current = socket;
     } else {
       socketRef.current = socket;
+      const data = {
+        roomId: roomId,
+        roomType: route?.params?.isGroup
+          ? "group"
+          : isGroup
+          ? "group"
+          : "one-to-one",
+      };
+      saveData("localRoomData", data);
+      socket.emit("join_room", data);
     }
 
-    const data = {
-      roomId: roomId,
-      roomType: isGroup ? "group" : "one-to-one",
-    };
-    saveData("localRoomData", data);
-    socketRef.current?.emit("join_room", data);
-    socket.on("reconnect", (attempt: any) => {
-      console.log("✅ Reconnected on attempt:", attempt);
-    });
-    socketRef.current?.on("connect_error", (err: any) => {
-      Logger.log("❌ Connection error:", err.message);
-    });
-    socketRef.current?.on("error", (err: any) => {
-      Logger.log("⚠️ Socket error from server:", err);
-    });
+    // Always attach event listeners to the current socket
+    const attachEventListeners = (socketInstance: Socket) => {
+      if (!socketInstance) return;
 
-    socketRef.current?.on("receive_messages", handleReceiveMessage);
-    socketRef.current?.on("user_notification", async (data) => {
-      Logger.log("user_notification", data);
+      // Remove existing listeners to avoid duplicates
+      socketInstance.off("reconnect");
+      socketInstance.off("connect_error");
+      socketInstance.off("error");
+      socketInstance.off("receive_messages");
+      socketInstance.off("user_typing");
+      socketInstance.off("user_notification");
+      socketInstance.off("user_joined");
+      socketInstance.off("messageSeenByUser");
+      socketInstance.off("block_user_emit");
 
-      if (data?.roomId == roomId) {
-        if (data?.isGroup || isGroup) {
-          if (data.messageType == "removed" && data.actionId == userId) {
-            try {
-              deleteChatRoom(realm, String(roomId));
-            } catch (e) {
-              Logger.log("delete chatroom error", e);
-            }
-            Utility.sharedInstance.showToast(
-              "You have been removed by group admin"
-            );
-            navigation.goBack();
-          }
-          if (data.messageType == "left" && data.leftBy_name == "admin") {
-            try {
-              deleteChatRoom(realm, String(roomId));
-              setIsNotificationReceived(true);
+      socketInstance.on("reconnect", (attempt: any) => {
+        console.log("✅ Reconnected on attempt:", attempt);
+        // Re-attach event listeners after reconnection
+        attachEventListeners(socketInstance);
+      });
+
+      socketInstance.on("connect_error", (err: any) => {
+        Logger.log("❌ Connection error:", err.message);
+      });
+
+      socketInstance.on("error", (err: any) => {
+        Logger.log("⚠️ Socket error from server:", err);
+      });
+
+      socketInstance.on("receive_messages", handleReceiveMessage);
+
+      socketInstance.on("user_typing", (data: any) => {
+        Logger.log("typing", data);
+        setIsTyping(true);
+
+        // Clear existing timeout
+        if (typingTimeoutRef.current) {
+          clearTimeout(typingTimeoutRef.current);
+        }
+
+        // Set new timeout to stop typing after 3 seconds
+        typingTimeoutRef.current = setTimeout(() => {
+          setIsTyping(false);
+        }, 3000);
+      });
+
+      socketInstance.on("user_notification", async (data: any) => {
+        Logger.log("user_notification", data);
+
+        if (data?.roomId == roomId) {
+          if (data?.isGroup || isGroup) {
+            if (data.messageType == "removed" && data.actionId == userId) {
+              try {
+                deleteChatRoom(realm, String(roomId));
+              } catch (e) {
+                Logger.log("delete chatroom error", e);
+              }
+              Utility.sharedInstance.showToast(
+                "You have been removed by group admin"
+              );
               navigation.goBack();
-            } catch (e) {
-              Logger.log("delete chatroom error", e);
             }
-          }
+            if (data.messageType == "left") {
+              const chatRoom = getChatRoomById(realm, roomId);
+              const roomDetails = chatRoom?.roomDetails as any;
 
-          if (
-            data.messageType == "added" ||
-            data.messageType == "left" ||
-            data.messageType == "removed"
-          ) {
-            const contactName = await _getContactName(
-              data?.receiverPhoneNumber
-            );
-            const senderContactName = await _getSenderContactName(
-              data?.sender_phoneNumber
-            );
-            const existing = realm.objectForPrimaryKey(
-              "Message",
-              String(data?.localId)
-            );
-            if (!existing) {
-              const newMessage = {
-                localId: data?.localId,
-                roomId: roomId,
-                sender_name:
-                  senderContactName == ""
-                    ? data?.sender_phoneNumber
-                    : senderContactName,
-                roomName: data?.roomName,
+              setIsNotificationReceived(true);
+              Logger.log("actionId", data?.actionId);
+              Logger.log("roomDetails?.created_by", roomDetails?.created_by);
+              if (data?.actionId == roomDetails?.created_by) {
+                try {
+                  deleteChatRoom(realm, String(roomId));
+                  setIsNotificationReceived(true);
+                  navigation.goBack();
+                } catch (e) {
+                  Logger.log("delete chatroom error", e);
+                }
+              }
+            }
+
+            if (
+              data.messageType == "added" ||
+              data.messageType == "left" ||
+              data.messageType == "removed"
+            ) {
+              const contactName = await _getContactName(
+                data?.receiverPhoneNumber
+              );
+              const senderContactName = await _getSenderContactName(
+                data?.sender_phoneNumber ?? data?.receiverPhoneNumber
+              );
+              const existing = realm.objectForPrimaryKey(
+                "Message",
+                String(data?.localId)
+              );
+              Logger.log("existing checking", existing);
+              if (!existing) {
+                const newMessage = {
+                  localId: data?.localId,
+                  roomId: roomId,
+                  sender_name:
+                    senderContactName == ""
+                      ? data?.sender_phoneNumber
+                      : senderContactName,
+                  roomName: data?.roomName,
+                  senderId: data?.userId ?? data?.senderId,
+                  message: data?.message,
+                  messageType: data?.messageType,
+                  addedTo_name:
+                    contactName == "" ? data?.receiverPhoneNumber : contactName,
+                  send_timeStamp: data?.send_timeStamp, // In seconds
+                  seen_details: [],
+                };
+                data?.senderId == user?._id
+                  ? null
+                  : upsertMessage(realm, newMessage);
+              }
+              updateChatRoomMessage(realm, roomId, {
+                lastMessageTime: data?.send_timeStamp,
                 senderId: data?.userId ?? data?.senderId,
                 message: data?.message,
+                sender_phoneNumber: "",
                 messageType: data?.messageType,
-                addedTo_name:
-                  contactName == "" ? data?.receiverPhoneNumber : contactName,
-                send_timeStamp: data?.send_timeStamp, // In seconds
-                seen_details: [],
-              };
-              data?.senderId == user?._id
-                ? null
-                : upsertMessage(realm, newMessage);
+                unRead_count: 0,
+                senderName: data?.sender_name || "",
+                actionName: data?.isGroup
+                  ? contactName == ""
+                    ? data?.receiverPhoneNumber
+                    : contactName
+                  : "",
+              });
             }
-            updateChatRoomMessage(realm, roomId, {
-              lastMessageTime: data?.send_timeStamp,
-              senderId: data?.userId ?? data?.senderId,
-              message: data?.message,
-              sender_phoneNumber: "",
-              messageType: data?.messageType,
-              unRead_count: 0,
-              senderName: data?.sender_name || "",
-              actionName: data?.isGroup
-                ? contactName == ""
-                  ? data?.receiverPhoneNumber
-                  : contactName
-                : "",
-            });
+          } else {
+            if (data?.messageType == "online" && data?.senderId != userId) {
+              setUserOnlineStatus(true);
+              // setMessages((prev) =>
+              //   prev.map((msg) =>
+              //     msg.type === "message" && msg.message.localId
+              //       ? {
+              //           ...msg,
+              //           message: {
+              //             ...msg.message,
+              //             seen_details: msg.message.seen_details.map((d: any) =>
+              //               d.participantId === data?.senderId &&
+              //               d.status === "un_delivered"
+              //                 ? { ...d, status: "delivered" }
+              //                 : d
+              //             ),
+              //           },
+              //         }
+              //       : msg
+              //   )
+              // );
+              // Persist delivered in Realm for my messages in this room only (never downgrades seen)
+              // try {
+              //   markDeliveredInRoomForRecipient(
+              //     realm,
+              //     String(roomId),
+              //     String(data?.senderId),
+              //     String(userId)
+              //   );
+              // } catch (e) {
+              //   Logger.log("realm update delivered error", e);
+              // }
+            }
+            if (data.messageType == "offline" && data?.senderId != userId) {
+              setUserOnlineStatus(false);
+            }
+            if (data.messageType == "left") {
+              try {
+                setPanicStatus(true);
+                //deleteChatRoom(realm, String(roomId));
+              } catch (e) {
+                Logger.log("delete chatroom error", e);
+              }
+            }
           }
-        } else {
-          if (data?.messageType == "online") {
-            setUserOnlineStatus(true);
-            // setMessages((prev) =>
-            //   prev.map((msg) =>
-            //     msg.type === "message" && msg.message.localId
-            //       ? {
-            //           ...msg,
-            //           message: {
-            //             ...msg.message,
-            //             seen_details: msg.message.seen_details.map((d: any) =>
-            //               d.participantId === data?.senderId &&
-            //               d.status === "un_delivered"
-            //                 ? { ...d, status: "delivered" }
-            //                 : d
-            //             ),
-            //           },
-            //         }
-            //       : msg
-            //   )
+        }
+      });
+
+      socketInstance.on("user_joined", (data: any) => {
+        Logger.log("user_joined", data);
+        if (data.roomId === roomId) {
+          Logger.log("isGroup", isGroup);
+
+          try {
+            // Bulk mark all messages in this room as seen for the joining user
+            // markAllSeenInRoomForUser(
+            //   realm,
+            //   String(roomId),
+            //   String(data?.joinedBy)
             // );
-            // Persist delivered in Realm for my messages in this room only (never downgrades seen)
-            try {
-              markDeliveredInRoomForRecipient(
-                realm,
-                String(roomId),
-                String(data?.senderId),
-                String(userId)
-              );
-            } catch (e) {
-              Logger.log("realm update delivered error", e);
-            }
+            updateMessageStatus({
+              realm,
+              roomId: roomId,
+              participantId: data?.joinedBy,
+              newStatus: "seen",
+            });
+          } catch (e) {
+            Logger.log("bulk mark seen error", e);
           }
-          if (data.messageType == "offline") {
-            setUserOnlineStatus(false);
-          }
-          if (data.messageType == "left") {
-            try {
-              setPanicStatus(true);
-              //deleteChatRoom(realm, String(roomId));
-            } catch (e) {
-              Logger.log("delete chatroom error", e);
-            }
-          }
+
+          // // Persist seen status to Realm for all messages in this room
+          // try {
+          //   realm.write(() => {
+          //     const realmMessages: any = realm
+          //       .objects("Message")
+          //       .filtered("roomId == $0", roomId);
+
+          //     realmMessages.forEach((m: any) => {
+          //       if (Array.isArray(m.seen_details)) {
+          //         Logger.log("m.seen_details", m.seen_details);
+          //         const updated = m.seen_details.map((d: any) =>
+          //           d?.participantId === data?.joinedBy
+          //             ? { ...d, status: "seen" }
+          //             : d
+          //         );
+          //         // assign back to trigger Realm update
+          //         m.seen_details = updated as any;
+          //       }
+          //     });
+          //   });
+          // } catch (e) {
+          //   Logger.log("realm update seen_details error", e);
+          // }
         }
-      }
-    });
+      });
 
-    socketRef.current?.on("user_joined", (data) => {
-      Logger.log("user_joined", data);
-      if (data.roomId === roomId) {
-        Logger.log("isGroup", isGroup);
-
-        // setMessages((prev) =>
-        //   prev.map((msg) =>
-        //     msg.type === "message" &&
-        //     msg.message.senderId === userId &&
-        //     msg.message.seen_details?.[0]?.status !== "seen"
-        //       ? {
-        //           ...msg,
-        //           message: {
-        //             ...msg.message,
-        //             seen_details: [{ status: "seen" }],
-        //           },
-        //         }
-        //       : msg
-        //   )
-        // );
-        // setMessages((prev) =>
-        //   prev.map((msg) =>
-        //     msg.type === "message"
-        //       ? {
-        //           ...msg,
-
-        //           message: {
-        //             ...msg.message,
-        //             seen_details: msg?.message?.seen_details?.map((d: any) =>
-        //               d.participantId === data?.joinedBy
-        //                 ? { ...d, status: "seen" }
-        //                 : d
-        //             ),
-        //           },
-        //         }
-        //       : msg
-        //   )
-        // );
-
-        try {
-          // Bulk mark all messages in this room as seen for the joining user
-          // markAllSeenInRoomForUser(
-          //   realm,
-          //   String(roomId),
-          //   String(data?.joinedBy)
-          // );
-          updateMessageStatus({
-            realm,
-            roomId: roomId,
-            participantId: data?.joinedBy,
-            newStatus: "seen",
-          });
-        } catch (e) {
-          Logger.log("bulk mark seen error", e);
+      socketInstance.on("messageSeenByUser", handleSeen);
+      socketInstance.on("block_user_emit", (data: any) => {
+        Logger.log("block_user_emitttt", data);
+        if (data?.messageType == "blocked") {
+          setUserBlocked(true);
         }
+        if (data?.messageType == "unblocked") {
+          setUserBlocked(false);
+        }
+      });
+    };
 
-        // // Persist seen status to Realm for all messages in this room
-        // try {
-        //   realm.write(() => {
-        //     const realmMessages: any = realm
-        //       .objects("Message")
-        //       .filtered("roomId == $0", roomId);
-
-        //     realmMessages.forEach((m: any) => {
-        //       if (Array.isArray(m.seen_details)) {
-        //         Logger.log("m.seen_details", m.seen_details);
-        //         const updated = m.seen_details.map((d: any) =>
-        //           d?.participantId === data?.joinedBy
-        //             ? { ...d, status: "seen" }
-        //             : d
-        //         );
-        //         // assign back to trigger Realm update
-        //         m.seen_details = updated as any;
-        //       }
-        //     });
-        //   });
-        // } catch (e) {
-        //   Logger.log("realm update seen_details error", e);
-        // }
-      }
-    });
-
-    socketRef?.current?.on("messageSeenByUser", handleSeen);
-    socketRef.current?.on("block_user_emit", (data: any) => {
-      Logger.log("block_user_emitttt", data);
-      if (data?.messageType == "blocked") {
-        setUserBlocked(true);
-      }
-      if (data?.messageType == "unblocked") {
-        setUserBlocked(false);
-      }
-    });
+    // Attach event listeners to the current socket
+    attachEventListeners(socket);
   };
   const handleSeen = (data: any) => {
     Logger.log("messageSeenByUser", data);
@@ -795,6 +1144,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     }
   };
   const _getGroupDetails = async (roomId: string) => {
+    Logger.log("calling get group details");
     try {
       const res = await NetworkManager.networkManagerInstance?.get(
         `${ROOM_DETAILS}/${roomId}?participantId=${isGroup ? "" : _id}`,
@@ -822,11 +1172,10 @@ const ChatMessages = ({ route, navigation }: any) => {
           setGroupImage(res?.data?.image);
           setGroupName(res?.data?.groupName);
           _getParticipantList(roomId);
-          isBlocked || res?.user_details[0]?.isBlocked
-            ? null
-            : _socketConnect(res?.data?.isGroup);
+          _socketConnect(res?.data?.isGroup);
           setGroupDetails(res?.data);
         } else {
+          navigation.goBack();
         }
       }
     } catch (error) {
@@ -849,82 +1198,51 @@ const ChatMessages = ({ route, navigation }: any) => {
     }
   };
 
-  const _getChatKey = async (encryptedId: string) => {
-    Logger.log("encryptedId", encryptedId);
+  // Load more messages - simplified with direct Realm query
+  const loadMoreMessages = useCallback(async () => {
+    if (isLoadingMore || !hasMoreMessages) return;
+
+    setIsLoadingMore(true);
     try {
-      const aesKey = MasterDecrypt(encryptedId);
-      Logger.log("aesKey", aesKey);
-      setChatKey(aesKey);
+      const allMessages = Array.from(realmMessages);
+      const newOffset = currentOffset + MESSAGES_PER_PAGE;
+
+      // Check if we have more messages to load
+      if (newOffset >= allMessages.length) {
+        setHasMoreMessages(false);
+      } else {
+        setCurrentOffset(newOffset);
+      }
     } catch (error) {
-      Logger.log("error", error);
+      Logger.log("Error loading more messages:", error);
+      setHasMoreMessages(false);
+    } finally {
+      setIsLoadingMore(false);
     }
-  };
+  }, [isLoadingMore, hasMoreMessages, currentOffset, realmMessages]);
 
-  // Build API-like flattened structure grouped by date
-  const _buildDateGroupedList = (msgs: any[]): ChatListItem[] => {
-    const groups: Record<string, Message[]> = {};
-    msgs.forEach((m: any) => {
-      const ts = Number(m.send_timeStamp || 0) * 1000;
-      const d = new Date(ts);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
-        2,
-        "0"
-      )}-${String(d.getDate()).padStart(2, "0")}`;
-      if (!groups[key]) groups[key] = [] as any;
-      groups[key].push(m as Message);
-    });
+  // Handle scroll to detect when near top (for older messages) - optimized
+  const handleScroll = useCallback(
+    (event: any) => {
+      const { contentOffset } = event.nativeEvent;
 
-    const sortedDates = Object.keys(groups).sort((a, b) => (a > b ? 1 : -1));
-    const flattened: ChatListItem[] = [];
-    sortedDates.forEach((dateKey) => {
-      flattened.push({ type: "date", _id: dateKey });
-      // sort messages within a day ascending by time
-      const dayMsgs = groups[dateKey].sort(
-        (x: any, y: any) => Number(x.send_timeStamp) - Number(y.send_timeStamp)
-      );
-      dayMsgs.forEach((msg: any) => {
-        flattened.push({ type: "message", message: msg });
-      });
-    });
+      // Only check for loading more messages, don't update state unnecessarily
+      const distanceFromTop = contentOffset.y;
 
-    return flattened.reverse();
-  };
+      // Load more when we're within 100 pixels of the top
+      if (distanceFromTop < 100 && hasMoreMessages && !isLoadingMore) {
+        loadMoreMessages();
+      }
+    },
+    [hasMoreMessages, isLoadingMore, loadMoreMessages]
+  );
 
-  // Realm-backed loader with live updates
-  const _loadMessagesFromRealm = async () => {
-    const res = await NetworkManager?.networkManagerInstance?.get(
-      UTC_NOW,
-      undefined,
-      false
-    );
-    Logger.log("utc now", res);
-    setServerTime(res?.utc);
-    try {
-      Logger.log("server", serverTime);
-      const results = realm
-        .objects("Message")
-        .filtered("roomId == $0", roomId)
-        .sorted("send_timeStamp", true);
-
-      const toPlain = (r: any) => JSON.parse(JSON.stringify(r));
-
-      // Initial load
-      setMessages(_buildDateGroupedList(toPlain(results)));
-
-      // Live updates
-      const listener = () => {
-        setMessages(_buildDateGroupedList(toPlain(results)));
-      };
-      results.addListener(listener);
-
-      // Cleanup on unmount/room change
-      return () => {
-        results.removeListener(listener);
-      };
-    } catch (error) {
-      Logger.log("realm load error", error);
-    }
-  };
+  // Initialize pagination state when realm messages change
+  useEffect(() => {
+    const allMessages = Array.from(realmMessages);
+    const hasMore = allMessages.length > MESSAGES_PER_PAGE;
+    setHasMoreMessages(hasMore);
+  }, [realmMessages, MESSAGES_PER_PAGE]);
 
   const handleImagePickedVideo = async (
     pickerResult: DocumentPickerResponse[]
@@ -932,7 +1250,14 @@ const ChatMessages = ({ route, navigation }: any) => {
     const type = pickerResult?.[0].type?.includes("image") ? "image" : "video";
     Logger.log("pickerResult", pickerResult);
     setSelectedMedia(pickerResult);
-
+    if (pickerResult.length > 10) {
+      Alert.alert(
+        "",
+        "You can select up to 10 files at once. Please reduce the number of files and try again.",
+        [{ text: "OK" }]
+      );
+      return;
+    }
     setMultiPreviewVisible(true);
   };
 
@@ -943,61 +1268,50 @@ const ChatMessages = ({ route, navigation }: any) => {
     // Use dataWithDurations if provided (from MultiMediaPreview), otherwise use selectedMedia
     const mediaToProcess = dataWithDurations || selectedMedia;
 
-    // Check media count limit (10 files max)
-    if (mediaToProcess.length > 10) {
-      Alert.alert(
-        "",
-        "You can select up to 10 files at once. Please reduce the number of files and try again.",
-        [{ text: "OK" }]
-      );
-      return;
-    }
-
     // Check file sizes (25MB limit per file)
     const maxFileSize = 25 * 1024 * 1024; // 25MB in bytes
     const oversizedFiles = [];
+    const normalFiles = [];
 
     try {
-      // Check file sizes
+      // Check file sizes and separate them
       for (const file of mediaToProcess) {
         if (file.uri) {
           try {
             const stats = await RNFS.stat(file.uri);
             if (stats.size > maxFileSize) {
               oversizedFiles.push({
+                ...file,
                 name: file.name || "Unknown file",
                 size: (stats.size / (1024 * 1024)).toFixed(2) + " MB",
               });
+            } else {
+              normalFiles.push(file);
             }
           } catch (error) {
             Logger.log("Error checking file size:", error);
-            // If we can't check the size, skip validation for this file
-            // This handles cases where the file might be a remote URI or other edge cases
+            // If we can't check the size, treat as normal file
+            normalFiles.push(file);
           }
         }
       }
-
-      // Show error if any files are too large
+      Logger.log("oversizedFiles", oversizedFiles);
+      Logger.log("normalFiles", normalFiles);
+      // Process oversized files (save locally without upload)
       if (oversizedFiles.length > 0) {
-        const fileNames = oversizedFiles
-          .map((f) => `${f.name} (${f.size})`)
-          .join("\n");
-        Alert.alert(
-          "File Size Too Large",
-          `The following files exceed the 25MB limit:\n\n${fileNames}\n\nPlease select smaller files and try again.`,
-          [{ text: "OK" }]
-        );
-        return;
+        await _handleOversizedFiles(oversizedFiles);
       }
 
-      // All validations passed, proceed with sending
-      const files = mediaToProcess.map((img: any) => ({
-        uri: img.uri!,
-        name: img.name ?? `file_${Date.now()}`,
-        type: img.type,
-        duration: img.duration, // Include duration if available
-      }));
-      addToChatAndQueue(files);
+      // Process normal files (upload them)
+      if (normalFiles.length > 0) {
+        const files = normalFiles.map((img: any) => ({
+          uri: img.uri!,
+          name: img.name ?? `file_${Date.now()}`,
+          type: img.type,
+          duration: img.duration, // Include duration if available
+        }));
+        addToChatAndQueue(files);
+      }
     } catch (error) {
       Logger.log("Error in file validation:", error);
       Alert.alert(
@@ -1005,6 +1319,92 @@ const ChatMessages = ({ route, navigation }: any) => {
         "There was an error validating your files. Please try again.",
         [{ text: "OK" }]
       );
+    }
+  };
+
+  const _handleOversizedFiles = async (oversizedFiles: any[]) => {
+    try {
+      const res = await NetworkManager?.networkManagerInstance?.get(
+        UTC_NOW,
+        undefined,
+        false
+      );
+      const serverTime = res?.utc;
+
+      for (const file of oversizedFiles) {
+        const tempId = Date.now().toString() + Math.random();
+        const savedPath = await Utility.sharedInstance.saveToHiSiren(
+          file.uri,
+          file.name,
+          file.type.startsWith("image")
+            ? "image"
+            : file.type.startsWith("video")
+            ? "video"
+            : file.type.startsWith("audio")
+            ? "voice"
+            : "doc"
+        );
+
+        if (savedPath) {
+          const encryptedMessage = encrypt(savedPath, chatKey);
+
+          let seen_details: any[] = [];
+          if (isGroup) {
+            seen_details = participantList.map((p: any) => ({
+              participantId: p?.participant_details?._id,
+              status: "not_sending", // Special status for oversized files
+              ack_status: false,
+            }));
+          } else {
+            seen_details = [
+              {
+                participantId: _id,
+                status: "not_sending", // Special status for oversized files
+                ack_status: false,
+              },
+            ];
+          }
+
+          const localMessage = {
+            localId: generateLocalId(),
+            roomId: roomId,
+            mediaType: file.type,
+            message: encryptedMessage,
+            media_name: file.name,
+            messageType: file.type.startsWith("image")
+              ? "image"
+              : file.type.startsWith("video")
+              ? "video"
+              : file.type.startsWith("audio")
+              ? "voice"
+              : "doc",
+            senderId: userId,
+            sender_phoneNumber: isGroup
+              ? user?.countryCode + user?.phoneNumber
+              : countryCode + phoneNumber,
+            receiverPhoneNumber: isGroup
+              ? user?.countryCode + user?.phoneNumber
+              : countryCode + phoneNumber,
+            sender_name: user?.name || receiverName,
+            roomName: isGroup ? groupName : user?.name || receiverName,
+            send_timeStamp: serverTime,
+            uploadStatus: "not_sending", // Special status indicating file won't be uploaded
+            isDownloaded: true,
+
+            seen_details,
+            ...(file.duration !== undefined && {
+              media_duration: file?.duration?.toString() || "",
+            }),
+          };
+
+          upsertMessage(realm, localMessage);
+          Logger.log("Oversized file saved locally:", file.name);
+        }
+      }
+
+      _scrollToBottom();
+    } catch (error) {
+      Logger.log("Error handling oversized files:", error);
     }
   };
 
@@ -1040,6 +1440,64 @@ const ChatMessages = ({ route, navigation }: any) => {
       type: img.type,
     }));
     addToChatAndQueue(files);
+  };
+
+  const _stopAnyOngoingRecording = async () => {
+    try {
+      // Import the stopRecording function from audioUtils
+      const { stopRecording } = require("../../utils/audioUtils");
+      await stopRecording();
+      Logger.log("Stopped any ongoing recording due to navigation");
+    } catch (error) {
+      // Only log error if it's not the "Recorder not started" error
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      if (
+        !errorMessage.includes("Recorder not started") &&
+        !errorMessage.includes("path is unavailable") &&
+        !errorMessage.includes("Recorder not started or path is unavailable")
+      ) {
+        Logger.log("Error stopping recording:", error);
+      } else {
+        Logger.log("No active recording to stop - this is normal");
+      }
+    }
+  };
+
+  const _stopAnyOngoingAudioPlayback = async () => {
+    try {
+      // Import the stopPlayback function from audioUtils
+      const { stopPlayback } = require("../../utils/audioUtils");
+      await stopPlayback();
+      Logger.log("Stopped any ongoing audio playback due to navigation");
+    } catch (error) {
+      Logger.log("Error stopping audio playback:", error);
+    }
+  };
+
+  const _resetAudioPlayerState = async () => {
+    try {
+      // Use AudioPlayerProvider's stop function with reset=true to reset positions
+      await stopAudioPlayer(true);
+      Logger.log("Reset audio player state due to navigation");
+    } catch (error) {
+      Logger.log("Error resetting audio player state:", error);
+    }
+  };
+
+  const _stopAllAudio = async () => {
+    try {
+      // Stop both recording and playback
+      await _stopAnyOngoingRecording();
+      await _stopAnyOngoingAudioPlayback();
+      // Reset audio player state to clear UI
+      await _resetAudioPlayerState();
+      Logger.log(
+        "Stopped all audio (recording and playback) and reset UI state due to navigation"
+      );
+    } catch (error) {
+      Logger.log("Error stopping all audio:", error);
+    }
   };
 
   const onStopRecording = (path: string, duration?: number) => {
@@ -1149,7 +1607,9 @@ const ChatMessages = ({ route, navigation }: any) => {
         sender_name: user?.name || receiverName,
         roomName: isGroup ? groupName : user?.name || receiverName,
         senderId: userId,
-        sender_phoneNumber: countryCode + phoneNumber,
+        sender_phoneNumber: isGroup
+          ? user?.countryCode + user?.phoneNumber
+          : countryCode + phoneNumber,
         receiverPhoneNumber: user?.countryCode + user?.phoneNumber,
         message: encryptedMessage,
         isDownloaded: true,
@@ -1206,8 +1666,9 @@ const ChatMessages = ({ route, navigation }: any) => {
           Logger.log("No ACK received for message:", localId);
           // Message will be automatically detected and resent when app restarts
         }, 10000); // 10 second timeout
-
-        socketRef.current?.emit("send_messages", socketMessage, (ack: any) => {
+        const currentSocket = getSocket();
+        Logger.log("socket id on emit", currentSocket?.id);
+        currentSocket?.emit("send_messages", socketMessage, (ack: any) => {
           Logger.log("ack", ack);
           // Clear timeout since we got ACK
           clearTimeout(ackTimeout);
@@ -1223,9 +1684,7 @@ const ChatMessages = ({ route, navigation }: any) => {
                   ...detail,
                   status:
                     detail.status === "pending"
-                      ? userOnlineStatus
-                        ? "delivered"
-                        : "un_delivered"
+                      ? "un_delivered"
                       : detail.status,
                   ack_status: false,
                 }));
@@ -1270,6 +1729,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     files: { uri: string; name: string; type: string; duration?: number }[]
   ) => {
     Logger.log("files", files);
+
     const res = await NetworkManager?.networkManagerInstance?.get(
       UTC_NOW,
       undefined,
@@ -1282,10 +1742,9 @@ const ChatMessages = ({ route, navigation }: any) => {
       await createRoom(roomId, route?.params?.chat_encryptedId);
     }
     const newMessages = files.map((file) => {
-      const tempId = Date.now().toString() + Math.random();
       const encryptedMessage = encrypt(file.uri, chatKey);
       return {
-        localId: tempId,
+        localId: generateLocalId(),
         roomId: roomId,
         mediaType: file.type,
         message: encryptedMessage, // local path
@@ -1324,6 +1783,20 @@ const ChatMessages = ({ route, navigation }: any) => {
 
     // Start uploader if not running
     if (!isUploading) processQueue();
+    //if (!isUploading) startUploads();
+  };
+  const startUploads = () => {
+    if (isUploading) return;
+    isUploading = true;
+
+    // Snapshot the queue then clear it, so we don't double-start
+    const items = [...uploadQueue];
+    uploadQueue.length = 0;
+    Logger.log("items", items);
+    // Launch all uploads simultaneously
+    Promise.all(items.map((item) => uploadSingleItem(item))).finally(() => {
+      isUploading = false;
+    });
   };
 
   const processQueue = async () => {
@@ -1393,7 +1866,7 @@ const ChatMessages = ({ route, navigation }: any) => {
 
       const finalMessage = {
         ...item,
-        message: encrypt(item.file.uri, chatKey),
+        message: encrypt(savedPath, chatKey),
         uploadStatus: "done",
         isDownloaded: true,
 
@@ -1431,7 +1904,8 @@ const ChatMessages = ({ route, navigation }: any) => {
         }, 10000); // 10 second timeout
 
         // Emit via socket
-        socketRef.current?.emit(
+        const currentSocket = getSocket();
+        currentSocket?.emit(
           "send_messages",
           {
             ...SocketMessage,
@@ -1455,9 +1929,7 @@ const ChatMessages = ({ route, navigation }: any) => {
                     ...detail,
                     status:
                       detail.status === "pending"
-                        ? userOnlineStatus
-                          ? "delivered"
-                          : "un_delivered"
+                        ? "un_delivered"
                         : detail.status,
                     ack_status: true,
                   }));
@@ -1482,7 +1954,7 @@ const ChatMessages = ({ route, navigation }: any) => {
 
       const updateMessage = {
         ...finalMessage,
-        lastMessageTime: Math.floor(Date.now() / 1000),
+        lastMessageTime: item.send_timeStamp,
         unRead_count: 0,
         senderName: user?.name || "",
         actionName: "",
@@ -1495,13 +1967,6 @@ const ChatMessages = ({ route, navigation }: any) => {
       });
       // // Update in UI (replace temp)
       Logger.log("itemmmmmmmm", item);
-      setMessages((prev) =>
-        prev.map((m: any) =>
-          m.type === "message" && m.message.localId === item.localId
-            ? { ...m, message: finalMessage }
-            : m
-        )
-      );
     } catch (err) {
       Logger.log("Upload error", err);
       // Optional: mark as failed
@@ -1509,6 +1974,136 @@ const ChatMessages = ({ route, navigation }: any) => {
 
     // Continue next
     processQueue();
+  };
+
+  // Helper: upload and send ONE item
+  const uploadSingleItem = async (item: any) => {
+    Logger.log("uploadSingleItem", item);
+    try {
+      // build seen_details once per file
+      const seen_details = isGroup
+        ? participantList.map((p: any) => ({
+            participantId: p?.participant_details?._id,
+            status: "pending",
+            ack_status: false,
+          }))
+        : [
+            {
+              participantId: _id,
+              status: "pending",
+              ack_status: false,
+            },
+          ];
+
+      const savedPath = await Utility.sharedInstance.saveToHiSiren(
+        item.file.uri,
+        item.file.name,
+        item.messageType
+      );
+      if (!savedPath) return;
+
+      const localMessage = {
+        ...item,
+        message: encrypt(savedPath, chatKey),
+        uploadStatus: "uploading",
+        isDownloaded: true,
+        seen_details,
+      };
+      upsertMessage(realm, localMessage);
+
+      // ---- Upload to server ----
+      const uploadedPath = await uploadChatMedia({
+        fileUri: item.file.uri,
+        fileName: item.file.name,
+        fileType: item.file.type,
+        mediaType: item.file.type.startsWith("image")
+          ? "images"
+          : item.file.type.startsWith("video")
+          ? "videos"
+          : item.file.type.startsWith("audio")
+          ? "audios"
+          : "documents",
+        type: isGroup ? "group" : "single",
+        roomId,
+        userId,
+      });
+      Logger.log("uploadedPath", uploadedPath);
+      if (!uploadedPath) throw new Error("Upload failed");
+
+      const encryptedMessage = encrypt(uploadedPath, chatKey);
+
+      // Update Realm
+      realm.write(() => {
+        const message = realm.objectForPrimaryKey("Message", item.localId);
+        if (message) {
+          message.uploadStatus = "done";
+          message.isDownloaded = true;
+          message.seen_details = seen_details;
+        }
+      });
+
+      const SocketMessage = {
+        ...item,
+        chatkeyId: route?.params?.chat_encryptedId,
+        message: encryptedMessage,
+        uploadStatus: "done",
+        receiverPhoneNumber: user?.countryCode + user?.phoneNumber,
+        sender_phoneNumber: user?.countryCode + user?.phoneNumber,
+        isDownloaded: false,
+        isForwarded: false,
+        seen_details: seen_details.map((d) => ({
+          ...d,
+          status: "un_delivered",
+        })),
+      };
+
+      if (isConnected) {
+        const ackTimeout = setTimeout(() => {
+          Logger.log("No ACK for media:", item.localId);
+        }, 10000);
+
+        const currentSocket = getSocket();
+        currentSocket?.emit("send_messages", SocketMessage, (ack: any) => {
+          clearTimeout(ackTimeout);
+          try {
+            const msg = realm.objectForPrimaryKey("Message", item.localId);
+            if (msg) {
+              realm.write(() => {
+                msg.seen_details = (msg.seen_details as any[]).map(
+                  (det: any) => ({
+                    ...det,
+                    status:
+                      det.status === "pending" ? "un_delivered" : det.status,
+                    ack_status: true,
+                  })
+                );
+              });
+            }
+          } catch (err) {
+            Logger.log("ACK update error:", err);
+          }
+        });
+      } else {
+        pendingMessagesRef.current.push({
+          type: "message",
+          message: localMessage,
+        });
+      }
+
+      updateChatRoomMessage(realm, roomId, {
+        ...localMessage,
+
+        lastMessageTime: item.send_timeStamp,
+        unRead_count: 0,
+        senderName: user?.name || "",
+        actionName: "",
+        sender_phoneNumber: isGroup
+          ? user?.countryCode + user?.phoneNumber
+          : countryCode + phoneNumber,
+      });
+    } catch (err) {
+      Logger.log("Upload error:", err);
+    }
   };
 
   const onPressMedia = (url: string, fileType: string) => {
@@ -1546,7 +2141,8 @@ const ChatMessages = ({ route, navigation }: any) => {
       if (res != undefined) {
         // Update participant blocked status in Realm using the common function
 
-        socketRef.current?.emit("block_user", payload);
+        const currentSocket = getSocket();
+        currentSocket?.emit("block_user", payload);
         //_getGroupDetails(roomId);
       }
     } catch (error) {
@@ -1714,62 +2310,26 @@ const ChatMessages = ({ route, navigation }: any) => {
     Utility.sharedInstance.showToast("Message Copied!");
   };
 
-  const renderMessage = ({
-    item,
-  }: {
-    item: { type: "message"; message: Message } | { type: "date"; _id: string };
-  }) => (
-    <TouchableOpacity
-      onPressIn={() => setShowAttachmentPicker(false)}
-      // disabled={
-      //   item.type == "date" ||
-      //   item.message.messageType == "added" ||
-      //   item.message.messageType == "removed" ||
-      //   item.message.messageType == "left"
-      //     ? true
-      //     : false
-      // }
-      onLongPress={() => {
-        setChatSelectionHeader(true);
-        if (
-          item.type == "date" ||
-          item.message.messageType == "added" ||
-          item.message.messageType == "removed" ||
-          item.message.messageType == "left"
-        )
-          return;
-        //  Alert.alert('okay');
-
-        handleLongPress(
-          item.type === "message" && item.message ? item.message : ""
-        );
-        // setChatSelectionHeader(true)
-      }}
-      onPress={() => {
-        if (selectedIds.length !== 0) {
-          toggleSelect(
-            item.type === "message" && item.message ? item.message : ""
-          );
-        } else {
-          setChatSelectionHeader(false);
-        }
-      }}
-      style={{
-        backgroundColor:
-          showChatSelectionHeader &&
-          selectedIds.includes(
-            item.type === "message" && item.message.message
-              ? item.message.message
-              : ""
-          )
-            ? "#F4EFFF"
-            : "transparent",
-      }}
-    >
-      <RenderMessages
-        isGroup={isGroup}
-        item={item}
+  const renderMessage = useCallback(
+    ({
+      item,
+    }: {
+      item:
+        | { type: "message"; message: Message }
+        | { type: "date"; _id: string };
+    }) => (
+      <TouchableOpacity
+        onPressIn={() => setShowAttachmentPicker(false)}
+        // disabled={
+        //   item.type == "date" ||
+        //   item.message.messageType == "added" ||
+        //   item.message.messageType == "removed" ||
+        //   item.message.messageType == "left"
+        //     ? true
+        //     : false
+        // }
         onLongPress={() => {
+          setChatSelectionHeader(true);
           if (
             item.type == "date" ||
             item.message.messageType == "added" ||
@@ -1778,20 +2338,125 @@ const ChatMessages = ({ route, navigation }: any) => {
           )
             return;
           //  Alert.alert('okay');
-          item.type === "message" &&
-            item.message.isDownloaded &&
-            handleLongPress(
-              item.type === "message" && item.message ? item.message : ""
-            );
+
+          handleLongPress(
+            item.type === "message" && item.message ? item.message : ""
+          );
           // setChatSelectionHeader(true)
         }}
-        serverTime={serverTime}
-        chatKey={chatKey}
-        isConnected={isConnected}
-        onPressMedia={onPressMedia}
-      />
-    </TouchableOpacity>
+        onPress={() => {
+          if (selectedIds.length !== 0) {
+            toggleSelect(
+              item.type === "message" && item.message ? item.message : ""
+            );
+          } else {
+            setChatSelectionHeader(false);
+          }
+        }}
+        style={{
+          backgroundColor:
+            showChatSelectionHeader &&
+            selectedIds.includes(
+              item.type === "message" && item.message.message
+                ? item.message.message
+                : ""
+            )
+              ? "#F4EFFF"
+              : "transparent",
+        }}
+      >
+        <RenderMessages
+          isGroup={isGroup}
+          item={item}
+          onLongPress={() => {
+            if (
+              item.type == "date" ||
+              item.message.messageType == "added" ||
+              item.message.messageType == "removed" ||
+              item.message.messageType == "left"
+            )
+              return;
+            //  Alert.alert('okay');
+            item.type === "message" &&
+              item.message.isDownloaded &&
+              handleLongPress(
+                item.type === "message" && item.message ? item.message : ""
+              );
+            // setChatSelectionHeader(true)
+          }}
+          serverTime={serverTime}
+          chatKey={chatKey}
+          isConnected={isConnected}
+          onPressMedia={onPressMedia}
+        />
+      </TouchableOpacity>
+    ),
+    [
+      isGroup,
+      serverTime,
+      chatKey,
+      isConnected,
+      onPressMedia,
+      showChatSelectionHeader,
+      selectedIds,
+      handleLongPress,
+      toggleSelect,
+      setChatSelectionHeader,
+    ]
   );
+
+  // Memoized message list component for better performance
+  const MessageList = useMemo(
+    () => (
+      <AppList
+        data={messages}
+        ref={flatListRef}
+        ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}
+        contentContainerStyle={styles.contentContainer}
+        renderItem={renderMessage}
+        inverted
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+        initialNumToRender={10}
+        maxToRenderPerBatch={5}
+        windowSize={10}
+        removeClippedSubviews={true}
+        getItemLayout={(data, index) => ({
+          length: 80, // Approximate item height
+          offset: 80 * index,
+          index,
+        })}
+        ListHeaderComponent={() =>
+          isLoadingMore ? (
+            <AppView style={{ padding: 20, alignItems: "center" }}>
+              <ActivityIndicator size="small" color={theme.themeColor} />
+            </AppView>
+          ) : null
+        }
+      />
+    ),
+    [messages, renderMessage, handleScroll, isLoadingMore, theme.themeColor]
+  );
+
+  const emitTyoing = useRef(
+    Utility.debounce(() => {
+      const payload = {
+        roomId: roomId,
+        typingBy: userId,
+      };
+      const currentSocket = getSocket();
+      currentSocket?.emit("typing", payload);
+    }, 1000) // Debounce typing events by 1 second
+  ).current;
+
+  // Cleanup typing timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+    };
+  }, []);
 
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
@@ -1815,8 +2480,9 @@ const ChatMessages = ({ route, navigation }: any) => {
               onPressBlock={() => _blockUser(isBlocked)}
               creaded_by={groupDetails?.created_by}
               roomDetails={route?.params?.participantDetails}
+              isTyping={isTyping}
               onPressBack={() => {
-                setChatroomId(roomId);
+                //setChatroomId(roomId);
                 navigation.goBack();
                 //reset(RouteNames.bottomTab);
               }}
@@ -1846,16 +2512,19 @@ const ChatMessages = ({ route, navigation }: any) => {
             style={{ flex: 1 }}
           >
             <AppView style={styles.messagesContainer}>
-              <AppList
-                data={messages}
-                ref={flatListRef}
-                ItemSeparatorComponent={() => (
-                  <AppView style={{ height: 10 }} />
-                )}
-                contentContainerStyle={styles.contentContainer}
-                renderItem={renderMessage}
-                inverted
-              />
+              {isInitializing ? (
+                <AppView
+                  style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    alignItems: "center",
+                  }}
+                >
+                  <ActivityIndicator size="large" color={theme.themeColor} />
+                </AppView>
+              ) : (
+                MessageList
+              )}
             </AppView>
 
             {isBlocked || userBlocked || panicStatus ? null : (
@@ -1866,6 +2535,7 @@ const ChatMessages = ({ route, navigation }: any) => {
                   setShowAttachmentPicker(!showAttachmentPicker)
                 }
                 sendMessage={sendMessage}
+                onChangeText={(text: string) => emitTyoing()}
                 handleImagePickedVideo={handleImagePickedVideo}
                 handleImagePicked={handleImagePicked}
                 handleDocumentPicked={handleDocumentPicked}

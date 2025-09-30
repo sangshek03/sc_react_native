@@ -29,6 +29,7 @@ import {
 } from "../../../res/Network/URL";
 import NetworkManager from "../../../res/Network/NetworkManager";
 import { RouteNames } from "../../../res/navigation/routenames";
+import useStore from "../../zustand/store";
 
 type FormData = {
   groupName: string;
@@ -36,6 +37,7 @@ type FormData = {
 const EditGroup = ({ navigation, route }: any) => {
   const { t } = useTranslation();
   const { groupName, image, uniqueId, _id } = route?.params?.roomDetails;
+  const { setIsNotificationReceived } = useStore();
   const { control, handleSubmit, setValue } = useForm<FormData>({
     defaultValues: {
       groupName,
@@ -79,6 +81,8 @@ const EditGroup = ({ navigation, route }: any) => {
       );
       Logger.log("edit  group res", res);
       if (res?.code == 200) {
+        setIsNotificationReceived(true);
+
         navigation.goBack();
       }
     } catch (error) {
