@@ -223,6 +223,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
 
   const getAdjustedTime = (messageTime: number): Date => {
     messageTime = messageTime * 1000; // normalize to ms
+    // If serverTime is not available or invalid, return null to indicate we should wait
 
     const deviceTime = Date.now();
 

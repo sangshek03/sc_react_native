@@ -55,7 +55,7 @@ import {
   updateChatRoomMessage,
 } from "../../realm/chatRoomUtils";
 import Realm from "realm";
-import { getData, saveData } from "../../utils/storage";
+import { getData, removeData, saveData } from "../../utils/storage";
 import {
   deleteMessagesFromRealm,
   markDeliveredByLocalId,
@@ -248,6 +248,7 @@ const ChatListScreen = (props: any) => {
 
   useFocusEffect(
     useCallback(() => {
+      removeData("localRoomData");
       setSearchValue("");
       // Load serverTime from storage first (synchronously available), then fetch fresh from API
       _getStoreServerTime();
@@ -314,7 +315,9 @@ const ChatListScreen = (props: any) => {
     await setUser(localUserData);
 
     await _getContactList(localUserData?._id);
-    await _getUnDeliveredMessages(localUserData);
+    localUserData.loginKey == 2
+      ? null
+      : await _getUnDeliveredMessages(localUserData);
     // try {
     //   const userId = localUserData?._id;
     //   const syncKey = `undelivered_synced_${userId}`;
@@ -667,6 +670,7 @@ const ChatListScreen = (props: any) => {
             participantDetails: {
               ...item?.item?.roomDetails?.participant_list?.[0]
                 ?.participant_details,
+              isGroup: item?.item?.roomDetails?.isGroup,
               isBlocked:
                 item?.item?.roomDetails?.participant_list?.[0]?.isBlocked,
             },

@@ -5,6 +5,7 @@ import {
 } from "@react-navigation/native";
 import { Logger } from "../Helper";
 import { RouteNames } from "./routenames";
+import { saveData } from "../../src/utils/storage";
 
 export const navigationRef = createRef<NavigationContainerRef<any>>();
 export const routeNameRef = createRef<string>();

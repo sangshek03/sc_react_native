@@ -250,13 +250,7 @@ export default class Utility {
 
   saveToHiSiren = async (localUri, fileName, messageType) => {
     const sdkVersion = parseInt(Platform.Version);
-    if (isAndroid) {
-      const isPermissionGranted = await requestAllPermissions();
-      Logger.log("isPermissionGranted", isPermissionGranted);
-      if (!isPermissionGranted) {
-        return;
-      }
-    }
+
     const baseDir = Platform.select({
       ios: `${RNFS.DocumentDirectoryPath}/HiSiren`,
       android:

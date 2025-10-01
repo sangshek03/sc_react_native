@@ -3,8 +3,6 @@ import { requestAudioPermission } from "./permissionHandler";
 import { Logger } from "../../res/Helper";
 
 export async function startRecording(onProgress?: (pos: number) => void) {
-  const hasPermission = await requestAudioPermission();
-  if (!hasPermission) return;
   const result = await AudioRecorderPlayer.startRecorder();
   AudioRecorderPlayer.addRecordBackListener((e) => {
     onProgress?.(e.currentPosition);

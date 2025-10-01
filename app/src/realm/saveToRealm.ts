@@ -102,8 +102,9 @@ export function updateMessageStatus({
         const idx = details.findIndex(
           (d: any) => String(d.participantId) === String(participantId)
         );
-
+        Logger.log("idx", idx);
         if (idx !== -1) {
+          Logger.log("details", details);
           // update in place
           //if (details[idx].status === "seen") return;
           details[idx].status = newStatus;

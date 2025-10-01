@@ -354,6 +354,10 @@ const App = () => {
         Logger.log("ack_user_global_receiver", data);
 
         if (data?.isGroup) {
+          if (data?.actionId == userId && data?.messageType == "left") {
+            return;
+          }
+
           const {
             roomId,
             messageType,

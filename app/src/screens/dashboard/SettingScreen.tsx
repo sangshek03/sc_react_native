@@ -80,6 +80,7 @@ const SettingScreen = () => {
         }
         disconnectSocket();
         clearUser();
+        removeData("localRoomData");
         setInitialRouteName(RouteNames.login);
         removeData(asyncStorageKey.access_token);
         removeData(asyncStorageKey.refresh_token);
@@ -108,8 +109,9 @@ const SettingScreen = () => {
       if (resp !== undefined && resp.code === 200) {
         const status = resp.data.isNotification;
         Logger.log("status", status);
+        setUser({ ...user, isNotification: status });
+
         setNotificationEnableDisable(!showNotificationEnableDisable);
-        //setUser({ ...resp?.data, isNotification: status || isNotification });
       }
     } catch (error) {
       Logger.log("Error Notification", error);

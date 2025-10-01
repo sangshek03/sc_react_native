@@ -22,6 +22,7 @@ class MainApplication : Application(), ReactApplication {
                 add(NoMediaPackage())
                 add(MediaStorePackage())
                 add(AllFilesPermissionPackage())
+              add(CallStatePackage())
 
             }
 

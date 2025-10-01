@@ -38,7 +38,7 @@ import NetworkManager from "../../../res/Network/NetworkManager";
 import { SIGNIN, SOCKET_URL } from "../../../res/Network/URL";
 import { reset } from "../../../res/navigation/rootNavigation";
 import Utility, { deleteHiAstroFolders } from "../../utils/Utility";
-import { _storeData, getData, saveData } from "../../utils/storage";
+import { _storeData, getData, removeData, saveData } from "../../utils/storage";
 import useStore from "../../zustand/store";
 import { useRealm } from "@realm/react";
 import { initSocket } from "../../utils/socket";
@@ -96,6 +96,7 @@ const LoginScreen: React.FC<
       Logger.log("signin res", res);
       if (res != undefined) {
         if (res?.code == 200) {
+          removeData("localRoomData");
           saveData("loginTimeStamp", String(Date.now() / 1000));
           NetworkManager.networkManagerInstance!.token = res?.data?.accessToken;
           // const socket = initSocket(`${SOCKET_URL}?userId=${res?.data?._id}`);

@@ -350,6 +350,12 @@ export const updateUnreadCount = (
 export const deleteChatRoom = (realm: any, roomId: string): void => {
   try {
     const chatRoom = realm.objectForPrimaryKey("ChatRoom", roomId);
+    if (!realm || realm.isClosed) {
+      Logger.log(
+        "Cannot update unread count: Realm is not available or closed"
+      );
+      return;
+    }
     if (chatRoom) {
       realm.write(() => {
         realm.delete(chatRoom);

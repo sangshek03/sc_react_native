@@ -10,6 +10,7 @@ import {
   Alert,
   Linking,
   AppState,
+  PermissionsAndroid,
 } from "react-native";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { AppIcon, AppView, ImagePickerBottomSheet } from "./commonComponents";
@@ -36,10 +37,8 @@ import { startRecording, stopRecording } from "../../src/utils/audioUtils";
 import { Vibration } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAudioPlayer } from "./AudioPlayerProvider";
-
-//import {CallDetectorManager} from "@huddle01/react-native-call-detection";
-// @ts-ignore
-//import CallDetectorManager from "react-native-call-detection";
+import { NativeModules, NativeEventEmitter } from "react-native";
+const { CallState } = NativeModules;
 
 const ChatTextInput = (props: any) => {
   const {
@@ -80,27 +79,47 @@ const ChatTextInput = (props: any) => {
   const isLongPressActive = useRef(false);
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
 
-  let callDetector: any = null;
-  // useEffect(() => {
-  //   // Start listening for call events
-  //   callDetector = new CallDetectorManager((event: any, number: any) => {
-  //     if (event === "Incoming" || event === "Offhook") {
-  //       // Call in progress → disable recording
-  //       setRecordingDisabled(true);
-  //       //Utility.sharedInstance.showToast("You cannot record while on a phone call.");
-  //     } else if (event === "Disconnected") {
-  //       // Call ended → enable recording again
-  //       setRecordingDisabled(false);
-  //     }
-  //   });
-  //   return () => {
-  //     // Clean up when leaving the screen
-  //     if (callDetector) {
-  //       callDetector.dispose();
-  //     }
-  //   };
-  // }, []);
+  useEffect(() => {
+    const init = async () => {
+      if (Platform.OS === "android") {
+        // Check if permission is already granted
+        const granted = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE
+        );
+        if (granted) {
+          // ✅ Initial check
+          Logger.log("READ_PHONE_STATE permission already granted");
+          Logger.log("CallState", CallState);
+          const onCall = await CallState.isOnCall();
+          Logger.log("onCall", onCall);
+          setRecordingDisabled(onCall);
 
+          // ✅ Start listening for updates
+          CallState.startListening();
+
+          const eventEmitter = new NativeEventEmitter(CallState);
+          const subscription = eventEmitter.addListener(
+            "CallStatusChanged",
+            (state) => {
+              Logger.log("state", state);
+              if (state === "Offhook" || state === "Ringing") {
+                setRecordingDisabled(true);
+              } else if (state === "Idle") {
+                setRecordingDisabled(false);
+              }
+            }
+          );
+
+          return () => {
+            subscription.remove();
+            CallState.stopListening();
+          };
+        }
+      }
+    };
+
+    init();
+  }, []);
   const sendMe = () => {
     sendMessage(inputText);
     setInputText("");
@@ -140,6 +159,12 @@ const ChatTextInput = (props: any) => {
   };
 
   const _startRecording = async () => {
+    // Don't start recording if user has already swiped to cancel
+    if (shouldCancelRecording) {
+      Logger.log("Recording cancelled due to swipe gesture");
+      return;
+    }
+
     setIsRecording(true);
     setShouldCancelRecording(false);
     setIsSwipeToCancel(false);
@@ -262,22 +287,31 @@ const ChatTextInput = (props: any) => {
   const sdkVersion = Platform.Version;
 
   const bottomMargin = 80;
+  const touchStartTime = useRef<number>(0);
+  const isReadyToRecord = useRef(true);
+  const { AllFilesPermission } = NativeModules;
 
   // Touch handlers for swipe-to-cancel
   const handleTouchStart = async (event: any) => {
-    if (recordingDisabled) return;
+    touchStartTime.current = Date.now();
+    if (recordingDisabled) {
+      Utility.sharedInstance.showToast("You cannot record during a call.");
+      return;
+    }
+    if (!isReadyToRecord.current) {
+      return;
+    }
     const { pageX, pageY } = event.nativeEvent;
     touchStartX.current = pageX;
     touchStartY.current = pageY;
 
     if (isAndroid) {
       const res = await requestAudioPermission();
-      Logger.log("res", res);
+      Logger.log("res audio permission", res);
       if (!res) {
-        // Utility.sharedInstance.showToast("Audio permission denied");
         Alert.alert(
           "Permission Needed",
-          "Please enable microphone permission in Settings to continue.",
+          "Please enable microphone and phone state permissions in Settings to continue.",
           [
             {
               text: "Cancel",
@@ -290,20 +324,52 @@ const ChatTextInput = (props: any) => {
           ]
         );
         return;
+      } else {
+        const hasAllAccess = await AllFilesPermission.isPermissionGranted();
+        Logger.log("hasAllAccess", hasAllAccess);
+        if (!hasAllAccess) {
+          Alert.alert(
+            "All Files Access Required",
+            "To manage media folders properly, please enable 'All Files Access' permission in settings.",
+            [
+              {
+                text: "Cancel",
+                style: "cancel",
+                onPress: () => {},
+              },
+              {
+                text: "Open Settings",
+                onPress: () => AllFilesPermission.openPermissionSettings(),
+              },
+            ]
+          );
+          return;
+        }
+      }
+
+      // Only start recording if permissions are granted
+      if (res) {
+        Utility.sharedInstance.showToast(
+          "Hold to record, swipe left to cancel"
+        );
+
+        // Start long press timer - increase delay to ensure it's a proper long press
+        longPressTimer.current = setTimeout(() => {
+          isLongPressActive.current = true;
+          _startRecording();
+          isReadyToRecord.current = false;
+        }, 800); // Increased from 500ms to 800ms for better long press detection
       }
     }
-    Utility.sharedInstance.showToast("Hold to record, swipe left to cancel");
-
-    // Start long press timer
-    longPressTimer.current = setTimeout(() => {
-      isLongPressActive.current = true;
-      _startRecording();
-    }, 500);
   };
 
   const handleTouchMove = (event: any) => {
-    if (!isLongPressActive.current) return;
-
+    if (recordingDisabled) {
+      //Utility.sharedInstance.showToast("You cannot record during a call.");
+      return;
+    }
+    // Allow swipe gestures even if long press hasn't completed yet
+    // This provides better UX by showing swipe feedback immediately
     const { pageX } = event.nativeEvent;
     const deltaX = pageX - touchStartX.current;
     const swipeThreshold = -100;
@@ -358,12 +424,24 @@ const ChatTextInput = (props: any) => {
   };
 
   const handleTouchEnd = (event: any) => {
-    // Clear long press timer
+    if (recordingDisabled) {
+      Utility.sharedInstance.showToast("You cannot record during a call.");
+      return;
+    }
+    const touchDuration = Date.now() - touchStartTime.current;
+
+    // Always clear the long press timer
     if (longPressTimer.current) {
       clearTimeout(longPressTimer.current);
       longPressTimer.current = null;
     }
 
+    // Ignore short taps
+    if (touchDuration < 800) {
+      return;
+    }
+
+    // Only handle recording stop/cancel if we actually started recording (long press completed)
     if (isLongPressActive.current) {
       const { pageX } = event.nativeEvent;
       const deltaX = pageX - touchStartX.current;
@@ -374,6 +452,13 @@ const ChatTextInput = (props: any) => {
       } else {
         _stopRecording();
       }
+      isLongPressActive.current = false;
+      isReadyToRecord.current = true;
+    } else {
+      // If user lifted finger before long press completed, just reset state
+      // This prevents accidental recording on quick taps
+      setIsSwipeToCancel(false);
+      setShouldCancelRecording(false);
     }
 
     isLongPressActive.current = false;
@@ -527,7 +612,6 @@ const ChatTextInput = (props: any) => {
                 iconstyle={{ width: 40, height: 40 }}
               /> */}
             </Animated.View>
-
             {/* Record Button with Touch Handlers */}
             <Animated.View
               style={[
