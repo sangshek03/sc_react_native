@@ -153,6 +153,7 @@ export class Message extends Realm.Object {
   isDownloaded?: boolean;
   isForwarded?: boolean;
   sender_phoneNumber?: string;
+
   media_duration?: string;
 
   static schema = {
@@ -178,6 +179,7 @@ export class Message extends Realm.Object {
       isDownloaded: "bool?",
       isForwarded: "bool?",
       sender_phoneNumber: "string?",
+
       media_duration: "string?",
     },
   };

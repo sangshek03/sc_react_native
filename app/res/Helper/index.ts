@@ -214,10 +214,10 @@ export const getContactName = async (
 
   const key = phoneNumber?.replace("+91", "");
 
-  // Return cached result if available
-  if (contactNameCache[key]) {
-    return contactNameCache[key];
-  }
+  // // Return cached result if available
+  // if (contactNameCache[key]) {
+  //   return contactNameCache[key];
+  // }
 
   const hasContactsPermission = await getData("hasContactsPermission");
   Logger.log("hasContactsPermission", hasContactsPermission);
@@ -228,7 +228,7 @@ export const getContactName = async (
   }
 
   try {
-    const results = await Contacts.getContactsMatchingString(key);
+    const results = await Contacts.getContactsByPhoneNumber(key);
     Logger.log("results", results);
     const found = results?.[0]?.displayName ?? key;
     contactNameCache[key] = found;

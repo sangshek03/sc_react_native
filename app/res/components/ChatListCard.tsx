@@ -77,6 +77,9 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
       : "";
   const { user, searchValue, hasContactsPermission, setHasContactsPermission } =
     useStore();
+  const [displayName, setDisplayName] = useState(
+    senderPhone?.replace("+91", "") ?? ""
+  );
   const realm = useRealm();
   const avatarUrl = imageUrl?.startsWith("/")
     ? ASSET_URL + imageUrl
@@ -92,16 +95,11 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
   const { showImagePreview } = useImagePreview();
   const [contactNames, setContactNames] = useState<Record<string, string>>({});
   const nameCache = useRef<Record<string, string>>({});
-  const [displayName, setDisplayName] = useState(
-    senderPhone?.replace("+91", "") ?? ""
-  );
 
   useFocusEffect(
     React.useCallback(() => {
       Logger.log("senderPhone=>>>>>>", senderPhone);
-      isGroup
-        ? null
-        : senderPhone && hasContactsPermission && _getContactName(senderPhone);
+      senderPhone && hasContactsPermission && _getContactName(senderPhone);
     }, [senderPhone, searchValue, hasContactsPermission])
   );
 
@@ -110,7 +108,7 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
 
     //if (nameCache.current[key]) return nameCache.current[key];
     try {
-      const results = await Contacts.getContactsMatchingString(key);
+      const results = await Contacts.getContactsByPhoneNumber(key);
       Logger.log("results", results);
       const found = results?.[0]?.displayName ?? key;
       nameCache.current[key] = found;
@@ -254,7 +252,7 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
                 ? senderId == user?._id
                   ? `You: ${message}`
                   : senderName
-                  ? `${senderName}: ${message}`
+                  ? `${displayName ?? senderPhone}: ${message}`
                   : ""
                 : message}
             </AppText>

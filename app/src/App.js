@@ -385,6 +385,8 @@ const App = () => {
               roomId: roomId,
               sender_name: sender_name,
               roomName: "",
+              sender_phoneNumber:
+                data?.sender_phoneNumber ?? data?.receiverPhoneNumber,
               senderId: toId,
               message: message,
               addedTo_name: addedTo_name,
@@ -400,7 +402,8 @@ const App = () => {
               lastMessageTime: send_timeStamp,
               senderId: toId,
               message: message,
-              sender_phoneNumber: data?.sender_phoneNumber || "",
+              sender_phoneNumber:
+                data?.sender_phoneNumber ?? data?.receiverPhoneNumber,
               messageType: messageType,
               unRead_count: currentUnread + 1,
               senderName: sender_name || "",
@@ -625,7 +628,7 @@ const App = () => {
           messageType: messageType,
 
           isDownloaded: messageType == "text" ? true : false,
-          sender_phoneNumber: "",
+          sender_phoneNumber: sender_phoneNumber ?? receiverPhoneNumber,
           addedTo_name:
             messageType == "added"
               ? localUserData?._id == actionId
@@ -651,7 +654,7 @@ const App = () => {
           lastMessageTime: send_timeStamp,
           senderId: senderId,
           message: message,
-          sender_phoneNumber: "",
+          sender_phoneNumber: sender_phoneNumber ?? receiverPhoneNumber,
 
           messageType: messageType,
           unRead_count:
@@ -752,7 +755,7 @@ const App = () => {
     updateChatRoomMessage(realm, roomId, {
       lastMessageTime: send_timeStamp,
       senderId: senderId,
-      sender_phoneNumber: data?.isGroup ? "" : data?.sender_phoneNumber,
+      sender_phoneNumber: data?.sender_phoneNumber ?? data?.receiverPhoneNumber,
       message: encrypted_message,
       messageType: messageType,
       unRead_count: currentUnread + 1,
@@ -771,7 +774,7 @@ const App = () => {
   const missedMessages = async (messages, currentSocket) => {
     const localUserData = await getData("userData");
     messages?.data?.forEach(async (item) => {
-      Logger.log("item.messageType", item.messageType);
+      Logger.log("socket missed messages", messages);
       if (item.messageType == "delete_msg") {
         const ids = [];
         ids.push(item.localId);
@@ -836,12 +839,12 @@ const App = () => {
             ? receiverPhoneNumber
             : contactName
           : "",
-        sender_phoneNumber: sender_phoneNumber,
+        sender_phoneNumber: sender_phoneNumber ?? receiverPhoneNumber,
         mediaType: mediaType ?? "",
         media_name: media_name ?? "",
         media_duration: media_duration ?? "",
       };
-
+      Logger.log("socket missed messages newMessage", !isGroup);
       currentSocket?.emit("ack_global_messages", item);
 
       const existing = realm.objectForPrimaryKey("Message", String(localId));
@@ -921,7 +924,7 @@ const App = () => {
           : senderContactName == ""
           ? sender_phoneNumber
           : senderContactName,
-        sender_phoneNumber: sender_phoneNumber,
+        sender_phoneNumber: sender_phoneNumber ?? receiverPhoneNumber,
         actionName: isGroup
           ? contactName == ""
             ? receiverPhoneNumber
@@ -1221,7 +1224,7 @@ const App = () => {
         const currentUnread =
           chatRoom?.roomDetails?.message_details?.unRead_count || 0;
         updateChatRoomMessage(realm, roomId, {
-          sender_phoneNumber: isGroup == "true" ? "" : sender_phoneNumber,
+          sender_phoneNumber: sender_phoneNumber ?? receiverPhoneNumber,
           lastMessageTime: Number(send_timeStamp),
           senderId: String(sendBy),
           message: String(encrypted_message),

@@ -11,6 +11,7 @@ import {
   Linking,
   AppState,
   PermissionsAndroid,
+  SafeAreaView,
 } from "react-native";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { AppIcon, AppView, ImagePickerBottomSheet } from "./commonComponents";
@@ -53,6 +54,69 @@ const ChatTextInput = (props: any) => {
     activeOpacity,
     onChangeText,
   } = props;
+
+  // Function to get dynamic bottom spacing for different Android versions
+  const getBottomSpacing = () => {
+    if (Platform.OS !== "android") {
+      return useSafeAreaInsets().bottom;
+    }
+
+    const safeAreaBottom = useSafeAreaInsets().bottom;
+    const androidVersion = Platform.Version;
+
+    // When keyboard is open, eliminate bottom spacing completely
+    if (isKeyboardOpen) {
+      // KeyboardAvoidingView handles positioning when keyboard is open
+      console.log(
+        "Keyboard open, using zero spacing - KeyboardAvoidingView handles positioning"
+      );
+      return 0;
+    }
+
+    // When keyboard is closed, use version-specific spacing
+    // Check if gesture navigation is likely enabled (safe area bottom is very small or zero)
+    const isLikelyGestureNavigation = safeAreaBottom <= 8;
+
+    // Additional check: if safe area is very small and we're on a modern Android version
+    const screenHeight = Dimensions.get("window").height;
+    const screenData = Dimensions.get("screen");
+    const hasGestureArea = screenData.height - screenHeight > 0;
+
+    console.log(
+      "Screen dimensions - Window height:",
+      screenHeight,
+      "Screen height:",
+      screenData.height,
+      "Has gesture area:",
+      hasGestureArea
+    );
+
+    // Combine both detection methods for better accuracy
+    const isGestureNavigation = isLikelyGestureNavigation || hasGestureArea;
+
+    // For Android 15 (API level 35), we need extra spacing
+    if (androidVersion >= 35) {
+      // If gesture navigation is enabled, we need more spacing
+      const baseSpacing = isGestureNavigation ? 80 : 55;
+      const spacing = Math.max(safeAreaBottom, baseSpacing);
+      console.log(
+        `Android 15+ detected, gesture nav: ${isGestureNavigation}, using spacing:`,
+        spacing
+      );
+      return spacing;
+    }
+
+    // For other Android versions, use safe area with minimum padding
+    // If gesture navigation is enabled, we need more spacing
+    const baseSpacing = isGestureNavigation ? 25 : 8;
+    const spacing = Math.max(safeAreaBottom, baseSpacing);
+    console.log(
+      `Other Android version, gesture nav: ${isGestureNavigation}, using spacing:`,
+      spacing
+    );
+    return spacing;
+  };
+
   const [inputText, setInputText] = useState("");
   //const [showAttachmentPicker, setShowAttachmentPicker] = useState(false);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
@@ -159,11 +223,11 @@ const ChatTextInput = (props: any) => {
   };
 
   const _startRecording = async () => {
-    // Don't start recording if user has already swiped to cancel
-    if (shouldCancelRecording) {
-      Logger.log("Recording cancelled due to swipe gesture");
-      return;
-    }
+    // // Don't start recording if user has already swiped to cancel
+    // if (shouldCancelRecording) {
+    //   Logger.log("Recording cancelled due to swipe gesture");
+    //   return;
+    // }
 
     setIsRecording(true);
     setShouldCancelRecording(false);
@@ -292,18 +356,18 @@ const ChatTextInput = (props: any) => {
   const { AllFilesPermission } = NativeModules;
 
   // Touch handlers for swipe-to-cancel
-  const handleTouchStart = async (event: any) => {
+  const handleTouchStart = async () => {
     touchStartTime.current = Date.now();
     if (recordingDisabled) {
       Utility.sharedInstance.showToast("You cannot record during a call.");
       return;
     }
-    if (!isReadyToRecord.current) {
-      return;
-    }
-    const { pageX, pageY } = event.nativeEvent;
-    touchStartX.current = pageX;
-    touchStartY.current = pageY;
+    // if (!isReadyToRecord.current) {
+    //   return;
+    // }
+    //const { pageX, pageY } = event.nativeEvent;
+    //touchStartX.current = pageX;
+    // touchStartY.current = pageY;
 
     if (isAndroid) {
       const res = await requestAudioPermission();
@@ -349,16 +413,17 @@ const ChatTextInput = (props: any) => {
 
       // Only start recording if permissions are granted
       if (res) {
-        Utility.sharedInstance.showToast(
-          "Hold to record, swipe left to cancel"
-        );
+        _startRecording();
+        // Utility.sharedInstance.showToast(
+        //   "Hold to record, swipe left to cancel"
+        // );
 
         // Start long press timer - increase delay to ensure it's a proper long press
-        longPressTimer.current = setTimeout(() => {
-          isLongPressActive.current = true;
-          _startRecording();
-          isReadyToRecord.current = false;
-        }, 800); // Increased from 500ms to 800ms for better long press detection
+        // longPressTimer.current = setTimeout(() => {
+        //   isLongPressActive.current = true;
+        //   _startRecording();
+        //   isReadyToRecord.current = false;
+        // }, 800); // Increased from 500ms to 800ms for better long press detection
       }
     }
   };
@@ -523,24 +588,35 @@ const ChatTextInput = (props: any) => {
   };
 
   return (
-    <>
+    <SafeAreaView style={{}}>
       <AppView
         isRow
         style={{
           // alignItems: "center",
           //alignSelf: "center",
-
-          marginBottom: useSafeAreaInsets().bottom + 120,
+          //position: "absolute",
+          //bottom: 0,
+          paddingBottom: Platform.OS === "android" ? 4 : 0,
+          marginBottom: getBottomSpacing(),
           justifyContent: "space-between",
           marginHorizontal: 16,
         }}
       >
         <AppView isRow style={styles.inputContainer}>
+          {isRecording ? (
+            <TouchableOpacity onPress={() => _cancelRecording()}>
+              <AppIcon
+                source={require("../../res/assets/png/bin.png")}
+                iconstyle={{ marginLeft: 10, width: 30, height: 30 }}
+              />
+            </TouchableOpacity>
+          ) : null}
           <TextInput
+            editable={!isRecording}
             onPressIn={onFocus}
             caretHidden={isRecording}
             cursorColor={theme.themeColor}
-            placeholderTextColor={isRecording ? "red" : theme.color89}
+            placeholderTextColor={isRecording ? "green" : theme.color89}
             style={[
               styles.input,
               {
@@ -567,6 +643,7 @@ const ChatTextInput = (props: any) => {
             }
           />
           <TouchableOpacity
+            disabled={isRecording}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={{
               marginRight: 15,
@@ -578,9 +655,10 @@ const ChatTextInput = (props: any) => {
             }}
             onPress={onPressAttachment}
           >
-            <Paperclip />
+            {isRecording ? null : <Paperclip />}
           </TouchableOpacity>
           <TouchableOpacity
+            disabled={isRecording}
             style={{
               marginRight: 15,
               bottom: 8,
@@ -589,31 +667,15 @@ const ChatTextInput = (props: any) => {
             }}
             onPress={() => handleCamera()}
           >
-            <Camera />
+            {isRecording ? null : <Camera />}
           </TouchableOpacity>
         </AppView>
         {inputText == "" ? (
           <View style={{ position: "absolute", right: 0, bottom: 2 }}>
             {/* Cancel UI Overlay */}
-            <Animated.View
-              style={[
-                styles.cancelOverlay,
-                {
-                  opacity: cancelOpacity,
-                  transform: [{ translateX: translateX }],
-                },
-              ]}
-            >
-              {/* <View style={styles.cancelContainer}>
-                <DeleteIcon color={"#FFFF"} />
-              </View> */}
-              {/* <AppIcon
-                source={require("../../res/assets/png/bin.png")}
-                iconstyle={{ width: 40, height: 40 }}
-              /> */}
-            </Animated.View>
+
             {/* Record Button with Touch Handlers */}
-            <Animated.View
+            <TouchableOpacity
               style={[
                 styles.recordButton,
                 {
@@ -623,9 +685,9 @@ const ChatTextInput = (props: any) => {
                   transform: [{ translateX: translateX }, { scale: scale }],
                 },
               ]}
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
+              onPress={isRecording ? _stopRecording : handleTouchStart}
+              //onTouchMove={handleTouchMove}
+              //onTouchEnd={handleTouchEnd}
             >
               <View
                 style={{
@@ -635,9 +697,13 @@ const ChatTextInput = (props: any) => {
                   justifyContent: "center",
                 }}
               >
-                <Record width={26} height={26} />
+                {isRecording ? (
+                  <Send width={26} height={26} />
+                ) : (
+                  <Record width={26} height={26} />
+                )}
               </View>
-            </Animated.View>
+            </TouchableOpacity>
           </View>
         ) : (
           <TouchableOpacity
@@ -687,7 +753,7 @@ const ChatTextInput = (props: any) => {
           />
         </KeyboardAvoidingView>
       )}
-    </>
+    </SafeAreaView>
   );
 };
 

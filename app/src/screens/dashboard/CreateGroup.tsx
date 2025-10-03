@@ -438,6 +438,7 @@ const CreateGroup = ({ navigation, route }: any) => {
             roomName: "",
             senderId: user?._id,
             message: "Added the room",
+            sender_phoneNumber: element.number,
             addedTo_name: element?.name,
             messageType: "added", // text,image,video,voice, doc, sticker
             send_timeStamp: serverTime, // In seconds

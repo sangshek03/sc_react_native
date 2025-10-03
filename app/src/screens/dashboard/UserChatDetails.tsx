@@ -92,7 +92,7 @@ const UserChatDetails = ({ navigation, route }: any) => {
   const [contactName, setContactName] = useState("");
   const _getContactName = async (phoneNumber: string) => {
     const key = phoneNumber.replace("+91", "");
-    const results = await Contacts.getContactsMatchingString(key);
+    const results = await Contacts.getContactsByPhoneNumber(key);
     Logger.log("results", results);
     const found = results?.[0]?.displayName ?? "";
     setContactName(found);

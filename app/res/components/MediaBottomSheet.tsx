@@ -183,7 +183,7 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
           />
           <MediaOption
             iconName={documentIcon}
-            label="Document"
+            label="Documents"
             color="white"
             onPress={() => pickDocument()}
           />

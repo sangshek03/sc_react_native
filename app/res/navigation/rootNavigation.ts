@@ -5,7 +5,7 @@ import {
 } from "@react-navigation/native";
 import { Logger } from "../Helper";
 import { RouteNames } from "./routenames";
-import { saveData } from "../../src/utils/storage";
+import { removeData, saveData } from "../../src/utils/storage";
 
 export const navigationRef = createRef<NavigationContainerRef<any>>();
 export const routeNameRef = createRef<string>();
@@ -65,7 +65,7 @@ export const _navigationOnTap = (remoteMessage: any): void => {
       onlineStatus: remoteMessage?.data?.onlineStatus == "true" ? true : false,
       _id: remoteMessage?.data?.sendBy,
     };
-
+    removeData("localRoomData");
     navigate(RouteNames.chatmessages, {
       chat_encryptedId: remoteMessage?.data?.chatkeyId,
       roomId: remoteMessage?.data?.roomId,

@@ -118,16 +118,6 @@ type ChatListItem =
   | { type: "message"; message: Message }
   | { type: "date"; _id: string }; // or label: string
 
-const dummyMessages: Message[] = [
-  // {
-  //   senderId: "688a1a41bd7ae062f8eefa08",
-  //   message:
-  //     "https://astro-dev01.s3.ap-south-1.amazonaws.com/images/ASTRO_userMDWRCILV41/profle-image/image-7c688b8a-87fc-4a5e-925a-85d3be8fb3f47237375301524278030.jpg",
-  //   messageType: "image",
-  //   send_timeStamp: Date.now(),
-  // },
-];
-//let roomActiveUsers: any[] = [];
 const ChatMessages = ({ route, navigation }: any) => {
   Logger.log("route", route?.params);
   const realm = useRealm();
@@ -396,7 +386,7 @@ const ChatMessages = ({ route, navigation }: any) => {
   useEffect(() => {
     if (isConnected && pendingMessagesRef.current.length > 0) {
       setIsSocketConnected(false);
-      _socketConnect(isGroup);
+      //_socketConnect(isGroup);
 
       // Wait a bit for socket to connect, then resend pending messages
       setTimeout(() => {
@@ -424,44 +414,40 @@ const ChatMessages = ({ route, navigation }: any) => {
               );
               // Keep message in pending if no ACK
             }, 10000);
+            const socket = getSocket();
+            socket?.emit("send_messages", socketMessage, (ack: any) => {
+              Logger.log("ack for resent message", ack);
+              clearTimeout(ackTimeout);
 
-            socketRef.current?.emit(
-              "send_messages",
-              socketMessage,
-              (ack: any) => {
-                Logger.log("ack for resent message", ack);
-                clearTimeout(ackTimeout);
-
-                // Update message status from pending to un_delivered
-                try {
-                  const message = realm.objectForPrimaryKey(
-                    "Message",
-                    msg.message.localId
-                  );
-                  if (message) {
-                    realm.write(() => {
-                      const seenDetails = message.seen_details as any[];
-                      const updatedSeenDetails = seenDetails.map(
-                        (detail: any) => ({
-                          ...detail,
-                          status:
-                            detail.status === "pending"
-                              ? "un_delivered"
-                              : detail.status,
-                          ack_status: true,
-                        })
-                      );
-                      message.seen_details = updatedSeenDetails as any;
-                    });
-                  }
-                } catch (error) {
-                  Logger.log(
-                    "Error updating resent message status after ACK:",
-                    error
-                  );
+              // Update message status from pending to un_delivered
+              try {
+                const message = realm.objectForPrimaryKey(
+                  "Message",
+                  msg.message.localId
+                );
+                if (message) {
+                  realm.write(() => {
+                    const seenDetails = message.seen_details as any[];
+                    const updatedSeenDetails = seenDetails.map(
+                      (detail: any) => ({
+                        ...detail,
+                        status:
+                          detail.status === "pending"
+                            ? "un_delivered"
+                            : detail.status,
+                        ack_status: true,
+                      })
+                    );
+                    message.seen_details = updatedSeenDetails as any;
+                  });
                 }
+              } catch (error) {
+                Logger.log(
+                  "Error updating resent message status after ACK:",
+                  error
+                );
               }
-            );
+            });
 
             // Message status will be updated automatically via Realm live listener
             // when the ACK is received and seen_details are updated
@@ -485,13 +471,14 @@ const ChatMessages = ({ route, navigation }: any) => {
 
   const [displayName, setDisplayName] = useState("");
   const [senderDisplayName, setSenderDisplayName] = useState("");
+  const [contactNames, setContactNames] = useState<Record<string, string>>({});
 
   const _getContactName = async (phoneNumber: string) => {
     const key = phoneNumber.replace("+91", "");
     const hasContactsPermission = await getData("hasContactsPermission");
     Logger.log("hasContactsPermission", hasContactsPermission);
     if (hasContactsPermission == "true") {
-      const results = await Contacts.getContactsMatchingString(key);
+      const results = await Contacts.getContactsByPhoneNumber(key);
       Logger.log("results", results);
       const found = results?.[0]?.displayName ?? key;
       nameCache.current[key] = found;
@@ -506,7 +493,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     const key = phoneNumber.replace("+91", "");
     const hasContactsPermission = await getData("hasContactsPermission");
     if (hasContactsPermission == "true") {
-      const results = await Contacts.getContactsMatchingString(key);
+      const results = await Contacts.getContactsByPhoneNumber(key);
       Logger.log("results", results);
       const found = results?.[0]?.displayName ?? key;
       nameCache.current[key] = found;
@@ -514,6 +501,40 @@ const ChatMessages = ({ route, navigation }: any) => {
       Logger.log("found", found);
       return found;
     }
+  };
+
+  // Function to get contact name for a message sender
+  const getContactNameForSender = async (
+    phoneNumber: string
+  ): Promise<string> => {
+    if (!phoneNumber) return "";
+
+    const key = phoneNumber.replace("+91", "");
+
+    // Get contact permission and fetch name
+    const hasContactsPermission = await getData("hasContactsPermission");
+    if (hasContactsPermission === "true") {
+      try {
+        const results = await Contacts.getContactsByPhoneNumber(key);
+        const found = results?.[0]?.displayName ?? key;
+        Logger.log("ff", found);
+        // Cache the result
+        nameCache.current[key] = found;
+
+        // Update state
+        setContactNames((prev) => ({
+          ...prev,
+          [key]: found,
+        }));
+
+        return found;
+      } catch (error) {
+        console.error("Error fetching contact name:", error);
+        return key;
+      }
+    }
+
+    return key;
   };
 
   // updateMessageStatus function removed - Realm live listeners handle UI updates automatically
@@ -571,43 +592,38 @@ const ChatMessages = ({ route, navigation }: any) => {
             // Keep message in pending if no ACK
           }, 10000);
 
-          socketRef.current?.emit(
-            "send_messages",
-            socketMessage,
-            (ack: any) => {
-              Logger.log("ack for resent message", ack);
-              clearTimeout(ackTimeout);
+          const socket = getSocket();
+          socket?.emit("send_messages", socketMessage, (ack: any) => {
+            Logger.log("ack for resent message", ack);
+            clearTimeout(ackTimeout);
 
-              // Update message status from pending to un_delivered
-              try {
-                const realmMessage = realm.objectForPrimaryKey(
-                  "Message",
-                  message.localId
-                );
-                if (realmMessage) {
-                  realm.write(() => {
-                    const seenDetails = realmMessage.seen_details as any[];
-                    const updatedSeenDetails = seenDetails.map(
-                      (detail: any) => ({
-                        ...detail,
-                        status:
-                          detail.status === "pending"
-                            ? "un_delivered"
-                            : detail.status,
-                        ack_status: true,
-                      })
-                    );
-                    realmMessage.seen_details = updatedSeenDetails as any;
-                  });
-                }
-              } catch (error) {
-                Logger.log(
-                  "Error updating resent message status after ACK:",
-                  error
-                );
+            // Update message status from pending to un_delivered
+            try {
+              const realmMessage = realm.objectForPrimaryKey(
+                "Message",
+                message.localId
+              );
+              if (realmMessage) {
+                realm.write(() => {
+                  const seenDetails = realmMessage.seen_details as any[];
+                  const updatedSeenDetails = seenDetails.map((detail: any) => ({
+                    ...detail,
+                    status:
+                      detail.status === "pending"
+                        ? "un_delivered"
+                        : detail.status,
+                    ack_status: true,
+                  }));
+                  realmMessage.seen_details = updatedSeenDetails as any;
+                });
               }
+            } catch (error) {
+              Logger.log(
+                "Error updating resent message status after ACK:",
+                error
+              );
             }
-          );
+          });
         }
       }
     } catch (error) {
@@ -711,7 +727,30 @@ const ChatMessages = ({ route, navigation }: any) => {
 
     // Load and resend pending messages from previous app sessions
     _loadAndResendPendingMessages();
-  }, [currentRoomId]);
+  }, [currentRoomId, isSocketInstanceChanged]);
+
+  // Load contact names for all unique phone numbers in messages
+  useEffect(() => {
+    if (!realmMessages.length) return;
+
+    const loadContactNames = async () => {
+      const uniquePhoneNumbers = new Set<string>();
+
+      // Collect all unique phone numbers from messages
+      realmMessages.forEach((message: any) => {
+        if ((message as any).sender_phoneNumber) {
+          uniquePhoneNumbers.add((message as any).sender_phoneNumber);
+        }
+      });
+
+      // Load contact names for each unique phone number
+      for (const phoneNumber of uniquePhoneNumbers) {
+        await getContactNameForSender(phoneNumber);
+      }
+    };
+
+    loadContactNames();
+  }, [realmMessages]);
 
   const _getServerTime = async () => {
     try {
@@ -1002,7 +1041,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       );
       const updatedData = {
         ...data,
-        sender_name: data?.isGroup
+        sender_name: isGroup
           ? senderContactName == ""
             ? data?.sender_phoneNumber
             : senderContactName
@@ -1019,7 +1058,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         message: data.message,
         messageType: data.messageType,
         unRead_count: 0, // ensure unread stays 0 while viewing this room
-        senderName: data?.isGroup
+        senderName: isGroup
           ? senderContactName == ""
             ? data?.sender_phoneNumber
             : senderContactName
@@ -1176,6 +1215,7 @@ const ChatMessages = ({ route, navigation }: any) => {
                       ? data?.sender_phoneNumber
                       : senderContactName,
                   roomName: data?.roomName,
+                  sender_phoneNumber: data?.sender_phoneNumber,
                   senderId: data?.userId ?? data?.senderId,
                   message: data?.message,
                   messageType: data?.messageType,
@@ -1192,7 +1232,7 @@ const ChatMessages = ({ route, navigation }: any) => {
                 lastMessageTime: data?.send_timeStamp,
                 senderId: data?.userId ?? data?.senderId,
                 message: data?.message,
-                sender_phoneNumber: "",
+                sender_phoneNumber: data?.sender_phoneNumber,
                 messageType: data?.messageType,
                 unRead_count: 0,
                 senderName: data?.sender_name || "",
@@ -1393,6 +1433,10 @@ const ChatMessages = ({ route, navigation }: any) => {
         }
       }
     } catch (error) {
+      const participantList = await getData("participantList");
+      if (participantList) {
+        setParticipantList(participantList);
+      }
       Logger.log("error", error);
     }
   };
@@ -1405,6 +1449,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       );
       Logger.log("participant list response", res);
       if (res != undefined) {
+        saveData("participantList", res?.data?.participant_list);
         setParticipantList(res?.data?.participant_list);
       }
     } catch (error) {
@@ -1870,7 +1915,9 @@ const ChatMessages = ({ route, navigation }: any) => {
           updateChatRoomMessage(realm, currentRoomId, {
             lastMessageTime: res?.utc,
             senderId: userId,
-            sender_phoneNumber: countryCode + phoneNumber,
+            sender_phoneNumber: isGroup
+              ? user?.countryCode + user?.phoneNumber
+              : countryCode + phoneNumber,
             message: encryptedMessage,
             messageType: "text",
             unRead_count: 0, // for sender; receiver increments on their side
@@ -1921,7 +1968,9 @@ const ChatMessages = ({ route, navigation }: any) => {
         updateChatRoomMessage(realm, currentRoomId, {
           lastMessageTime: res?.utc,
           senderId: userId,
-          sender_phoneNumber: countryCode + phoneNumber,
+          sender_phoneNumber: isGroup
+            ? user?.countryCode + user?.phoneNumber
+            : countryCode + phoneNumber,
           message: encryptedMessage,
           messageType: "text",
           unRead_count: 0, // for sender; receiver increments on their side
@@ -2609,6 +2658,13 @@ const ChatMessages = ({ route, navigation }: any) => {
           chatKey={chatKey}
           isConnected={isConnected}
           onPressMedia={onPressMedia}
+          displayName={
+            item.type === "message" && (item.message as any).sender_phoneNumber
+              ? contactNames[
+                  (item.message as any).sender_phoneNumber.replace("+91", "")
+                ]
+              : undefined
+          }
         />
       </TouchableOpacity>
     ),
@@ -2818,13 +2874,13 @@ const styles = StyleSheet.create({
     //flex: isIOS ? 0.9 : 1,
     flex: 0.99,
     padding: 10,
-    paddingBottom: 50,
+    paddingBottom: 20,
     //paddingBottom: 50,
   },
   contentContainer: {
     flexGrow: 1,
     marginHorizontal: 5,
-    paddingBottom: 90,
+    paddingBottom: 0,
     marginBottom: 0, // Prevent extra padding at bottom
   },
   messageContainer: {

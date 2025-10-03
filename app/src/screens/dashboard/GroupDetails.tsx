@@ -67,7 +67,7 @@ const GroupDetails = ({ navigation, route }: any) => {
   const [participantList, setParticipantList] = useState<any>(participant_list);
   const [participantId, setParticipantId] = useState<any>("");
   const [participantName, setParticipantName] = useState<any>("");
-
+  const [participantPhoneNumber, setParticipantPhoneNumber] = useState("");
   const bottomSheetRef = useRef<BottomModalMethods>(null);
   const exitGroupBottomSheetRef = useRef<BottomModalMethods>(null);
   const [toolTipVisible, setToolTipVisible] = React.useState(false);
@@ -141,7 +141,7 @@ const GroupDetails = ({ navigation, route }: any) => {
       PermissionsAndroid.PERMISSIONS.READ_CONTACTS
     );
     if (status) {
-      const results = await Contacts.getContactsMatchingString(phoneNumber);
+      const results = await Contacts.getContactsByPhoneNumber(phoneNumber);
 
       const found = results?.[0]?.displayName ?? phoneNumber;
       nameCache.current[phoneNumber] = found;
@@ -209,10 +209,11 @@ const GroupDetails = ({ navigation, route }: any) => {
       roomId: groupId,
       sender_name: user?.name,
       roomName: "",
+
       senderId: user?._id,
       message: "Removed the room",
       addedTo_name: participantName,
-      sender_phoneNumber: "",
+      sender_phoneNumber: participantPhoneNumber,
       messageType: "removed", // text,image,video,voice, doc, sticker
       send_timeStamp: serverTime, // In seconds
       seen_details: [],
@@ -228,7 +229,7 @@ const GroupDetails = ({ navigation, route }: any) => {
       message: "Removed the room",
       messageType: "removed",
       unRead_count: 0,
-      sender_phoneNumber: "",
+      sender_phoneNumber: participantPhoneNumber,
       senderName: user?.name || "",
       actionName: participantName,
     });
@@ -477,7 +478,10 @@ const GroupDetails = ({ navigation, route }: any) => {
                       onPress={() => {
                         Logger.log("item", item);
                         setParticipantName(item.participant_details?.name);
-
+                        setParticipantPhoneNumber(
+                          item.participant_details?.countryCode +
+                            item.participant_details?.phoneNumber
+                        );
                         setParticipantId(item.participant_details?._id);
                         bottomSheetRef.current?.open();
                       }}

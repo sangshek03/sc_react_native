@@ -425,7 +425,7 @@ const ChatListScreen = (props: any) => {
                   ? receiverPhoneNumber
                   : contactName
                 : "",
-              sender_phoneNumber: sender_phoneNumber,
+              sender_phoneNumber: sender_phoneNumber ?? receiverPhoneNumber,
               receiverPhoneNumber: receiverPhoneNumber ?? sender_phoneNumber,
               mediaType: mediaType,
               media_name: media_name,
@@ -515,7 +515,7 @@ const ChatListScreen = (props: any) => {
                 : senderContactName == ""
                 ? sender_phoneNumber
                 : senderContactName,
-              sender_phoneNumber: sender_phoneNumber,
+              sender_phoneNumber: sender_phoneNumber ?? receiverPhoneNumber,
               actionName: isGroup
                 ? actionId == user?._id
                   ? "You"
@@ -612,6 +612,7 @@ const ChatListScreen = (props: any) => {
       senderId,
       actionName,
       senderName,
+      sender_phoneNumber,
     } = message_details || {};
     const chatKey = MasterDecrypt(item?.item?.roomDetails?.chat_encryptedId);
     const encryptedMessage = message;
@@ -629,8 +630,8 @@ const ChatListScreen = (props: any) => {
           ?.image;
     const { name } =
       item?.item?.roomDetails?.participant_list[0]?.participant_details || {};
-    const sender_phoneNumber = isGroup
-      ? ""
+    const phoneNumber = isGroup
+      ? sender_phoneNumber
       : item?.item?.roomDetails?.participant_list[0]?.participant_details
           ?.phoneNumber;
     const participantId =
@@ -642,7 +643,7 @@ const ChatListScreen = (props: any) => {
         roomId={_id}
         participantId={participantId}
         serverTime={serverTime}
-        senderPhone={sender_phoneNumber}
+        senderPhone={phoneNumber}
         senderName={senderName}
         actionName={actionName}
         groupImage={groupImage}

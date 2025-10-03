@@ -1,4 +1,4 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -42,6 +42,8 @@ import DocumentMessage from "./DocumentMessage";
 import AudioMessage from "./AudioMessage";
 import Clipboard from "@react-native-clipboard/clipboard";
 import { getData } from "../../src/utils/storage";
+import { useFocusEffect } from "@react-navigation/native";
+import Contacts from "react-native-contacts";
 
 interface Message {
   senderId: string;
@@ -75,6 +77,7 @@ interface RenderMessagesProps {
   onPressMedia?: (url: string, fileType: string) => void;
   serverTime: number;
   onLongPress?: () => void;
+  displayName?: string;
 }
 
 export const formatChatDate = (dateStr: string): string => {
@@ -95,10 +98,11 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   onPressMedia,
   serverTime,
   onLongPress,
+  displayName,
 }) => {
   const theme = useContext(ThemeContext);
   const realm = useRealm();
-  const { user } = useStore();
+  const { user, hasContactsPermission } = useStore();
   const [downloadedMessages, setDownloadedMessages] = useState<Set<string>>(
     new Set()
   );
@@ -194,6 +198,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
 
   const message = item.message;
   const senderId = message?.senderId ?? message?.senderDetails?.[0]?._id;
+  const senderPhone = message?.sender_phoneNumber;
   const fileType =
     message.messageType === "text"
       ? "text"
@@ -280,8 +285,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   : { alignSelf: "flex-start" }),
               }}
             >
-              {senderId != user?._id &&
-                (message?.sender_name ?? message?.senderDetails?.[0]?.name)}
+              {senderId != user?._id && (displayName ?? senderPhone)}
             </AppText>
           )}
           <TouchableOpacity
@@ -389,8 +393,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   : { alignSelf: "flex-start" }),
               }}
             >
-              {senderId != user?._id &&
-                (message?.sender_name ?? message?.senderDetails?.[0]?.name)}
+              {senderId != user?._id && (displayName ?? senderPhone)}
             </AppText>
           )}
           <TouchableOpacity
@@ -545,8 +548,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   : { alignSelf: "flex-start" }),
               }}
             >
-              {senderId != user?._id &&
-                (message?.sender_name ?? message?.senderDetails?.[0]?.name)}
+              {senderId != user?._id && (displayName ?? senderPhone)}
             </AppText>
           )}
           <AppView
@@ -647,8 +649,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   : { alignSelf: "flex-start" }),
               }}
             >
-              {senderId != user?._id &&
-                (message?.sender_name ?? message?.senderDetails?.[0]?.name)}
+              {senderId != user?._id && (displayName ?? senderPhone)}
             </AppText>
           )}
           <AppView
@@ -703,7 +704,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   : { alignSelf: "flex-start" }),
               }}
             >
-              {senderId != user?._id && message.sender_name}
+              {senderId != user?._id && (displayName || senderPhone)}
             </AppText>
           )}
 
