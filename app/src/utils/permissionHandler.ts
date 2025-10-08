@@ -17,21 +17,18 @@ export async function requestAudioPermission() {
       }
     );
 
-    // Request READ_PHONE_STATE permission
-    const phoneStateGranted = await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
-      {
-        title: "Phone State Permission",
-        message:
-          "We need access to phone state to detect ongoing calls during recording",
-        buttonPositive: "OK",
-      }
-    );
+    // // Request READ_PHONE_STATE permission
+    // const phoneStateGranted = await PermissionsAndroid.request(
+    //   PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
+    //   {
+    //     title: "Phone State Permission",
+    //     message:
+    //       "We need access to phone state to detect ongoing calls during recording",
+    //     buttonPositive: "OK",
+    //   }
+    // );
 
-    return (
-      audioGranted === PermissionsAndroid.RESULTS.GRANTED &&
-      phoneStateGranted === PermissionsAndroid.RESULTS.GRANTED
-    );
+    return audioGranted === PermissionsAndroid.RESULTS.GRANTED;
     const hasAllAccess = await AllFilesPermission.isPermissionGranted();
     Logger.log("hasAllAccess", hasAllAccess);
     if (!hasAllAccess) {

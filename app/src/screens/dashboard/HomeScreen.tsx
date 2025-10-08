@@ -420,7 +420,9 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           <AppView
             style={{
               position: "absolute",
-              bottom: useSafeAreaInsets().bottom + 130,
+              bottom: isAndroid
+                ? useSafeAreaInsets().bottom + 130
+                : useSafeAreaInsets().bottom + 50,
               right: 20,
               //left: 0,
               justifyContent: "center",

@@ -828,16 +828,17 @@ export async function requestContactsPermission() {
 
   // 2️⃣ Request it
   const result = await PermissionsAndroid.request(
-    PermissionsAndroid.PERMISSIONS.READ_CONTACTS,
-    {
-      title: "Contacts Permission",
-      message: "This app needs access to your contacts to show your friends.",
-      buttonPositive: "OK",
-      buttonNegative: "Cancel",
-    }
+    PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+  );
+  // Request READ_PHONE_STATE permission
+  const phoneStateGranted = await PermissionsAndroid.request(
+    PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE
   );
 
-  if (result === PermissionsAndroid.RESULTS.GRANTED) {
+  if (
+    result === PermissionsAndroid.RESULTS.GRANTED &&
+    phoneStateGranted === PermissionsAndroid.RESULTS.GRANTED
+  ) {
     return true;
   }
 

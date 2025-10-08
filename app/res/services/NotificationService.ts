@@ -4,6 +4,7 @@ import { getContactName, Logger } from "../Helper";
 import { getData } from "../../src/utils/storage";
 import { MasterDecrypt } from "../../src/utils/Utility";
 import { _navigationOnTap } from "../navigation/rootNavigation";
+import notifee from "@notifee/react-native";
 
 class NotificationService {
   private static instance: NotificationService;
@@ -204,7 +205,23 @@ class NotificationService {
       }
 
       console.log("Final notification title:", title);
-
+      // // Create a channel (required for Android)
+      // const channelId = await notifee.createChannel({
+      //   id: "default",
+      //   name: "hiastro-notifications",
+      // });
+      // await notifee.displayNotification({
+      //   title: `You have a new message from ${title}`,
+      //   body: message,
+      //   android: {
+      //     channelId,
+      //     smallIcon: "ic_launcher", // optional, defaults to 'ic_launcher'.
+      //     // pressAction is needed if you want the notification to open the app when pressed
+      //     pressAction: {
+      //       id: "default",
+      //     },
+      //   },
+      // });
       // Show local notification with custom title
       return await this.showLocalNotification(title, message, data);
     } catch (error) {

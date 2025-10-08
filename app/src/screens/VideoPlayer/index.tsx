@@ -75,23 +75,17 @@ export default VideoPlayer;
 
 // Later on in your styles..
 const styles = StyleSheet.create({
-  backgroundVideo: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    bottom: 0,
-    right: 0,
-  },
   container: {
-    padding: 5,
+    //padding: 5,
     // overflow: "hidden",
     // width: 174,
     // height: 136,
-    maxWidth: "70%", // take up to ~70 % of the chat screen width
+    maxWidth: "100%", // take up to ~70 % of the chat screen width
     maxHeight: 300,
-    borderWidth: 1,
-    borderColor: "#E9E4F3",
-    borderRadius: 1,
+    //borderWidth: 1,
+    //borderColor: "#E9E4F3",
+    borderRadius: 10,
+    overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },

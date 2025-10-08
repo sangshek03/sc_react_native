@@ -7,6 +7,7 @@ import Play from "../assets/svg/play.svg";
 import { apptheme } from "../Theme/theme";
 import { ThemeContext } from "../Theme/ThemeContext";
 import { useAudioPlayer } from "./AudioPlayerProvider";
+import useStore from "../../src/zustand/store";
 const waveformData = [
   10, 25, 40, 25, 10, 25, 40, 25, 10, 25, 40, 25, 10, 25, 40, 25, 10, 10, 25,
   40, 25, 10,
@@ -18,6 +19,7 @@ const AudioMessage = (props: any) => {
     isDownloaded,
     onDownload,
     onLongPress,
+
     storedDuration,
   } = props;
   const barCount = waveformData.length;
@@ -35,7 +37,7 @@ const AudioMessage = (props: any) => {
     stop,
     seek,
   } = useAudioPlayer();
-
+  const { isRecordingVoice } = useStore();
   const [time, setTime] = useState(0);
   const [isSeeking, setIsSeeking] = useState(false);
   const [seekPosition, setSeekPosition] = useState(0);
@@ -123,6 +125,7 @@ const AudioMessage = (props: any) => {
     <AppView isRow style={{ alignItems: "center", marginHorizontal: 10 }}>
       <ChatAudio />
       <TouchableOpacity
+        disabled={isRecordingVoice}
         onLongPress={onLongPress}
         style={{ padding: 10 }}
         onPress={() => {

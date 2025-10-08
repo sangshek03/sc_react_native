@@ -656,12 +656,12 @@ const ChatListScreen = (props: any) => {
         groupName={groupName}
         isGroup={isGroup}
         onPress={() => {
-          // item?.item?.roomDetails.isGroup
-          //   ? setIsBlocked(false)
-          //   : setIsBlocked(
-          //       item?.item?.roomDetails?.participant_list?.[0]?.isBlocked ||
-          //         false
-          //     );
+          item?.item?.roomDetails.isGroup
+            ? setIsBlocked(false)
+            : setIsBlocked(
+                item?.item?.roomDetails?.participant_list?.[0]?.isBlocked ||
+                  false
+              );
           navigation.navigate(RouteNames.chatmessages, {
             chat_encryptedId: item?.item?.roomDetails?.chat_encryptedId,
             roomId: item?.item?._id,

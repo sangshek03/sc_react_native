@@ -13,11 +13,18 @@ import {
   PermissionsAndroid,
   SafeAreaView,
 } from "react-native";
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { AppIcon, AppView, ImagePickerBottomSheet } from "./commonComponents";
 import {
   formatTime,
   isAndroid,
+  isIOS,
   Logger,
   phoeHeight,
   phoneWidth,
@@ -39,6 +46,10 @@ import { Vibration } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAudioPlayer } from "./AudioPlayerProvider";
 import { NativeModules, NativeEventEmitter } from "react-native";
+import useStore from "../../src/zustand/store";
+import { init } from "i18next";
+import { useAppVisibility } from "../hooks/useAppVisibility";
+import { useFocusEffect } from "@react-navigation/native";
 const { CallState } = NativeModules;
 
 const ChatTextInput = (props: any) => {
@@ -54,7 +65,7 @@ const ChatTextInput = (props: any) => {
     activeOpacity,
     onChangeText,
   } = props;
-
+  const { setIsRecordingVoice } = useStore();
   // Function to get dynamic bottom spacing for different Android versions
   const getBottomSpacing = () => {
     if (Platform.OS !== "android") {
@@ -142,57 +153,97 @@ const ChatTextInput = (props: any) => {
   const touchStartY = useRef(0);
   const isLongPressActive = useRef(false);
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+  const { isForeground } = useAppVisibility();
+  const appState = useRef(AppState.currentState);
 
+  useFocusEffect(
+    useCallback(() => {
+      initCall();
+    }, [])
+  );
+
+  // Listen for app state changes to detect when user returns from settings
   useEffect(() => {
-    const init = async () => {
-      if (Platform.OS === "android") {
-        // Check if permission is already granted
-        const granted = await PermissionsAndroid.check(
-          PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE
-        );
-        if (granted) {
-          // ✅ Initial check
-          Logger.log("READ_PHONE_STATE permission already granted");
-          Logger.log("CallState", CallState);
-          const onCall = await CallState.isOnCall();
-          Logger.log("onCall", onCall);
-          setRecordingDisabled(onCall);
-
-          // ✅ Start listening for updates
-          CallState.startListening();
-
-          const eventEmitter = new NativeEventEmitter(CallState);
-          const subscription = eventEmitter.addListener(
-            "CallStatusChanged",
-            (state) => {
-              Logger.log("state", state);
-              if (state === "Offhook" || state === "Ringing") {
-                setRecordingDisabled(true);
-              } else if (state === "Idle") {
-                setRecordingDisabled(false);
-              }
-            }
-          );
-
-          return () => {
-            subscription.remove();
-            CallState.stopListening();
-          };
-        }
+    const handleAppStateChange = (nextAppState: any) => {
+      if (
+        appState.current.match(/inactive|background/) &&
+        nextAppState === "active"
+      ) {
+        // App has come to the foreground, check call state
+        initCall();
       }
+      appState.current = nextAppState;
     };
 
-    init();
+    const subscription = AppState.addEventListener(
+      "change",
+      handleAppStateChange
+    );
+    return () => subscription?.remove();
   }, []);
+
+  const initCall = async () => {
+    if (Platform.OS === "android") {
+      // Check if permission is already granted
+      let granted = await PermissionsAndroid.check(
+        PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE
+      );
+      // if (!granted) {
+      //   const res = await PermissionsAndroid.request(
+      //     PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE
+      //   );
+      //   granted = res === PermissionsAndroid.RESULTS.GRANTED;
+      // }
+
+      if (!granted) {
+        Logger.log("READ_PHONE_STATE permission denied");
+        return;
+      }
+      if (granted) {
+        // Initial check
+        Logger.log("READ_PHONE_STATE permission already granted");
+        Logger.log("CallState", CallState);
+
+        const onCall = await CallState.isAnyCallActive();
+        Logger.log("onCall", onCall);
+        setRecordingDisabled(onCall);
+
+        //await new Promise((resolve) => setTimeout(resolve, 300));
+        // Start listening for updates
+        CallState.startListening();
+
+        const eventEmitter = new NativeEventEmitter(CallState);
+        const subscription = eventEmitter.addListener(
+          "CallStatusChanged",
+          (state) => {
+            Logger.log("callstate changed", state);
+            if (["Offhook", "Ringing", "Voip"].includes(state)) {
+              setRecordingDisabled(true);
+            } else if (state === "Idle") {
+              setRecordingDisabled(false);
+            }
+          }
+        );
+
+        return () => {
+          subscription.remove();
+          CallState.stopListening();
+        };
+      }
+    }
+  };
+
   const sendMe = () => {
     sendMessage(inputText);
     setInputText("");
   };
 
   const handleCamera = async () => {
-    const permission = await requestAllPermissions();
-    if (!permission) {
-      return;
+    if (isAndroid) {
+      const isPermissionGranted = await requestAllPermissions();
+      if (!isPermissionGranted) {
+        return;
+      }
     }
     try {
       const result = await ImageCropPicker.openCamera({
@@ -228,7 +279,7 @@ const ChatTextInput = (props: any) => {
     //   Logger.log("Recording cancelled due to swipe gesture");
     //   return;
     // }
-
+    setIsRecordingVoice(true);
     setIsRecording(true);
     setShouldCancelRecording(false);
     setIsSwipeToCancel(false);
@@ -251,7 +302,7 @@ const ChatTextInput = (props: any) => {
         Logger.log("resssss", res);
         setIsRecording(false);
         setRecordTime(0);
-
+        setIsRecordingVoice(false);
         if (!shouldCancelRecording) {
           onStopRecording?.(audioPath, recordTime);
         } else {
@@ -308,7 +359,7 @@ const ChatTextInput = (props: any) => {
         setRecordTime(0);
         setShouldCancelRecording(false);
         setIsSwipeToCancel(false);
-
+        setIsRecordingVoice(false);
         // Reset animations
         Animated.parallel([
           Animated.timing(translateX, {
@@ -362,6 +413,7 @@ const ChatTextInput = (props: any) => {
       Utility.sharedInstance.showToast("You cannot record during a call.");
       return;
     }
+    _stopAnyOngoingAudioPlayback();
     // if (!isReadyToRecord.current) {
     //   return;
     // }
@@ -414,8 +466,6 @@ const ChatTextInput = (props: any) => {
       // Only start recording if permissions are granted
       if (res) {
         _startRecording();
-        // Utility.sharedInstance.showToast(
-        //   "Hold to record, swipe left to cancel"
         // );
 
         // Start long press timer - increase delay to ensure it's a proper long press
@@ -425,6 +475,8 @@ const ChatTextInput = (props: any) => {
         //   isReadyToRecord.current = false;
         // }, 800); // Increased from 500ms to 800ms for better long press detection
       }
+    } else {
+      _startRecording();
     }
   };
 
@@ -592,12 +644,8 @@ const ChatTextInput = (props: any) => {
       <AppView
         isRow
         style={{
-          // alignItems: "center",
-          //alignSelf: "center",
-          //position: "absolute",
-          //bottom: 0,
           paddingBottom: Platform.OS === "android" ? 4 : 0,
-          marginBottom: getBottomSpacing(),
+          marginBottom: isIOS ? 50 : getBottomSpacing(),
           justifyContent: "space-between",
           marginHorizontal: 16,
         }}
@@ -623,9 +671,11 @@ const ChatTextInput = (props: any) => {
                 color: "#000",
                 flex: 0.75,
                 fontWeight: isRecording ? "bold" : "normal",
-                height: Math.min(inputHeight, 140),
+                //height: Math.max(inputHeight, 44),
+                paddingVertical: 10,
               },
             ]}
+            allowFontScaling={false}
             placeholder={
               isRecording ? `Recording ${formatTime(recordTime)}` : "Message"
             }
@@ -671,40 +721,28 @@ const ChatTextInput = (props: any) => {
           </TouchableOpacity>
         </AppView>
         {inputText == "" ? (
-          <View style={{ position: "absolute", right: 0, bottom: 2 }}>
-            {/* Cancel UI Overlay */}
-
-            {/* Record Button with Touch Handlers */}
-            <TouchableOpacity
-              style={[
-                styles.recordButton,
-                {
-                  backgroundColor: isSwipeToCancel
-                    ? "#FF4444"
-                    : theme.themeColor,
-                  transform: [{ translateX: translateX }, { scale: scale }],
-                },
-              ]}
-              onPress={isRecording ? _stopRecording : handleTouchStart}
-              //onTouchMove={handleTouchMove}
-              //onTouchEnd={handleTouchEnd}
-            >
-              <View
-                style={{
-                  padding: 7,
-                  borderRadius: 8,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {isRecording ? (
-                  <Send width={26} height={26} />
-                ) : (
-                  <Record width={26} height={26} />
-                )}
-              </View>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={[
+              styles.recordButton,
+              {
+                //height: isAndroid ? phoneWidth * 0.11 : phoneWidth * 0.1,
+                width: phoneWidth * 0.1,
+                backgroundColor: theme.themeColor,
+                position: "absolute",
+                bottom: 6,
+                right: 0,
+              },
+            ]}
+            onPress={isRecording ? _stopRecording : handleTouchStart}
+            //onTouchMove={handleTouchMove}
+            //onTouchEnd={handleTouchEnd}
+          >
+            {isRecording ? (
+              <Send width={26} height={26} />
+            ) : (
+              <Record width={26} height={26} />
+            )}
+          </TouchableOpacity>
         ) : (
           <TouchableOpacity
             disabled={inputText == "" ? true : false}
@@ -712,8 +750,10 @@ const ChatTextInput = (props: any) => {
               styles.sendButton,
               {
                 backgroundColor: theme.themeColor,
-                bottom: 2,
+                bottom: 4,
                 position: "absolute",
+                //height: isAndroid ? phoneWidth * 0.11 : phoneWidth * 0.1,
+                width: phoneWidth * 0.1,
                 right: 0,
               },
             ]}
@@ -785,7 +825,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   recordButton: {
-    padding: 1,
+    padding: 7,
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",

@@ -119,6 +119,8 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   };
   const [currentPlayingId, setCurrentPlayingId] = useState<string | null>(null);
   const [positions, setPositions] = useState<{ [id: string]: number }>({});
+  // Heuristic for single-line short text to replicate WhatsApp's compact bubble
+  // (defined after chatMessage is computed below)
 
   if (item.type === "date") {
     // 🔹 Render date separator
@@ -226,6 +228,16 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
     ? `file://${chatMessage}`
     : `${ASSET_URL}${chatMessage}`;
 
+  // Keep right padding minimal for long texts; rely on minWidth for short texts
+  const textRightPadding = 12;
+  const textMinWidth = senderId == user?._id ? 84 : 64; // ensure room for time (+ticks for sent)
+
+  // Heuristic for single-line short text to replicate WhatsApp's compact bubble
+  const isLikelySingleLine =
+    typeof chatMessage === "string" &&
+    chatMessage.indexOf("\n") === -1 &&
+    chatMessage.length <= 12;
+
   const getAdjustedTime = (messageTime: number): Date => {
     messageTime = messageTime * 1000; // normalize to ms
     // If serverTime is not available or invalid, return null to indicate we should wait
@@ -253,6 +265,280 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
     return `${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
   };
 
+  const renderTimeAndStatus = () => {
+    return (
+      <AppView
+        isRow
+        style={{
+          position: "absolute",
+          right: 10,
+          bottom: 5,
+          marginTop: 5,
+          alignSelf: "flex-end",
+        }}
+      >
+        <AppText
+          style={{
+            ...apptheme.h13,
+            color: theme.color89,
+          }}
+        >
+          {getAdjustedTime(message.send_timeStamp).toLocaleString(undefined, {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          })}
+        </AppText>
+        {message.uploadStatus === "not_sending" ? (
+          <TouchableOpacity
+            onPress={() => {
+              Utility.sharedInstance.showToast(
+                "This file is larger than our 25 MB limit and can’t be sent. Try reducing its size."
+              );
+            }}
+          >
+            <AppIcon
+              source={notSendingIcon}
+              iconstyle={{ width: 14, height: 14, marginLeft: 5 }}
+            />
+          </TouchableOpacity>
+        ) : senderId === user?._id ? (
+          (() => {
+            // WhatsApp-like states: clock ▶ single ▶ double grey ▶ double blue
+            const seenDetails = message?.seen_details || [];
+
+            // pending or uploading → clock icon
+            if (
+              message.uploadStatus === "uploading" ||
+              seenDetails.some((s: any) => s.status === "pending")
+            ) {
+              return (
+                <AppIcon
+                  source={clockIcon}
+                  iconstyle={{ marginLeft: 5, width: 14, height: 14 }}
+                />
+              );
+            }
+
+            if (seenDetails.length === 0) {
+              return <SingleTick />;
+            }
+
+            const statuses = seenDetails.map((s: any) => s.status);
+
+            if (statuses.every((s: any) => s === "seen")) {
+              // all seen → blue double tick
+              return <DoubleTick />;
+            } else if (statuses.some((s: any) => s === "seen")) {
+              // some seen → delivered state UI (grey double)
+              return <Delivered />;
+            } else if (statuses.some((s: any) => s === "delivered")) {
+              // all delivered (none seen) → grey double
+              return <Delivered />;
+            } else {
+              return <SingleTick />;
+            }
+          })()
+        ) : null}
+      </AppView>
+    );
+  };
+
+  const renderBottomMetaRow = () => {
+    return (
+      <AppView
+        isRow
+        style={{
+          marginTop: 6,
+          alignSelf: "flex-end",
+          paddingTop: fileType == "voice" ? 0 : 10,
+          paddingRight: 6,
+          alignItems: "center",
+        }}
+      >
+        <AppText
+          style={{
+            ...apptheme.h13,
+            color: theme.color89,
+          }}
+        >
+          {getAdjustedTime(message.send_timeStamp).toLocaleString(undefined, {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          })}
+        </AppText>
+        {message.uploadStatus === "not_sending" ? (
+          <TouchableOpacity
+            onPress={() => {
+              Utility.sharedInstance.showToast(
+                "This file is larger than our 25 MB limit and can’t be sent. Try reducing its size."
+              );
+            }}
+          >
+            <AppIcon
+              source={notSendingIcon}
+              iconstyle={{ width: 14, height: 14, marginLeft: 5 }}
+            />
+          </TouchableOpacity>
+        ) : senderId === user?._id ? (
+          (() => {
+            const seenDetails = message?.seen_details || [];
+            if (
+              message.uploadStatus === "uploading" ||
+              seenDetails.some((s: any) => s.status === "pending")
+            ) {
+              return (
+                <AppIcon
+                  source={clockIcon}
+                  iconstyle={{ marginLeft: 5, width: 14, height: 14 }}
+                />
+              );
+            }
+            if (seenDetails.length === 0) {
+              return <SingleTick />;
+            }
+            const statuses = seenDetails.map((s: any) => s.status);
+            if (statuses.every((s: any) => s === "seen")) {
+              return <DoubleTick />;
+            } else if (statuses.some((s: any) => s === "seen")) {
+              return <Delivered />;
+            } else if (statuses.some((s: any) => s === "delivered")) {
+              return <Delivered />;
+            } else {
+              return <SingleTick />;
+            }
+          })()
+        ) : null}
+      </AppView>
+    );
+  };
+
+  const renderInlineTimeAndStatus = () => {
+    return (
+      <AppView
+        isRow
+        style={{
+          marginLeft: 6,
+          alignItems: "center",
+        }}
+      >
+        <AppText
+          style={{
+            ...apptheme.h13,
+            color: theme.color89,
+          }}
+        >
+          {getAdjustedTime(message.send_timeStamp).toLocaleString(undefined, {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          })}
+        </AppText>
+        {message.uploadStatus === "not_sending" ? (
+          <TouchableOpacity
+            onPress={() => {
+              Utility.sharedInstance.showToast(
+                "This file is larger than our 25 MB limit and can’t be sent. Try reducing its size."
+              );
+            }}
+          >
+            <AppIcon
+              source={notSendingIcon}
+              iconstyle={{ width: 14, height: 14, marginLeft: 5 }}
+            />
+          </TouchableOpacity>
+        ) : senderId === user?._id ? (
+          (() => {
+            const seenDetails = message?.seen_details || [];
+            if (
+              message.uploadStatus === "uploading" ||
+              seenDetails.some((s: any) => s.status === "pending")
+            ) {
+              return (
+                <AppIcon
+                  source={clockIcon}
+                  iconstyle={{ marginLeft: 5, width: 14, height: 14 }}
+                />
+              );
+            }
+            if (seenDetails.length === 0) {
+              return <SingleTick />;
+            }
+            const statuses = seenDetails.map((s: any) => s.status);
+            if (statuses.every((s: any) => s === "seen")) {
+              return <DoubleTick />;
+            } else if (statuses.some((s: any) => s === "seen")) {
+              return <Delivered />;
+            } else if (statuses.some((s: any) => s === "delivered")) {
+              return <Delivered />;
+            } else {
+              return <SingleTick />;
+            }
+          })()
+        ) : null}
+      </AppView>
+    );
+  };
+
+  const renderTail = () => {
+    const isSent = senderId == user?._id;
+    if (isSent) {
+      return (
+        <AppView
+          style={{
+            position: "absolute",
+            bottom: 0,
+            right: -2,
+            width: 0,
+            height: 0,
+            borderTopWidth: 10,
+            borderTopColor: "transparent",
+            borderLeftWidth: 10,
+            borderLeftColor: "#E9DFFF",
+            borderRightWidth: 0,
+            borderBottomWidth: 0,
+          }}
+        />
+      );
+    }
+    return (
+      <>
+        {/* border underlay to match received bubble border */}
+        <AppView
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: -3,
+            width: 0,
+            height: 0,
+            borderTopWidth: 10,
+            borderTopColor: "transparent",
+            borderRightWidth: 10,
+            borderRightColor: "#E9E4F3",
+            borderLeftWidth: 0,
+            borderBottomWidth: 0,
+          }}
+        />
+        <AppView
+          style={{
+            position: "absolute",
+            bottom: 1,
+            left: -2,
+            width: 0,
+            height: 0,
+            borderTopWidth: 9,
+            borderTopColor: "transparent",
+            borderRightWidth: 9,
+            borderRightColor: "#FFFFFF",
+            borderLeftWidth: 0,
+            borderBottomWidth: 0,
+          }}
+        />
+      </>
+    );
+  };
+
   return (
     <AppView style={{ flex: 1 }}>
       {message.isForwarded ? (
@@ -276,7 +562,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               : styles.receivedMessage),
           }}
         >
-          {isGroup && (
+          {senderId != user?._id && isGroup && (
             <AppText
               style={{
                 ...apptheme.h14_600,
@@ -322,6 +608,8 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                 <ActivityIndicator size="large" color={theme.themeColor} />
               </AppView>
             )}
+
+            {renderTimeAndStatus()}
 
             {senderId != user?._id &&
               !message?.isDownloaded &&
@@ -379,13 +667,15 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
       ) : fileType === "video" ? (
         <AppView
           style={{
+            //paddingRight: 8,
+            //paddingBottom: 8,
             ...styles.messageMediaContainer,
             ...(senderId == user?._id
               ? styles.sentMessage
               : styles.receivedMessage),
           }}
         >
-          {isGroup && (
+          {senderId != user?._id && isGroup && (
             <AppText
               style={{
                 ...(senderId == user?._id
@@ -520,7 +810,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                 videoStates[message.localId || ""]?.showControls || false
               }
             />
-
+            {renderTimeAndStatus()}
             {/* Video Duration Overlay */}
             {message.media_duration && (
               <AppView style={styles.videoDurationOverlay}>
@@ -530,17 +820,22 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               </AppView>
             )}
           </TouchableOpacity>
+
+          {/* {renderBottomMetaRow()} */}
         </AppView>
       ) : fileType === "document" ? (
         <AppView
           style={{
             ...styles.messageMediaContainer,
+            paddingRight: 8,
+            paddingBottom: 8,
+
             ...(senderId == user?._id
               ? styles.sentMessage
               : styles.receivedMessage),
           }}
         >
-          {isGroup && (
+          {senderId != user?._id && isGroup && (
             <AppText
               style={{
                 ...(senderId == user?._id
@@ -631,17 +926,21 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               </AppView>
             )}
           </AppView>
+
+          {renderBottomMetaRow()}
         </AppView>
       ) : fileType === "voice" ? (
         <AppView
-        // style={{
-        //   ...styles.messageMediaContainer,
-        //   ...(senderId == user?._id
-        //     ? styles.sentMessage
-        //     : styles.receivedMessage),
-        // }}
+          style={{
+            ...styles.messageMediaContainer,
+            paddingRight: 8,
+            paddingBottom: 3,
+            ...(senderId == user?._id
+              ? styles.sentMessage
+              : styles.receivedMessage),
+          }}
         >
-          {isGroup && (
+          {senderId != user?._id && isGroup && (
             <AppText
               style={{
                 ...(senderId == user?._id
@@ -692,11 +991,14 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               messageId={message.localId}
               storedDuration={message.media_duration}
             />
+
+            {/* time & ticks rendered on outer bubble below content */}
           </AppView>
+          {renderBottomMetaRow()}
         </AppView>
       ) : fileType === "text" ? (
         <>
-          {isGroup && (
+          {senderId != user?._id && isGroup && (
             <AppText
               style={{
                 ...(senderId == user?._id
@@ -710,95 +1012,60 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
 
           {chatMessage && (
             <AppView
+              //isRow
               style={{
+                //flexWrap: "wrap",
+                //minWidth: "30%",
                 ...styles.messageContainer,
+                paddingRight: isLikelySingleLine ? 8 : textRightPadding,
+                paddingBottom: isLikelySingleLine ? 6 : 20,
+                minWidth: isLikelySingleLine ? undefined : textMinWidth,
                 ...(senderId == user?._id
                   ? styles.sentMessage
                   : styles.receivedMessage),
               }}
             >
               {/* <TouchableOpacity onLongPress={()=>{copyToClipboard(chatMessage.toString())}}> */}
-              <AppText
-                style={{
-                  ...apptheme.h15,
-                  padding: 4,
-                  top: isAndroid ? 2 : 0,
-                  color: theme.primaryBlack,
-                }}
-              >
-                {chatMessage.toString()}
-              </AppText>
+              {isLikelySingleLine ? (
+                <AppView
+                  isRow
+                  style={{ alignItems: "flex-end", flexShrink: 1 }}
+                >
+                  <AppText
+                    style={{
+                      ...apptheme.h15,
+                      padding: 4,
+                      flexShrink: 1,
+                      top: isAndroid ? 2 : 0,
+                      color: theme.primaryBlack,
+                    }}
+                  >
+                    {chatMessage.toString()}
+                  </AppText>
+                  {renderInlineTimeAndStatus()}
+                </AppView>
+              ) : (
+                <>
+                  <AppText
+                    style={{
+                      ...apptheme.h15,
+                      padding: 4,
+                      flexShrink: 1,
+                      top: isAndroid ? 2 : 0,
+                      color: theme.primaryBlack,
+                    }}
+                  >
+                    {chatMessage.toString()}
+                  </AppText>
+                  {renderTail()}
+                  {chatMessage && renderTimeAndStatus()}
+                </>
+              )}
               {/* </TouchableOpacity> */}
             </AppView>
           )}
         </>
       ) : null}
-
-      {chatMessage && (
-        <AppView
-          isRow
-          style={{
-            marginTop: 5,
-            alignItems: "center",
-            alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
-          }}
-        >
-          <AppText
-            style={{
-              ...apptheme.h13,
-              //flex: 0.16,
-              color: theme.color89,
-            }}
-          >
-            {getAdjustedTime(message.send_timeStamp).toLocaleString(undefined, {
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: true,
-            })}
-          </AppText>
-          {message.uploadStatus === "not_sending" ? (
-            <TouchableOpacity
-              onPress={() => {
-                Utility.sharedInstance.showToast(
-                  "This file is larger than our 25 MB limit and can’t be sent. Try reducing its size."
-                );
-              }}
-            >
-              <AppIcon
-                source={notSendingIcon}
-                iconstyle={{ width: 14, height: 14, marginLeft: 5 }}
-              />
-            </TouchableOpacity>
-          ) : senderId === user?._id ? (
-            (() => {
-              const seenDetails = message?.seen_details || [];
-
-              if (seenDetails.length === 0) {
-                return <SingleTick />;
-              }
-
-              const statuses = seenDetails.map((s: any) => s.status);
-
-              if (statuses.every((s: any) => s === "seen")) {
-                return <DoubleTick />;
-              } else if (statuses.some((s: any) => s === "seen")) {
-                return <Delivered />;
-              } else if (statuses.some((s: any) => s === "delivered")) {
-                return <Delivered />;
-              } else if (statuses.some((s: any) => s === "pending")) {
-                return (
-                  <AppIcon
-                    source={clockIcon}
-                    iconstyle={{ marginLeft: 5, width: 14, height: 14 }}
-                  />
-                );
-              } else {
-                return <SingleTick />;
-              }
-            })()
-          ) : null}
-        </AppView>
-      )}
     </AppView>
   );
 };
@@ -806,20 +1073,22 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
 const styles = StyleSheet.create({
   messageContainer: {
     maxWidth: "80%",
-    padding: 8,
+
+    padding: 5,
     borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
+    position: "relative",
+    //alignItems: "center",
+    //justifyContent: "center",
   },
   mediaContainer: {
     //width: 200,
     //height: 200,
     maxWidth: "70%", // take up to ~70 % of the chat screen width
     maxHeight: 300,
-    borderWidth: 1,
+    //borderWidth: 1,
 
-    borderColor: "#E9E4F3",
-    borderRadius: 1,
+    //borderColor: "#E9E4F3",
+    //borderRadius: 1,
     //alignItems: "center",
     //justifyContent: "center",
   },
@@ -839,17 +1108,18 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   documentmediaContainer: {
-    width: 174,
+    //width: 174,
+    maxWidth: "80%",
     height: 136,
     borderWidth: 1,
     borderColor: "#E9E4F3",
   },
   audioContainer: {
     width: 224,
-    height: 58,
-    borderWidth: 1,
-    borderRadius: 6,
-    borderColor: "#E9E4F3",
+    height: 50,
+    //borderWidth: 1,
+    //borderRadius: 6,
+    //borderColor: "#E9E4F3",
     alignItems: "center",
   },
 
@@ -888,8 +1158,8 @@ const styles = StyleSheet.create({
   },
   videoDurationOverlay: {
     position: "absolute",
-    bottom: 8,
-    right: 8,
+    bottom: 5,
+    left: 8,
     backgroundColor: "rgba(0, 0, 0, 0.7)",
     paddingHorizontal: 6,
     paddingVertical: 2,

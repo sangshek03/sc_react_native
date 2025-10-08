@@ -56,6 +56,8 @@ import {
 } from "../../realm/chatRoomUtils";
 import { upsertMessage } from "../../realm/saveToRealm";
 import Contacts from "react-native-contacts";
+import { getData } from "../../utils/storage";
+import useNetworkStatus from "../../../res/hooks/useNetworkStatus";
 const GroupDetails = ({ navigation, route }: any) => {
   Logger.log("route", route);
   const theme = useContext(ThemeContext);
@@ -74,6 +76,7 @@ const GroupDetails = ({ navigation, route }: any) => {
   const { showImagePreview } = useImagePreview();
   const realm = useRealm();
   const [displayName, setDisplayName] = useState("");
+  const isConnected = useNetworkStatus();
 
   useFocusEffect(
     React.useCallback(() => {
@@ -84,9 +87,15 @@ const GroupDetails = ({ navigation, route }: any) => {
   );
 
   useEffect(() => {
-    //_getMediaList();
-  }, []);
-
+    !isConnected && _getStoreParticipantList();
+  }, [isConnected]);
+  const _getStoreParticipantList = async () => {
+    const participantList = await getData("participantList");
+    Logger.log("participantList", participantList);
+    if (participantList) {
+      setParticipantList(participantList);
+    }
+  };
   const _getMediaListFromRealm = () => {
     try {
       if (realm && groupId) {

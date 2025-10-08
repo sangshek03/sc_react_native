@@ -310,9 +310,20 @@ const App = () => {
           });
         }
         Logger.log("user_global_notification", data, ackData);
-        const skipTypes = ["text", "image", "video", "voice", "doc"];
+        const skipTypes = [
+          "text",
+          "image",
+          "video",
+          "voice",
+          "doc",
+          "added",
+          "left",
+          "removed",
+        ];
 
-        if (skipTypes.includes(data?.messageType)) {
+        if (
+          ["text", "image", "video", "voice", "doc"].includes(data?.messageType)
+        ) {
           currentSocket?.emit("ack_global_messages", data);
         }
         try {
@@ -323,9 +334,9 @@ const App = () => {
               deleteMessagesFromRealm(realm, ids);
               updateChatRoomAfterMessageDelete(realm, data?.roomId, messageId);
             } else {
-              if (skipTypes.includes(data?.messageType)) return;
-
-              _handleGroupRoom(data);
+              if (skipTypes.includes(data?.messageType)) {
+                _handleGroupRoom(data);
+              }
             }
           } else {
             if (data?.messageType == "delete_msg") {
@@ -602,8 +613,8 @@ const App = () => {
         "text",
         "image",
         "video",
-        "document",
-        "audio",
+        "doc",
+        "voice",
         "added",
         "left",
         "removed",

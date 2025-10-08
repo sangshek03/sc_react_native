@@ -47,6 +47,8 @@ const useStore = create((set) => ({
   isSocketInstanceChanged: false,
   setIsSocketInstanceChanged: (isSocketInstanceChanged) =>
     set({ isSocketInstanceChanged }),
+  isRecordingVoice: false,
+  setIsRecordingVoice: (isRecordingVoice) => set({ isRecordingVoice }),
   clearUser: () => set({ user: null }),
   clearAllChat: () => set({ allchat: [] }),
   clearGroupList: () => set({ groupList: [] }),

@@ -11,7 +11,7 @@ import ImageCropPicker, {
   Image as PickerImage,
 } from "react-native-image-crop-picker";
 
-import { Logger, phoneWidth } from "../Helper";
+import { isAndroid, Logger, phoneWidth } from "../Helper";
 import Utility, { requestAllPermissions } from "../../src/utils/Utility";
 import useStore from "../../src/zustand/store";
 import { removeData, saveData } from "../../src/utils/storage";
@@ -63,9 +63,11 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
   });
   const { setIsPickingMedia } = useStore();
   const handleCamera = async () => {
-    const isPermissionGranted = await requestAllPermissions();
-    if (!isPermissionGranted) {
-      return;
+    if (isAndroid) {
+      const isPermissionGranted = await requestAllPermissions();
+      if (!isPermissionGranted) {
+        return;
+      }
     }
     try {
       const result = await ImageCropPicker.openCamera({
@@ -95,9 +97,11 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
 
   const pickImageVideo = async () => {
     saveData("isPickingMedia", JSON.stringify(true));
-    const isPermissionGranted = await requestAllPermissions();
-    if (!isPermissionGranted) {
-      return;
+    if (isAndroid) {
+      const isPermissionGranted = await requestAllPermissions();
+      if (!isPermissionGranted) {
+        return;
+      }
     }
 
     try {
@@ -117,9 +121,11 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
 
   const pickDocument = async () => {
     saveData("isPickingMedia", JSON.stringify(true));
-    const isPermissionGranted = await requestAllPermissions();
-    if (!isPermissionGranted) {
-      return;
+    if (isAndroid) {
+      const isPermissionGranted = await requestAllPermissions();
+      if (!isPermissionGranted) {
+        return;
+      }
     }
     try {
       const pickerResult = await pick({

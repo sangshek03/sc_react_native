@@ -15,7 +15,13 @@ import { AppText, AppView } from "./commonComponents";
 import { apptheme } from "../Theme/theme";
 import { ThemeContext } from "../Theme/ThemeContext";
 import { useContext } from "react";
-import { downloadDocs, getDocumentMeta, getMimeType, Logger } from "../Helper";
+import {
+  downloadDocs,
+  getDocumentMeta,
+  getMimeType,
+  Logger,
+  phoneWidth,
+} from "../Helper";
 import { viewDocument } from "@react-native-documents/viewer";
 import Utility from "../../src/utils/Utility";
 type Props = {
@@ -169,13 +175,22 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
       )}
 
       {name ? (
-        <AppView style={{ backgroundColor: "#F8F4FF" }}>
+        <AppView
+          style={{
+            width: "100%",
+            backgroundColor: "#F8F4FF",
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            borderBottomLeftRadius: 10,
+            borderBottomRightRadius: 10,
+          }}
+        >
           <AppText
             numberOfLines={1}
             style={{
               ...apptheme.h13_500,
               color: theme.primaryBlack,
-              padding: 10,
+              paddingBottom: 6,
             }}
           >
             {name}
@@ -183,9 +198,8 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
           <AppView
             isRow
             style={{
-              bottom: 5,
               alignItems: "center",
-              justifyContent: "space-around",
+              justifyContent: "space-between",
             }}
           >
             <AppText
@@ -239,14 +253,16 @@ const styles = StyleSheet.create({
     margin: 8,
   },
   preview: {
-    width: 174,
+    width: "100%",
     height: 80,
-    borderRadius: 10,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
   },
   iconContainer: {
-    //width: 120,
-    height: 74,
-    borderRadius: 6,
+    width: "100%",
+    height: 80,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
     backgroundColor: "#f5f5f5",
     alignItems: "center",
     justifyContent: "center",

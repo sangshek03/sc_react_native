@@ -45,6 +45,7 @@ import {
   checkRoomExists,
   getAllRooms,
   checkOneOnOneRoomExists,
+  getChatRoomById,
 } from "../../realm/chatRoomUtils";
 import { useRealm } from "@realm/react";
 import { useFocusEffect } from "@react-navigation/native";
@@ -58,7 +59,7 @@ const ContactScreen = ({ navigation }: any) => {
   const [contacts, setContacts] = useState<any>([]);
   const [originalContacts, setOriginalContacts] = useState<any>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const { user, setHasContactsPermission } = useStore();
+  const { user, setHasContactsPermission, setIsBlocked } = useStore();
   const appState = useRef(AppState.currentState);
 
   const userId = user?._id; // Get this from your auth state
@@ -297,6 +298,7 @@ const ContactScreen = ({ navigation }: any) => {
       Logger.log("create room response", response);
       if (response != undefined) {
         if (response?.code == 201) {
+          setIsBlocked(false);
           const updatedDetails = {
             ...userDetails, // copy all old fields
             name: item.name, // override only name
@@ -314,6 +316,15 @@ const ContactScreen = ({ navigation }: any) => {
             userId: response?.data?.created_by,
           });
         } else {
+          const chatRoom = getChatRoomById(realm, response?.data?.roomId);
+          // Logger.log("existingRoom", existingRoom);
+          Logger.log("chatRoom", chatRoom);
+          if (chatRoom) {
+            const roomDetails = chatRoom?.roomDetails;
+            setIsBlocked(roomDetails?.participant_list[0]?.isBlocked);
+          } else {
+            setIsBlocked(false);
+          }
           const updatedDetails = {
             ...userDetails, // copy all old fields
             name: item.name, // override only name
@@ -348,34 +359,34 @@ const ContactScreen = ({ navigation }: any) => {
   };
 
   const _renderItem = ({ item }: any) => {
-    return (
-      item?.name && (
-        <TouchableOpacity
-          onPress={() => _checkUser(item)}
-          style={styles.contactItem}
-        >
-          {item?.thumbnailPath ? (
-            <AppIcon
-              source={{ uri: item?.thumbnailPath }}
-              iconstyle={{
-                width: 46,
-                height: 46,
-                borderRadius: 100,
-                marginRight: 10,
-              }}
-            />
-          ) : (
-            <AppView style={styles.circle}>
-              <ContactIcon />
-            </AppView>
-          )}
+    return item.number == user?.phoneNumber
+      ? null
+      : item?.name && (
+          <TouchableOpacity
+            onPress={() => _checkUser(item)}
+            style={styles.contactItem}
+          >
+            {item?.thumbnailPath ? (
+              <AppIcon
+                source={{ uri: item?.thumbnailPath }}
+                iconstyle={{
+                  width: 46,
+                  height: 46,
+                  borderRadius: 100,
+                  marginRight: 10,
+                }}
+              />
+            ) : (
+              <AppView style={styles.circle}>
+                <ContactIcon />
+              </AppView>
+            )}
 
-          <AppText style={{ ...apptheme.h18, color: theme.primaryBlack }}>
-            {item.name}
-          </AppText>
-        </TouchableOpacity>
-      )
-    );
+            <AppText style={{ ...apptheme.h18, color: theme.primaryBlack }}>
+              {item.name}
+            </AppText>
+          </TouchableOpacity>
+        );
   };
 
   const normalize = (s: string) => s?.replace(/\s+/g, "").toLowerCase(); // remove all spaces, lowercase
