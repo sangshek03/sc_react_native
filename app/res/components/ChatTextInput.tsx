@@ -729,7 +729,7 @@ const ChatTextInput = (props: any) => {
                 width: phoneWidth * 0.1,
                 backgroundColor: theme.themeColor,
                 position: "absolute",
-                bottom: 6,
+                bottom: isIOS ? 0 : 5,
                 right: 0,
               },
             ]}
@@ -750,7 +750,7 @@ const ChatTextInput = (props: any) => {
               styles.sendButton,
               {
                 backgroundColor: theme.themeColor,
-                bottom: 4,
+                bottom: isIOS ? 0 : 4,
                 position: "absolute",
                 //height: isAndroid ? phoneWidth * 0.11 : phoneWidth * 0.1,
                 width: phoneWidth * 0.1,

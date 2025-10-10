@@ -74,42 +74,96 @@ const FeedChat = ({ route, navigation }: any) => {
   const { name, image, messageList } = route?.params?.feed;
   const theme = useContext(ThemeContext);
   const flatListRef = useRef<FlatList>(null);
+  // Keep right padding minimal for long texts; rely on minWidth for short texts
+  const textRightPadding = 12;
+  const textMinWidth = 64; // ensure room for time (+ticks for sent)
 
   const renderMessage = (item: any) => {
     const { sender, message, timestamp } = item.item;
+    const isLikelySingleLine =
+      typeof message === "string" &&
+      message.indexOf("\n") === -1 &&
+      message.length <= 12;
     return (
       <AppView>
         <AppText style={{}}>{sender}</AppText>
         <AppView
           style={{
+            paddingRight: isLikelySingleLine ? 8 : textRightPadding,
+            paddingBottom: isLikelySingleLine ? 6 : 20,
+            minWidth: isLikelySingleLine ? undefined : textMinWidth,
             ...styles.messageContainer,
             ...styles.receivedMessage,
           }}
         >
-          <AppText
-            style={{
-              ...apptheme.h15,
-              padding: 4,
-              top: isAndroid ? 2 : 0,
-              color: theme.primaryBlack,
-            }}
-          >
-            {message}
-          </AppText>
+          {isLikelySingleLine ? (
+            <AppView isRow style={{ alignItems: "flex-end", flexShrink: 1 }}>
+              <AppText
+                style={{
+                  ...apptheme.h15,
+                  padding: 4,
+                  top: isAndroid ? 2 : 0,
+                  color: theme.primaryBlack,
+                }}
+              >
+                {message}
+              </AppText>
+              <AppText
+                style={{
+                  ...apptheme.h13,
+                  //flex: 0.16,
+                  color: theme.color89,
+                  alignSelf: "flex-end",
+                }}
+              >
+                {new Date(timestamp).toLocaleString(undefined, {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: true,
+                })}
+              </AppText>
+            </AppView>
+          ) : (
+            <>
+              <AppText
+                style={{
+                  ...apptheme.h15,
+                  padding: 4,
+                  flexShrink: 1,
+                  top: isAndroid ? 2 : 0,
+                  color: theme.primaryBlack,
+                }}
+              >
+                {message}
+              </AppText>
+
+              <AppView
+                isRow
+                style={{
+                  position: "absolute",
+                  right: 10,
+                  bottom: 5,
+                  marginTop: 5,
+                  alignSelf: "flex-end",
+                }}
+              >
+                <AppText
+                  style={{
+                    ...apptheme.h13,
+                    //flex: 0.16,
+                    color: theme.color89,
+                  }}
+                >
+                  {new Date(timestamp).toLocaleString(undefined, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: true,
+                  })}
+                </AppText>
+              </AppView>
+            </>
+          )}
         </AppView>
-        <AppText
-          style={{
-            ...apptheme.h13,
-            //flex: 0.16,
-            color: theme.color89,
-          }}
-        >
-          {new Date(timestamp).toLocaleString(undefined, {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: true,
-          })}
-        </AppText>
       </AppView>
     );
   };
@@ -162,7 +216,7 @@ const styles = StyleSheet.create({
   },
   messageContainer: {
     maxWidth: "80%",
-    padding: 10,
+    padding: 5,
     borderRadius: 20,
   },
 

@@ -101,6 +101,7 @@ interface AppTextProps {
   style?: TextStyle;
   onPress?: () => void;
   numberOfLines?: number;
+  textDecorationLine?: "underline" | "none";
 }
 
 export const AppText: React.FC<AppTextProps> = ({
@@ -108,6 +109,7 @@ export const AppText: React.FC<AppTextProps> = ({
   style,
   onPress,
   numberOfLines,
+  textDecorationLine,
   ...props
 }) => {
   const theme = useContext(ThemeContext);
@@ -249,6 +251,8 @@ interface AppListProps {
   onEndReached?: (() => void) | null;
   onScroll?: (event: any) => void;
   scrollEventThrottle?: number;
+  // Pass-through for RN FlatList's maintainVisibleContentPosition to stabilize inverted lists
+  maintainVisibleContentPosition?: any;
   maxToRenderPerBatch?: number;
   windowSize?: number;
   removeClippedSubviews?: boolean;
@@ -284,6 +288,7 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
       onEndReached,
       onScroll,
       scrollEventThrottle,
+      maintainVisibleContentPosition,
       maxToRenderPerBatch,
       windowSize,
       removeClippedSubviews,
@@ -341,6 +346,7 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
       onEndReached,
       onScroll,
       scrollEventThrottle,
+      maintainVisibleContentPosition,
       maxToRenderPerBatch,
       windowSize,
       removeClippedSubviews,

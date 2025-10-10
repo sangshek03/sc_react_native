@@ -4,7 +4,7 @@
     <external-files-path name="my_images" path="Pictures/" />
     <external-files-path name="all_files" path="." />
     <files-path name="internal_files" path="." />
-    <external-path name="hisiren_docs" path="HiSiren/docs/" />
+    <external-path name="hisiren_docs" path="HiSiren/HiSiren docs/" />
 
     
 </paths>

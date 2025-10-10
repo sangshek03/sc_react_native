@@ -198,6 +198,7 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
           <AppView
             isRow
             style={{
+              width: "60%",
               alignItems: "center",
               justifyContent: "space-between",
             }}
@@ -206,11 +207,12 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
               style={{
                 ...apptheme.h11_400,
                 color: theme.color89,
+                width: isLoading ? "50%" : null,
               }}
             >
               {extension === "pdf"
                 ? isLoading
-                  ? "Loading..."
+                  ? "Loading"
                   : metadataLoaded
                   ? `${pageCount} page`
                   : "PDF"
@@ -226,7 +228,7 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
                 ? isLoading
                   ? ""
                   : metadataLoaded
-                  ? `${size} mb`
+                  ? ` ${size} mb`
                   : ""
                 : ""}
             </AppText>
@@ -236,7 +238,7 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
                 color: theme.color89,
               }}
             >
-              {extension === "pdf" ? "PDF" : ""}
+              {extension === "pdf" ? " PDF" : ""}
             </AppText>
             <Document width={16} height={16} />
           </AppView>

@@ -216,6 +216,7 @@ const ContactScreen = ({ navigation }: any) => {
       Contacts.getAll()
         .then((allContacts) => {
           Logger.log("allContacts", allContacts);
+          saveData("hasContactsPermission", JSON.stringify(true));
 
           const cleaned = allContacts.map((c) => {
             const best = getBestNumber(c.phoneNumbers);

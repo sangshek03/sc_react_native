@@ -3,7 +3,7 @@ import { Alert, Image, StyleSheet, TouchableOpacity } from "react-native";
 import { AppFastImage, AppImage, AppText, AppView } from "./commonComponents";
 import { apptheme } from "../Theme/theme";
 import { ASSET_URL } from "../Network/URL";
-import { Logger, phoneWidth } from "../Helper";
+import { isIOS, Logger, phoneWidth } from "../Helper";
 import { defaultProfileImage } from "../assets/Assets";
 import ContactIcon from "../assets/svg/contactpic.svg";
 import FastImage from "react-native-fast-image";
@@ -105,12 +105,16 @@ const ChatListCard: React.FC<ChatListCardProps> = ({
 
   const _getContactName = async (phoneNumber: string) => {
     const key = phoneNumber?.replace("+91", "");
-
+    Logger.log("keyy", key);
     //if (nameCache.current[key]) return nameCache.current[key];
     try {
       const results = await Contacts.getContactsByPhoneNumber(key);
       Logger.log("results", results);
-      const found = results?.[0]?.displayName ?? key;
+      const found = isIOS
+        ? results?.[0]?.givenName
+          ? results?.[0]?.givenName
+          : key
+        : results?.[0]?.displayName ?? key;
       nameCache.current[key] = found;
       updateParticipantDetails(realm, roomId!, participantId!, {
         name: found,

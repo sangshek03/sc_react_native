@@ -1,7 +1,7 @@
 import { Alert, NativeModules, Platform, ToastAndroid } from "react-native";
 import Toast from "react-native-root-toast";
 import RNFS from "react-native-fs";
-import { isAndroid, Logger } from "../../res/Helper";
+import { isAndroid, isIOS, Logger } from "../../res/Helper";
 import { PermissionsAndroid } from "react-native";
 import messaging from "@react-native-firebase/messaging";
 import keys, { MASTER_KEY } from "./keys";
@@ -12,6 +12,7 @@ import { Buffer } from "buffer";
 import { ASSET_URL } from "../../res/Network/URL";
 import { Linking } from "react-native";
 import RNFetchBlob from "react-native-blob-util";
+import { check, request, PERMISSIONS, RESULTS } from "react-native-permissions";
 
 export default class Utility {
   static sharedInstance =
@@ -820,41 +821,65 @@ export function MasterDecrypt(encryptedText) {
 }
 
 export async function requestContactsPermission() {
-  // 1️⃣ Check current status first
-  const status = await PermissionsAndroid.check(
-    PermissionsAndroid.PERMISSIONS.READ_CONTACTS
-  );
-  if (status) return true; // already granted
-
-  // 2️⃣ Request it
-  const result = await PermissionsAndroid.request(
-    PermissionsAndroid.PERMISSIONS.READ_CONTACTS
-  );
-  // Request READ_PHONE_STATE permission
-  const phoneStateGranted = await PermissionsAndroid.request(
-    PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE
-  );
-
-  if (
-    result === PermissionsAndroid.RESULTS.GRANTED &&
-    phoneStateGranted === PermissionsAndroid.RESULTS.GRANTED
-  ) {
-    return true;
-  }
-
-  // 3️⃣ If denied, handle “never ask again” vs normal deny
-  if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
-    Alert.alert(
-      "Permission Needed",
-      "Please enable contacts permission in Settings to continue.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Open Settings", onPress: () => Linking.openSettings() },
-      ]
+  if (isAndroid) {
+    // 1️⃣ Check current status first
+    const status = await PermissionsAndroid.check(
+      PermissionsAndroid.PERMISSIONS.READ_CONTACTS
     );
+    if (status) return true; // already granted
+
+    // 2️⃣ Request it
+    const result = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+    );
+    // Request READ_PHONE_STATE permission
+    const phoneStateGranted = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE
+    );
+
+    if (
+      result === PermissionsAndroid.RESULTS.GRANTED &&
+      phoneStateGranted === PermissionsAndroid.RESULTS.GRANTED
+    ) {
+      return true;
+    }
+
+    // 3️⃣ If denied, handle “never ask again” vs normal deny
+    if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+      Alert.alert(
+        "Permission Needed",
+        "Please enable contacts permission in Settings to continue.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Open Settings", onPress: () => Linking.openSettings() },
+        ]
+      );
+      return false;
+    }
+
+    // 4️⃣ Normal deny: you can ask again later
+    return false;
+  } else {
+    // iOS
+    const result = await check(PERMISSIONS.IOS.CONTACTS);
+
+    if (result === RESULTS.GRANTED) return true;
+
+    const requestResult = await request(PERMISSIONS.IOS.CONTACTS);
+
+    if (requestResult === RESULTS.GRANTED) return true;
+
+    if (requestResult === RESULTS.BLOCKED) {
+      Alert.alert(
+        "Permission Needed",
+        "Please enable Contacts permission in Settings to continue.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Open Settings", onPress: () => Linking.openSettings() },
+        ]
+      );
+    }
+
     return false;
   }
-
-  // 4️⃣ Normal deny: you can ask again later
-  return false;
 }

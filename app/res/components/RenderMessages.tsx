@@ -2,7 +2,9 @@ import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   StyleSheet,
+  Text,
   TouchableOpacity,
 } from "react-native";
 import {
@@ -265,6 +267,16 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
     return `${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
   };
 
+  const white13Style = {
+    ...apptheme.h13,
+    color: theme.primaryBlack,
+  };
+
+  const white13600Style = {
+    ...apptheme.h13_600,
+    color: theme.white,
+  };
+
   const renderTimeAndStatus = () => {
     return (
       <AppView
@@ -277,18 +289,14 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
           alignSelf: "flex-end",
         }}
       >
-        <AppText
-          style={{
-            ...apptheme.h13,
-            color: theme.color89,
-          }}
-        >
+        <AppText style={fileType == "text" ? white13Style : white13600Style}>
           {getAdjustedTime(message.send_timeStamp).toLocaleString(undefined, {
             hour: "2-digit",
             minute: "2-digit",
             hour12: true,
           })}
         </AppText>
+
         {message.uploadStatus === "not_sending" ? (
           <TouchableOpacity
             onPress={() => {
@@ -536,6 +544,100 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
           }}
         />
       </>
+    );
+  };
+
+  const handleOpenLink = (chatMessage: string) => {
+    try {
+      let url = chatMessage.toString().trim();
+
+      // If no scheme, add https://
+      if (!/^https?:\/\//i.test(url)) {
+        url = "https://" + url;
+      }
+
+      Linking.openURL(url);
+    } catch (error) {
+      console.log("Error opening link:", error);
+    }
+  };
+
+  const handleDialPhone = (raw: string) => {
+    try {
+      const digitsOnly = raw.replace(/[^+\d]/g, "");
+      if (!digitsOnly) {
+        return;
+      }
+      Linking.openURL(`tel:${digitsOnly}`);
+    } catch (error) {
+      console.log("Error opening dialer:", error);
+    }
+  };
+
+  const handleOpenEmail = (email: string) => {
+    try {
+      const addr = email.trim();
+      if (!addr) {
+        return;
+      }
+      Linking.openURL(`mailto:${addr}`);
+    } catch (error) {
+      console.log("Error opening email:", error);
+    }
+  };
+
+  const renderLinkifiedText = (
+    text: string,
+    baseStyle: any
+  ): React.ReactNode => {
+    const parts = text.split(
+      /(https?:\/\/[\w.-]+(?:\/[\w\-._~:?#\[\]@!$&'()*+,;=%]*)?|www\.[\w.-]+(?:\/[\w\-._~:?#\[\]@!$&'()*+,;=%]*)?|\+?\d[\d\s\-()]{6,}\d|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/gi
+    );
+    return (
+      <AppText style={{ ...baseStyle }}>
+        {parts.map((part, index) => {
+          const isUrl = /^(https?:\/\/|www\.)/i.test(part);
+          const isPhone = !isUrl && /^\+?\d[\d\s\-()]{6,}\d$/.test(part.trim());
+          const isEmail =
+            !isUrl &&
+            !isPhone &&
+            /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(part.trim());
+          if (isUrl) {
+            return (
+              <Text
+                key={`url-${index}`}
+                onPress={() => handleOpenLink(part)}
+                style={{ textDecorationLine: "underline", color: "blue" }}
+              >
+                {part}
+              </Text>
+            );
+          }
+          if (isPhone) {
+            return (
+              <Text
+                key={`phone-${index}`}
+                onPress={() => handleDialPhone(part)}
+                style={{ textDecorationLine: "underline", color: "blue" }}
+              >
+                {part}
+              </Text>
+            );
+          }
+          if (isEmail) {
+            return (
+              <Text
+                key={`email-${index}`}
+                onPress={() => handleOpenEmail(part)}
+                style={{ textDecorationLine: "underline", color: "blue" }}
+              >
+                {part}
+              </Text>
+            );
+          }
+          return <Text key={`text-${index}`}>{part}</Text>;
+        })}
+      </AppText>
     );
   };
 
@@ -1031,33 +1133,25 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   isRow
                   style={{ alignItems: "flex-end", flexShrink: 1 }}
                 >
-                  <AppText
-                    style={{
-                      ...apptheme.h15,
-                      padding: 4,
-                      flexShrink: 1,
-                      top: isAndroid ? 2 : 0,
-                      color: theme.primaryBlack,
-                    }}
-                  >
-                    {chatMessage.toString()}
-                  </AppText>
+                  {renderLinkifiedText(chatMessage.toString(), {
+                    ...apptheme.h15,
+                    padding: 4,
+                    flexShrink: 1,
+                    top: isAndroid ? 2 : 0,
+                    color: theme.primaryBlack,
+                  })}
                   {renderInlineTimeAndStatus()}
                 </AppView>
               ) : (
                 <>
-                  <AppText
-                    style={{
-                      ...apptheme.h15,
-                      padding: 4,
-                      flexShrink: 1,
-                      top: isAndroid ? 2 : 0,
-                      color: theme.primaryBlack,
-                    }}
-                  >
-                    {chatMessage.toString()}
-                  </AppText>
-                  {renderTail()}
+                  {renderLinkifiedText(chatMessage.toString(), {
+                    ...apptheme.h15,
+                    padding: 4,
+                    flexShrink: 1,
+                    top: isAndroid ? 2 : 0,
+                    color: theme.primaryBlack,
+                  })}
+
                   {chatMessage && renderTimeAndStatus()}
                 </>
               )}
@@ -1111,8 +1205,8 @@ const styles = StyleSheet.create({
     //width: 174,
     maxWidth: "80%",
     height: 136,
-    borderWidth: 1,
-    borderColor: "#E9E4F3",
+    //borderWidth: 1,
+    //borderColor: "#E9E4F3",
   },
   audioContainer: {
     width: 224,
@@ -1126,9 +1220,9 @@ const styles = StyleSheet.create({
   sentMessage: {
     alignSelf: "flex-end",
     backgroundColor: "#E9DFFF",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderBottomLeftRadius: 28,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    borderBottomLeftRadius: 12,
     borderBottomRightRadius: 0,
   },
   receivedMessage: {
@@ -1136,10 +1230,10 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     borderWidth: 1,
     borderColor: "#E9E4F3",
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 28,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    borderBottomLeftRadius: 12,
+    borderBottomRightRadius: 0,
     shadowColor: "#00000008",
     shadowOffset: {
       width: 0,

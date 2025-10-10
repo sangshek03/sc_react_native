@@ -3,6 +3,8 @@ import Utility from "../../src/utils/Utility";
 import { commonHeader } from "./NetworkUtil";
 import { navigateToScreen, reset } from "../navigation/rootNavigation";
 import axios from "axios";
+import axios1 from "axios";
+
 import { BASE_URL } from "./URL";
 import { Logger } from "../Helper";
 import { removeData } from "../../src/utils/storage";
@@ -73,11 +75,13 @@ export default class NetworkManager {
   ): Promise<any> {
     Logger.log("showProgressBar", showProgressBar);
     try {
+      Logger.log("stcking 00");
       if (showProgressBar) {
         this.progressBarRequest(true);
       }
 
       const token = this.getToken();
+      Logger.log("stucking 01");
       const _body = body ? body : {};
 
       const latestConfig = NetworkManager.networkManagerInstance?.token
@@ -88,7 +92,8 @@ export default class NetworkManager {
             },
           }
         : config;
-      const response = await NetworkManager.axios.get(url, latestConfig);
+      Logger.log("stucking 02", url, "--", latestConfig);
+      const response = await axios1.get(BASE_URL + url, latestConfig);
       console.log("Get type", response);
       this.progressBarRequest(false);
       return response.data;

@@ -49,7 +49,7 @@ const RenderMedia = (item: any) => {
       uri: `${uri}`,
       mimeType: mimeType,
     }).catch((error) => {
-      //Logger.log("errr", error);
+      Logger.log("errr", error);
       Alert.alert(
         "No App Found",
         "You don't have an app installed to open this file type."
