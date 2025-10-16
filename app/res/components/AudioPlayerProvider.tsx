@@ -5,6 +5,7 @@ import React, {
   useRef,
   useCallback,
   useContext,
+  useEffect,
 } from "react";
 import AudioRecorderPlayer from "react-native-nitro-sound";
 import { Logger } from "../Helper";
@@ -40,31 +41,68 @@ export const AudioPlayerProvider = ({
   const [durations, setDurations] = useState<{ [id: string]: number }>({});
   const [isLocked, setIsLocked] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const isMountedRef = useRef(true);
+  const lastUpdateRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      try {
+        AudioRecorderPlayer.removePlayBackListener();
+      } catch {}
+    };
+  }, []);
 
   const bindListener = useCallback((id: string) => {
+    Logger.log("bindListener", id);
     try {
       AudioRecorderPlayer.removePlayBackListener();
-    } catch {}
+    } catch (err) {
+      Logger.log("error", err);
+    }
+    Logger.log("checking");
+    try {
+      AudioRecorderPlayer.addPlayBackListener((e) => {
+        Logger.log("ee", e);
+        if (!e) return;
+        if (!isMountedRef.current) return;
+        Logger.log("checking2");
+        const now = Date.now();
+        // Throttle state updates to avoid render storms/loops
+        if (now - lastUpdateRef.current < 100) {
+          return;
+        }
+        lastUpdateRef.current = now;
 
-    AudioRecorderPlayer.addPlayBackListener((e) => {
-      if (!e) return;
+        setDurations((prev) => {
+          if (prev[id] === e.duration) return prev;
+          return { ...prev, [id]: e.duration };
+        });
+        setPositions((prev) => {
+          if (prev[id] === e.currentPosition) return prev;
+          return { ...prev, [id]: e.currentPosition };
+        });
 
-      setDurations((prev) => ({ ...prev, [id]: e.duration }));
-      setPositions((prev) => ({ ...prev, [id]: e.currentPosition }));
-
-      // Auto stop when audio finishes
-      if (e.currentPosition >= e.duration && e.duration > 0) {
-        (async () => {
-          try {
-            await AudioRecorderPlayer.stopPlayer();
-          } catch {}
-          AudioRecorderPlayer.removePlayBackListener();
-          setIsPlaying(false);
-          setCurrentId(null);
-          setPositions((prev) => ({ ...prev, [id]: 0 }));
-        })();
-      }
-    });
+        // Auto stop when audio finishes
+        if (e.currentPosition >= e.duration && e.duration > 0) {
+          (async () => {
+            try {
+              await AudioRecorderPlayer.stopPlayer();
+            } catch {}
+            AudioRecorderPlayer.removePlayBackListener();
+            if (!isMountedRef.current) return;
+            setIsPlaying(false);
+            setCurrentId(null);
+            setPositions((prev) => ({ ...prev, [id]: 0 }));
+            lastUpdateRef.current = 0;
+          })();
+          return;
+        }
+      });
+    } catch (error) {
+      Logger.log("error", error);
+    }
   }, []);
 
   const play = useCallback(
@@ -111,7 +149,6 @@ export const AudioPlayerProvider = ({
         if (positions[id] && positions[id] > 0) {
           await AudioRecorderPlayer.seekToPlayer(positions[id]);
         }
-
         bindListener(id);
       } catch (err) {
         console.error("play error", err);
@@ -147,6 +184,7 @@ export const AudioPlayerProvider = ({
       try {
         AudioRecorderPlayer.removePlayBackListener();
       } catch {}
+      lastUpdateRef.current = 0;
 
       if (currentId && reset) {
         setPositions((prev) => ({ ...prev, [currentId]: 0 }));

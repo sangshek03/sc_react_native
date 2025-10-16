@@ -29,7 +29,13 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
 import { apptheme } from "../../../res/Theme/theme";
 import Notification from "../../../res/assets/svg/notification.svg";
-import { isAndroid, Logger, phoeHeight, phoneWidth } from "../../../res/Helper";
+import {
+  isAndroid,
+  isIOS,
+  Logger,
+  phoeHeight,
+  phoneWidth,
+} from "../../../res/Helper";
 import { homeBG, searchbarBG } from "../../../res/assets/Assets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Search from "../../../res/assets/svg/search.svg";
@@ -501,7 +507,7 @@ const styles = StyleSheet.create({
     backgroundColor: "white",
     alignItems: "flex-start",
     right: 15,
-    top: 70,
+    top: isIOS ? phoneWidth * 0.3 : phoneWidth * 0.16,
     padding: 10,
     borderRadius: 16,
     shadowColor: "black",

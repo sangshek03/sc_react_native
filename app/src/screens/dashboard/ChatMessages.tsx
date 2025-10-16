@@ -497,7 +497,11 @@ const ChatMessages = ({ route, navigation }: any) => {
     if (hasContactsPermission == "true") {
       const results = await Contacts.getContactsByPhoneNumber(key);
       Logger.log("results", results);
-      const found = results?.[0]?.displayName ?? key;
+      const found = isIOS
+        ? results?.[0]?.givenName
+          ? results?.[0]?.givenName
+          : key
+        : results?.[0]?.displayName ?? key;
       nameCache.current[key] = found;
       setDisplayName(nameCache.current[key]);
       Logger.log("found", found);
@@ -1056,7 +1060,10 @@ const ChatMessages = ({ route, navigation }: any) => {
               });
             }
           } else {
-            if (data?.messageType == "online" && data?.senderId != userId) {
+            if (
+              data?.messageType == "online" &&
+              data?.roomId === currentRoomId
+            ) {
               setUserOnlineStatus(true);
               // setMessages((prev) =>
               //   prev.map((msg) =>
@@ -1088,7 +1095,10 @@ const ChatMessages = ({ route, navigation }: any) => {
               //   Logger.log("realm update delivered error", e);
               // }
             }
-            if (data.messageType == "offline" && data?.senderId != userId) {
+            if (
+              data.messageType == "offline" &&
+              data?.roomId === currentRoomId
+            ) {
               setUserOnlineStatus(false);
             }
             if (data.messageType == "left") {
@@ -1496,14 +1506,14 @@ const ChatMessages = ({ route, navigation }: any) => {
     _scrollToBottom();
   };
   const handleImagePicked = async (result: any) => {
-    Logger.log("result", result);
+    Logger.log("result", result, "filename", result.path);
 
     if (result) {
       setShowSendButton(true);
       setPreviewVisible(true);
       setPreviewImage(result.path);
       setFileType(result.mime);
-      setFileName(result.filename);
+      setFileName(result.filename ?? result.path?.split("/").pop());
     }
   };
 

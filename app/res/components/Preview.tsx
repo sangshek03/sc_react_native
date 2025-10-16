@@ -7,7 +7,7 @@ import {
   Modal,
   Dimensions,
 } from "react-native";
-import { AppText } from "./commonComponents";
+import { AppFastImage, AppText } from "./commonComponents";
 import Cross from "../assets/svg/cross.svg";
 import {
   SafeAreaProvider,
@@ -35,7 +35,7 @@ const Preview: React.FC<PreviewProps> = ({
   isChatMessage = false,
 }) => {
   if (!imageUri) return null;
-  Logger.log("imageUri", type);
+  Logger.log("imageUri", imageUri, type);
   return (
     <Modal
       visible={visible}
@@ -55,7 +55,7 @@ const Preview: React.FC<PreviewProps> = ({
         {/* Image Preview */}
         {type?.split("/")[0] == "image" || type?.split("/")[0] == "images" ? (
           <View style={styles.imageWrapper}>
-            <Image
+            <AppFastImage
               source={{ uri: imageUri }}
               style={styles.image}
               resizeMode="contain"

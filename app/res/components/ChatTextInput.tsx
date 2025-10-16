@@ -290,6 +290,7 @@ const ChatTextInput = (props: any) => {
     cancelOpacity.setValue(0);
 
     const path = await startRecording((pos: any) => {
+      Logger.log("possss", pos);
       setRecordTime(pos); // update state every tick
     });
     setAudioPath(path!);
@@ -672,7 +673,7 @@ const ChatTextInput = (props: any) => {
                 flex: 0.75,
                 fontWeight: isRecording ? "bold" : "normal",
                 //height: Math.max(inputHeight, 44),
-                paddingVertical: 10,
+                paddingVertical: isIOS ? 14 : 10,
               },
             ]}
             allowFontScaling={false}
@@ -697,7 +698,7 @@ const ChatTextInput = (props: any) => {
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={{
               marginRight: 15,
-              bottom: 0,
+              bottom: isIOS ? 2 : -2,
               position: "absolute",
               right: 30,
               zIndex: 999,
@@ -711,7 +712,7 @@ const ChatTextInput = (props: any) => {
             disabled={isRecording}
             style={{
               marginRight: 15,
-              bottom: 8,
+              bottom: isIOS ? 12 : 8,
               position: "absolute",
               right: 0,
             }}
@@ -729,7 +730,7 @@ const ChatTextInput = (props: any) => {
                 width: phoneWidth * 0.1,
                 backgroundColor: theme.themeColor,
                 position: "absolute",
-                bottom: isIOS ? 0 : 5,
+                bottom: isIOS ? 2 : 5,
                 right: 0,
               },
             ]}
@@ -789,7 +790,7 @@ const ChatTextInput = (props: any) => {
             onImagePickedVideo={handleImagePickedVideo}
             onDocumentPicked={handleDocumentPicked}
             onImagePicked={handleImagePicked}
-            bottomHeight={60} //{Math.min(inputHeight, 144)}
+            bottomHeight={isIOS ? 90 : 60} //{Math.min(inputHeight, 144)}
           />
         </KeyboardAvoidingView>
       )}
@@ -819,13 +820,13 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   sendButton: {
-    padding: 7,
+    padding: isIOS ? 10 : 7,
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
   },
   recordButton: {
-    padding: 7,
+    padding: isIOS ? 10 : 7,
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",

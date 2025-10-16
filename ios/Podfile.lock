@@ -96,7 +96,7 @@ PODS:
     - nanopb/encode (= 3.30910.0)
   - nanopb/decode (3.30910.0)
   - nanopb/encode (3.30910.0)
-  - NitroModules (0.29.7):
+  - NitroModules (0.30.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3691,7 +3691,7 @@ SPEC CHECKSUMS:
   hermes-engine: 4f07404533b808de66cf48ac4200463068d0e95a
   libwebp: 02b23773aedb6ff1fd38cec7a77b81414c6842a8
   nanopb: fad817b59e0457d11a5dfbde799381cd727c1275
-  NitroModules: 681995a7b16db4583bfa535e5f9b240fdba55f6f
+  NitroModules: 5208efc51fb3f67f223ee8d76e5d0d9b36547ed5
   NitroSound: 099f43615069b82376f0baa92bafa4f533f768fd
   OpenSSL-Universal: 6082b0bf950e5636fe0d78def171184e2b3899c2
   PromisesObjC: f5707f49cb48b9636751c5b2e7d227e43fba9f47

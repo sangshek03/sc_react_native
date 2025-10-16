@@ -11,7 +11,7 @@ import ImageCropPicker, {
   Image as PickerImage,
 } from "react-native-image-crop-picker";
 
-import { isAndroid, Logger, phoneWidth } from "../Helper";
+import { isAndroid, isIOS, Logger, phoneWidth } from "../Helper";
 import Utility, { requestAllPermissions } from "../../src/utils/Utility";
 import useStore from "../../src/zustand/store";
 import { removeData, saveData } from "../../src/utils/storage";
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#E9DFFF",
     //borderTopWidth: 1,
     borderTopColor: "#ddd",
-    paddingVertical: 20,
+    paddingVertical: 12,
     borderRadius: 10,
     bottom: 20,
     width: phoneWidth - 30,
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    top: 10,
+    top: isIOS ? -25 : 19,
     zIndex: 9999, // Higher z-index to appear above keyboard
     elevation: 9999, // For Android
   },

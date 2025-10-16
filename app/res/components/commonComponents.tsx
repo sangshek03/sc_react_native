@@ -454,6 +454,7 @@ export const AppInput: React.FC<AppInputProps> = ({
             style={[
               styles.textInputContainer,
               {
+                zIndex: 1,
                 width: defaultTextInputWidth,
                 borderColor: error ? "red" : theme.colorE0,
               },
@@ -471,7 +472,7 @@ export const AppInput: React.FC<AppInputProps> = ({
 
               <TextInput
                 {...props}
-                //onPressIn={onPressIn}
+                onPressIn={onPressIn}
                 cursorColor={theme.themeColor}
                 style={{
                   ...apptheme.h16_400,

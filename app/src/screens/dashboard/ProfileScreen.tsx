@@ -36,7 +36,7 @@ import { ASSET_URL, BASE_URL, USERDETAILS } from "../../../res/Network/URL";
 import { Logger } from "../../../res/Helper";
 import useStore from "../../zustand/store";
 import { useImagePreview } from "../../../res/HOC/withImagePreview";
-import BackIcon from '../../../res/assets/svg/circleback.svg'
+import BackIcon from "../../../res/assets/svg/circleback.svg";
 
 const ProfileScreen = ({ navigation }: any) => {
   const { control } = useForm();
@@ -53,7 +53,7 @@ const ProfileScreen = ({ navigation }: any) => {
         false
       );
       if (response != undefined) {
-        Logger.log('getProfile detail', response)
+        Logger.log("getProfile detail", response);
         setUser(response?.data);
       }
     } catch (error) {
@@ -62,17 +62,22 @@ const ProfileScreen = ({ navigation }: any) => {
   };
   Logger.log("image", image);
   const profileImage =
-    image?.startsWith("file") || image?.startsWith("/Users")
+    image?.startsWith("/") ||
+    image?.startsWith("file") ||
+    image?.startsWith("/Users")
       ? image
       : image?.startsWith("/")
       ? ASSET_URL + image
       : ASSET_URL + `/${image}`;
-      const onBack = () => {
-        navigation.goBack();
-      };   
+  const onBack = () => {
+    navigation.goBack();
+  };
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-        <CommonHeader title={"myprofile"} isRightButtonVisible={false}></CommonHeader>       
+      <CommonHeader
+        title={"myprofile"}
+        isRightButtonVisible={false}
+      ></CommonHeader>
       <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
         <AppView
           style={{

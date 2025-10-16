@@ -6,7 +6,7 @@ import axios from "axios";
 import axios1 from "axios";
 
 import { BASE_URL } from "./URL";
-import { Logger } from "../Helper";
+import { isIOS, Logger } from "../Helper";
 import { removeData } from "../../src/utils/storage";
 import { asyncStorageKey } from "../../src/utils/constant";
 import { RouteNames } from "../navigation/routenames";
@@ -347,6 +347,8 @@ export default class NetworkManager {
       error.response.data.code === 404 ||
       error.response.data.code === 2
         ? null
+        : isIOS
+        ? Alert.alert(errorMessage)
         : Utility.sharedInstance.showToast(errorMessage);
     } else {
       // error.message === "Network Error" || error.code === "ERR_NETWORK"

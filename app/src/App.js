@@ -12,7 +12,9 @@ import AuthNavigator from "../res/navigation/authNavigator";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import Utility, {
   addQueryParamsToUrl,
+  createNoMediaFile,
   decrypt,
+  hideFolder,
   MasterDecrypt,
   requestContactsPermission,
 } from "./utils/Utility";
@@ -137,7 +139,7 @@ const App = () => {
   useEffect(() => {
     getData("isPickingMedia").then(async (res) => {
       Logger.log("isPickingMediaaaa", res);
-      if (res == "true") return;
+      //if (res == "true") return;
       if (!isForeground && socket) {
         setIsSocketInstanceChanged(false);
         Logger.log("App went to background - disconnecting socket");

@@ -171,11 +171,11 @@ export default class Utility {
         }
       }
       const hiSirenFolder = Platform.select({
-        ios: `${RNFS.DocumentDirectoryPath}/HiSiren`,
+        ios: `${RNFS.DocumentDirectoryPath}/.HiSiren`,
         android:
           sdkVersion >= 33
-            ? `${RNFS.ExternalDirectoryPath}/HiSiren`
-            : `${RNFS.ExternalStorageDirectoryPath}/HiSiren`,
+            ? `${RNFS.ExternalDirectoryPath}/.HiSiren`
+            : `${RNFS.ExternalStorageDirectoryPath}/.HiSiren`,
       });
       const getBasePath = (fileType) => {
         if (Platform.OS === "android") {
@@ -207,10 +207,16 @@ export default class Utility {
 
         // Create subfolder
         const subFolderPath = `${hiSirenFolder}/${subFolder}`;
-        await RNFS.mkdir(subDir);
-
+        //await RNFS.mkdir(subDir);
+        // Create hidden folder if not exists
+        const folderExists = await RNFS.exists(hiSirenFolder);
+        if (!folderExists) {
+          await RNFS.mkdir(hiSirenFolder);
+          // Create .nomedia for extra safety
+          await RNFS.writeFile(`${hiSirenFolder}/.nomedia`, "", "utf8");
+        }
         // Download to appropriate subfolder
-        const localPath = `${subDir}/${fileName}`;
+        const localPath = `${hiSirenFolder}/${fileName}`;
 
         // Download the file
         //const localPath = `${RNFS.CachesDirectoryPath}/${fileName}`;
@@ -228,10 +234,11 @@ export default class Utility {
           // );
           // console.log("Saved to MediaStore");
           // On Android, we need to scan the file to make it visible
-          if (isAndroid) {
-            await RNFS.scanFile(localPath);
-          }
+          // if (isAndroid) {
+          //   await RNFS.scanFile(localPath);
+          // }
           //Utility.sharedInstance.showToast("Downloaded");
+          //createNoMediaFile();
           return localPath;
         } else {
           Utility.sharedInstance.showToast("Failed to download");
@@ -265,7 +272,7 @@ export default class Utility {
       // make sure folders exist
       await RNFS.mkdir(subDir);
 
-      const destPath = `${subDir}/${fileName}`;
+      const destPath = `${subDir}/${fileName}-${Date.now()}`;
       Logger.log("destPath", destPath);
       Logger.log("Copying file from:", localUri, "to:", destPath);
 
@@ -445,53 +452,76 @@ export const addQueryParamsToUrl = (url, params) => {
   }
 };
 
-const createNoMediaFile = async (folderPath) => {
+export const createNoMediaFile = async (folderPath) => {
   try {
+    const sdkVersion = parseInt(Platform.Version);
+    const folderPath = Platform.select({
+      ios: `${RNFS.DocumentDirectoryPath}`,
+      android:
+        sdkVersion >= 33
+          ? `${RNFS.ExternalDirectoryPath}`
+          : `${RNFS.ExternalStorageDirectoryPath}`,
+    });
     Logger.log("Original folderPath:", folderPath);
 
     const parentPath = folderPath.substring(0, folderPath.lastIndexOf("/"));
-    const folderName = folderPath.substring(folderPath.lastIndexOf("/") + 1);
+    const folderName = "HiSiren"; //folderPath.substring(folderPath.lastIndexOf("/") + 1);
     const hiddenFolderPath = `${parentPath}/.${folderName}`;
-
-    const exists = await RNFS.exists(folderPath);
-    if (!exists) {
-      Logger.log("Folder does not exist, creating hidden folder");
-      await RNFS.mkdir(hiddenFolderPath);
+    const visiblePath = `${folderPath}/${folderName}`;
+    const hiddenPath = `${folderPath}/.${folderName}`;
+    // If hidden folder already exists, skip rename
+    const hiddenExists = await RNFS.exists(hiddenPath);
+    if (hiddenExists) {
+      console.log(`✅ Hidden folder already exists: ${hiddenPath}`);
     } else {
-      Logger.log("Renaming folder manually by copying");
-
-      await RNFS.mkdir(hiddenFolderPath);
-
-      const items = await RNFS.readDir(folderPath);
-      for (const item of items) {
-        const src = item.path;
-        const dest = `${hiddenFolderPath}/${item.name}`;
-
-        if (item.isFile()) {
-          await RNFS.moveFile(src, dest);
-        } else {
-          Logger.log(`Skipping directory: ${item.name}`);
-        }
+      const visibleExists = await RNFS.exists(visiblePath);
+      if (visibleExists) {
+        await RNFS.moveFile(visiblePath, hiddenPath);
+        console.log(`✅ Folder renamed to hidden: ${hiddenPath}`);
+      } else {
+        // Folder doesn't exist — create hidden one
+        await RNFS.mkdir(hiddenPath);
+        console.log(`📁 Created new hidden folder: ${hiddenPath}`);
       }
-
-      await RNFS.unlink(folderPath);
-      Logger.log("✅ Folder renamed to:", hiddenFolderPath);
     }
+    // if (!exists) {
+    //   Logger.log("Folder does not exist, creating hidden folder");
+    //   await RNFS.mkdir(hiddenFolderPath);
+    // } else {
+    //   Logger.log("Renaming folder manually by copying");
+
+    //   await RNFS.mkdir(hiddenFolderPath);
+
+    //   const items = await RNFS.readDir(folderPath);
+    //   for (const item of items) {
+    //     const src = item.path;
+    //     const dest = `${hiddenFolderPath}/${item.name}`;
+
+    //     if (item.isFile()) {
+    //       await RNFS.moveFile(src, dest);
+    //     } else {
+    //       Logger.log(`Skipping directory: ${item.name}`);
+    //     }
+    //   }
+
+    //   await RNFS.unlink(folderPath);
+    //   Logger.log("✅ Folder renamed to:", hiddenFolderPath);
+    // }
 
     // .nomedia
-    const noMediaPath = `${hiddenFolderPath}/.nomedia`;
+    const noMediaPath = `${hiddenPath}/.nomedia`;
     const noMediaExists = await RNFS.exists(noMediaPath);
     if (!noMediaExists) {
       await RNFS.writeFile(noMediaPath, "", "utf8");
       Logger.log("📝 .nomedia created at:", noMediaPath);
-
-      if (Platform.OS === "android") {
-        NativeModules.MediaScanner.scanFile(noMediaPath, null);
-        Logger.log("📡 .nomedia scanned");
-      }
     } else {
       Logger.log(".nomedia already exists");
     }
+    if (Platform.OS === "android") {
+      NativeModules.MediaScanner.scanFile(hiddenPath, null);
+      Logger.log("📡 .nomedia scanned");
+    }
+    return hiddenPath;
   } catch (error) {
     Logger.log("❌ Error hiding media folder:", error);
   }
@@ -499,35 +529,7 @@ const createNoMediaFile = async (folderPath) => {
 
 export const deleteHiAstroFolders = async () => {
   if (Platform.OS !== "android") return;
-  const { NoMediaModule } = NativeModules;
-  // const foldersToHide = [
-  //   "Pictures/HiAstro/Images",
-  //   "Movies/HiAstro/Videos",
-  //   "Music/HiAstro/Audio",
-  //   "Documents/HiAstro/Docs",
-  // ];
-  // Logger.log("hideHiAstroFolders");
-  // NoMediaModule.hideMediaFolders([
-  //   "Pictures/HiAstro",
-  //   "Movies/HiAstro",
-  //   "Music/HiAstro",
-  //   "Download/HiAstro", // "Documents/" not allowed — use "Download/"
-  // ])
-  //   .then(console.log)
-  //   .catch(console.error);
-  // NativeModules.MediaScanner.scanFile(foldersToHide, null);
-  // try {
-  //   await NoMediaModule.hideMediaFolder("image"); // "image", "video", "document", "audio"
-  //   console.log("Media hidden");
-  // } catch (e) {
-  //   console.error("Hide error:", e);
-  // }
-  const basePaths = {
-    image: `${RNFS.PicturesDirectoryPath}/HiAstro`,
-    video: `${RNFS.MoviesDirectoryPath}/HiAstro`,
-    audio: `${RNFS.MusicDirectoryPath}/HiAstro`,
-    document: `${RNFS.DocumentDirectoryPath}/HiAstro`,
-  };
+
   const sdkVersion = parseInt(Platform.Version);
   const hiAstroFolder = Platform.select({
     ios: `${RNFS.DocumentDirectoryPath}/HiSiren`,
@@ -555,11 +557,11 @@ export const unhideHiAstroFolders = async () => {
 
   const sdkVersion = parseInt(Platform.Version);
   const hiAstroFolder = Platform.select({
-    ios: `${RNFS.DocumentDirectoryPath}/HiAstro`,
+    ios: `${RNFS.DocumentDirectoryPath}/HiSiren`,
     android:
       sdkVersion >= 33
-        ? `${RNFS.ExternalDirectoryPath}/.HiAstro`
-        : `${RNFS.ExternalStorageDirectoryPath}/.HiAstro`,
+        ? `${RNFS.ExternalDirectoryPath}/.HiSiren`
+        : `${RNFS.ExternalStorageDirectoryPath}/.HiSiren`,
   });
   unhideMediaFolder(hiAstroFolder);
   // const noMediaPath = `${hiAstroFolder}/.nomedia`;
@@ -673,6 +675,44 @@ const unhideMediaFolder = async (hiddenFolderPath) => {
     }
   } catch (error) {
     Logger.log("❌ Error unhiding media folder:", error);
+  }
+};
+
+export const hideFolder = async () => {
+  try {
+    if (Platform.OS !== "android") return;
+
+    const sdkVersion = parseInt(Platform.Version);
+    const hiSirenFolder = Platform.select({
+      ios: `${RNFS.DocumentDirectoryPath}/HiSiren`,
+      android:
+        sdkVersion >= 33
+          ? `${RNFS.ExternalDirectoryPath}/HiSiren`
+          : `${RNFS.ExternalStorageDirectoryPath}/HiSiren`,
+    });
+    // Build full path — using external storage (e.g., /storage/emulated/0/HiSiren)
+    const folderPath = hiSirenFolder;
+    const noMediaPath = `${folderPath}/.nomedia`;
+
+    // Ensure folder exists
+    const exists = await RNFS.exists(folderPath);
+    if (!exists) {
+      await RNFS.mkdir(folderPath);
+    }
+
+    // Create .nomedia file
+    const fileExists = await RNFS.exists(noMediaPath);
+    if (!fileExists) {
+      await RNFS.writeFile(noMediaPath, "", "utf8");
+      console.log(`Folder hidden: ${folderPath}`);
+    } else {
+      console.log(`Folder already hidden: ${folderPath}`);
+    }
+
+    return true;
+  } catch (error) {
+    console.log("❌ Error hiding folder:", error);
+    return false;
   }
 };
 

@@ -29,7 +29,7 @@ import {
   REMOVE_PARTICIPANT,
   ROOM_DETAILS,
 } from "../../../res/Network/URL";
-import { isAndroid, Logger, phoneWidth } from "../../../res/Helper";
+import { isAndroid, isIOS, Logger, phoneWidth } from "../../../res/Helper";
 import { useEffect, useState } from "react";
 import { apptheme } from "../../../res/Theme/theme";
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
@@ -53,6 +53,7 @@ import { useRealm } from "@realm/react";
 import { getDownloadedMediaMessages } from "../../realm/chatRoomUtils";
 import { useImagePreview } from "../../../res/HOC/withImagePreview";
 import Contacts from "react-native-contacts";
+import { check, PERMISSIONS } from "react-native-permissions";
 const UserChatDetails = ({ navigation, route }: any) => {
   Logger.log("route", route);
   const theme = useContext(ThemeContext);
@@ -81,11 +82,18 @@ const UserChatDetails = ({ navigation, route }: any) => {
   );
 
   const getContactName = async () => {
-    const status = await PermissionsAndroid.check(
-      PermissionsAndroid.PERMISSIONS.READ_CONTACTS
-    );
-    if (status) {
-      _getContactName(phoneNumber);
+    if (isAndroid) {
+      const status = await PermissionsAndroid.check(
+        PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+      );
+      if (status) {
+        _getContactName(phoneNumber);
+      }
+    } else {
+      const status = await check(PERMISSIONS.IOS.CONTACTS);
+      if (status) {
+        _getContactName(phoneNumber);
+      }
     }
   };
 
@@ -94,7 +102,11 @@ const UserChatDetails = ({ navigation, route }: any) => {
     const key = phoneNumber.replace("+91", "");
     const results = await Contacts.getContactsByPhoneNumber(key);
     Logger.log("results", results);
-    const found = results?.[0]?.displayName ?? "";
+    const found = isIOS
+      ? results?.[0]?.givenName
+        ? results?.[0]?.givenName
+        : key
+      : results?.[0]?.displayName ?? key;
     setContactName(found);
     Logger.log("found", found);
     return found;

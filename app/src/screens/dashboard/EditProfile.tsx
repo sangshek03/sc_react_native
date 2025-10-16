@@ -87,7 +87,7 @@ const EditProfile = ({ navigation }: any) => {
     Logger.log("result", result);
     if (result) {
       setProfileImage(result.path);
-      setImageName(result.filename);
+      setImageName(result.filename ?? result?.path?.split("/").pop());
       setImageType(result.mime);
     }
 
@@ -138,7 +138,10 @@ const EditProfile = ({ navigation }: any) => {
 
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-        <CommonHeader title={"editprofile"} isRightButtonVisible={false}></CommonHeader>       
+      <CommonHeader
+        title={"editprofile"}
+        isRightButtonVisible={false}
+      ></CommonHeader>
 
       <KeyboardAwareScrollView>
         <TouchableOpacity
@@ -158,7 +161,9 @@ const EditProfile = ({ navigation }: any) => {
                 imageUri={
                   profileImage
                     ? profileImage
-                    : image?.startsWith("file") || image?.startsWith("/Users")
+                    : image?.startsWith("/") ||
+                      image?.startsWith("file") ||
+                      image?.startsWith("/Users")
                     ? image
                     : ASSET_URL + `${image}`
                 }

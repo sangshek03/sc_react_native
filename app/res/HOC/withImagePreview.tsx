@@ -1,10 +1,17 @@
-import React, { createContext, useContext, useState, ReactNode } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  ReactNode,
+  useCallback,
+} from "react";
 import {
   Modal,
   StyleSheet,
   Dimensions,
   View,
   ActivityIndicator,
+  TouchableOpacity,
 } from "react-native";
 import Animated, {
   useSharedValue,
@@ -18,6 +25,10 @@ import {
   GestureDetector,
   GestureHandlerRootView,
 } from "react-native-gesture-handler";
+import { useFocusEffect } from "@react-navigation/native";
+import Cross from "../assets/svg/cross.svg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { isIOS, phoneWidth } from "../Helper";
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get("window");
 
@@ -122,9 +133,21 @@ function ImagePreviewProvider({ children }: { children: ReactNode }) {
     <ImagePreviewContext.Provider value={{ showImagePreview }}>
       {children}
 
-      <Modal visible={visible} transparent onRequestClose={hideImagePreview}>
+      <Modal
+        //presentationStyle="overFullScreen"
+        visible={visible}
+        transparent
+        onRequestClose={hideImagePreview}
+        onDismiss={hideImagePreview}
+      >
         <GestureHandlerRootView style={styles.flex}>
           <View style={styles.container}>
+            <TouchableOpacity
+              style={[styles.topBar, { width: "20%", marginTop: 0 }]}
+              onPress={hideImagePreview}
+            >
+              <Cross />
+            </TouchableOpacity>
             <GestureDetector gesture={composed}>
               <Animated.View style={styles.flex}>
                 <AnimatedImage
@@ -173,4 +196,11 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "black" },
   image: { width: SCREEN_W, height: SCREEN_H },
   loader: { position: "absolute", alignSelf: "center" },
+  topBar: {
+    padding: 16,
+    position: "absolute",
+    left: 0,
+    top: isIOS ? phoneWidth * 0.1 : 10,
+    zIndex: 999,
+  },
 });

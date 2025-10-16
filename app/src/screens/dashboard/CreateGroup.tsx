@@ -288,7 +288,7 @@ const CreateGroup = ({ navigation, route }: any) => {
                   if (match) {
                     return {
                       ...c,
-                      userId: match._id,
+                      _id: match._id,
                       sirenName: match.name,
                       isBlocked: match.isBlocked,
                       participants_exists: match.participants_exists,
@@ -296,7 +296,6 @@ const CreateGroup = ({ navigation, route }: any) => {
                         match.participants_exists_message,
                       isRegistered: true,
                       isSelected: false,
-                      image: match.image,
                     };
                   }
                   return null;
