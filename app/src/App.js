@@ -183,14 +183,18 @@ const App = () => {
     const init = async () => {};
 
     init().finally(async () => {
-      await BootSplash.hide({ fade: true });
+      setTimeout(async () => {
+        setIsLoading(false);
+        await BootSplash.hide({ fade: true });
+      }, 2000);
+
       const permission = await requestContactsPermission();
       Logger.log("permission", permission);
       saveData("hasContactsPermission", JSON.stringify(permission));
       setHasContactsPermission(permission);
       setTimeout(() => {
         Utility.sharedInstance._checkPermission();
-      }, 2000);
+      }, 3000);
       console.log("BootSplash has been hidden successfully");
     });
 
@@ -1044,9 +1048,9 @@ const App = () => {
           setLoginToken(access_token);
           NetworkManager.networkManagerInstance.token = access_token;
           //_initializeSocket(userData?._id);
-          setIsLoading(false);
+          //setIsLoading(false);
         } else {
-          setIsLoading(false);
+          //setIsLoading(false);
         }
       }
     );
@@ -1323,7 +1327,9 @@ const App = () => {
             "Notification caused app to open from quit state:",
             remoteMessage
           );
-          _navigationOnTap(remoteMessage);
+          setTimeout(() => {
+            _navigationOnTap(remoteMessage);
+          }, 3000);
         }
       });
     messaging().onMessage(async (message) => {
@@ -1398,13 +1404,6 @@ const App = () => {
           )}
         </NavigationContainer>
         <LoaderView animate={showProgressBar} />
-        {/* <Preview
-          visible={previewVisible}
-          imageUri={previewImage}
-          type={fileType || ""}
-          onClose={() => setPreviewVisible(false)}
-          onSend={() => {}}
-        /> */}
       </View>
     </AudioPlayerProvider>
   );

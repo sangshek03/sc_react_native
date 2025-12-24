@@ -1,8 +1,8 @@
-import { Alert, Platform } from "react-native";
+import { Alert, Linking, Platform } from "react-native";
 import Utility from "../../src/utils/Utility";
 import { commonHeader } from "./NetworkUtil";
 import { navigateToScreen, reset } from "../navigation/rootNavigation";
-import axios from "axios";
+import axios, { AxiosRequestConfig } from "axios";
 import axios1 from "axios";
 
 import { BASE_URL } from "./URL";
@@ -71,7 +71,7 @@ export default class NetworkManager {
     body?: any,
     showProgressBar: boolean = false,
     islogout?: boolean,
-    config: AxiosConfig = {}
+    config?: AxiosRequestConfig
   ): Promise<any> {
     Logger.log("showProgressBar", showProgressBar);
     try {
@@ -89,6 +89,7 @@ export default class NetworkManager {
             headers: {
               Authorization: NetworkManager.networkManagerInstance.token,
               deviceToken: keys.fcmtoken,
+              ...commonHeader,
             },
           }
         : config;
@@ -108,7 +109,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean = false,
-    config: AxiosConfig = {}
+    config?: AxiosRequestConfig
   ): Promise<any> {
     Logger.log("Post", BASE_URL, url, body);
     try {
@@ -121,6 +122,7 @@ export default class NetworkManager {
         headers: {
           Authorization: NetworkManager.networkManagerInstance?.token,
           deviceToken: keys.fcmtoken,
+          ...commonHeader,
         },
       };
 
@@ -139,7 +141,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean = false,
-    config: AxiosConfig = {}
+    config?: AxiosRequestConfig
   ): Promise<any> {
     Logger.log("multipartPost", BASE_URL, url, body);
     try {
@@ -171,7 +173,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean = false,
-    config: AxiosConfig = {}
+    config?: AxiosRequestConfig
   ): Promise<any> {
     Logger.log("multipartPost", BASE_URL, url, body);
     try {
@@ -203,7 +205,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean = false,
-    config: AxiosConfig = {}
+    config?: AxiosRequestConfig
   ): Promise<any> {
     try {
       if (showProgressBar) {
@@ -216,6 +218,7 @@ export default class NetworkManager {
             headers: {
               Authorization: NetworkManager.networkManagerInstance.token,
               deviceToken: keys.fcmtoken,
+              ...commonHeader,
             },
           }
         : config;
@@ -234,7 +237,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean,
-    config: AxiosConfig = {}
+    config?: AxiosRequestConfig
   ): Promise<any> {
     try {
       if (showProgressBar) {
@@ -247,6 +250,7 @@ export default class NetworkManager {
             headers: {
               Authorization: NetworkManager.networkManagerInstance.token,
               deviceToken: keys.fcmtoken,
+              ...commonHeader,
             },
           }
         : config;
@@ -270,7 +274,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean,
-    config: AxiosConfig = {}
+    config?: AxiosRequestConfig
   ): Promise<any> {
     try {
       if (showProgressBar) {
@@ -282,6 +286,7 @@ export default class NetworkManager {
         ? {
             headers: {
               Authorization: NetworkManager.networkManagerInstance.token,
+              ...commonHeader,
             },
           }
         : config;
@@ -332,6 +337,23 @@ export default class NetworkManager {
         }
       } else if (error.response.data.code === 505) {
         // Handle 505
+        Alert.alert(
+          "New Update",
+          "Please update your app to the latest version",
+          [
+            {
+              text: "Update",
+              onPress: () => {
+                const storeUrl = Platform.select({
+                  ios: "https://apps.apple.com/app/",
+                  android:
+                    "https://play.google.com/store/apps/details?id=com.hiastro",
+                });
+                Linking.openURL(storeUrl!);
+              },
+            },
+          ]
+        );
       } else if (error.response.data.code === 404) {
         // Handle 404
         removeData("phonenumber");
@@ -351,9 +373,9 @@ export default class NetworkManager {
         ? Alert.alert(errorMessage)
         : Utility.sharedInstance.showToast(errorMessage);
     } else {
-      // error.message === "Network Error" || error.code === "ERR_NETWORK"
-      //   ?   navigateToScreen(RouteNames.Error)
-      //   : Alert.alert("Something Went Wrong");
+      error.message === "Network Error" || error.code === "ERR_NETWORK"
+        ? Alert.alert("Network Error") //navigateToScreen(RouteNames.Error)
+        : Alert.alert("Something Went Wrong");
     }
   }
 }

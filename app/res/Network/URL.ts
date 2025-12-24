@@ -1,5 +1,7 @@
-export const BASE_URL = "http://13.204.67.134:3001";
-//export const BASE_URL = "http://192.168.29.44:3001";
+const prod = "https://app.sirenchat.net";
+const dev = "http://13.204.67.134:3001";
+export const test = "http://192.168.1.66:3001";
+export const BASE_URL = dev;
 export const ASSET_URL = "https://astro-dev01.s3.ap-south-1.amazonaws.com";
 export const SOCKET_URL = BASE_URL + "/hi_astro_tecorb25";
 export const API_VERSION = "/api/v1/";

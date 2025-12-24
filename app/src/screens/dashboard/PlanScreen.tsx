@@ -3,9 +3,11 @@ import {
   ScrollView,
   FlatList,
   TouchableOpacity,
+  Alert,
 } from "react-native";
-import React, { useContext, useEffect } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import {
+  AppButton,
   AppSafeArea,
   AppText,
   AppView,
@@ -21,6 +23,7 @@ import NetworkManager from "../../../res/Network/NetworkManager";
 import { SUBSCRIPTION_LIST } from "../../../res/Network/URL";
 import useStore from "../../zustand/store";
 import BackIcon from "../../../res/assets/svg/circleback.svg";
+import { initStripe, useStripe } from "@stripe/stripe-react-native";
 
 const pricePlanItems = [
   {
@@ -58,17 +61,43 @@ const PlanScreen = () => {
   const theme = useContext(ThemeContext);
   const { setSubscriptionList, subscriptionList, clearSubscriptionList } =
     useStore();
+  const { initPaymentSheet, presentPaymentSheet } = useStripe();
+
+  useEffect(() => {
+    initStripe({
+      publishableKey: "publishableKey",
+      urlScheme: "com.hiastro/stripe-redirect",
+    });
+  }, []);
+
+  const [loading, setLoading] = useState(false);
+
+  const fetchPaymentSheetParams = async () => {
+    const response = await fetch(`${"API_URL"}/payment-sheet`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+    });
+    const { paymentIntent, ephemeralKey, customer } = await response.json();
+
+    return {
+      paymentIntent,
+      ephemeralKey,
+      customer,
+    };
+  };
 
   const _getSubscriptionList = async () => {
     try {
       const response = await NetworkManager.networkManagerInstance?.get(
-        `${SUBSCRIPTION_LIST}?page=1&perPage=1`,
+        `${SUBSCRIPTION_LIST}?page=1&perPage=10`,
         undefined,
         false
       );
       Logger.log("response", response);
       if (response != undefined) {
-        setSubscriptionList(response?.data);
+        setSubscriptionList(response?.data?.list);
       } else {
         clearSubscriptionList();
       }
@@ -79,11 +108,44 @@ const PlanScreen = () => {
 
   useEffect(() => {
     _getSubscriptionList();
+    initializePaymentSheet();
   }, []);
+  const initializePaymentSheet = async () => {
+    const { paymentIntent, ephemeralKey, customer } =
+      await fetchPaymentSheetParams();
+
+    const { error } = await initPaymentSheet({
+      merchantDisplayName: "Example, Inc.",
+      customerId: customer,
+      customerEphemeralKeySecret: ephemeralKey,
+      paymentIntentClientSecret: paymentIntent,
+      // Set `allowsDelayedPaymentMethods` to true if your business can handle payment
+      //methods that complete payment after a delay, like SEPA Debit and Sofort.
+      allowsDelayedPaymentMethods: true,
+      defaultBillingDetails: {
+        name: "Jane Doe",
+      },
+    });
+    if (!error) {
+      setLoading(true);
+    }
+  };
+  const openPaymentSheet = async () => {
+    const { error } = await presentPaymentSheet();
+
+    if (error) {
+      Alert.alert(`Error code: ${error.code}`, error.message);
+    } else {
+      Alert.alert("Success", "Your order is confirmed!");
+    }
+  };
 
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-      <CommonHeader title={"Pick Your Plan"} isRightButtonVisible={false}></CommonHeader>
+      <CommonHeader
+        title={"Pick Your Plan"}
+        isRightButtonVisible={false}
+      ></CommonHeader>
       <AppView>
         <AppView
           style={{
@@ -127,9 +189,15 @@ const PlanScreen = () => {
       </AppView>
 
       <FlatList
-        data={pricePlanItems}
+        data={subscriptionList}
         keyExtractor={(item) => item.title}
         renderItem={({ item }) => <PricePlan key={item.title} {...item} />}
+      />
+      <AppButton
+        text="Check Out"
+        onPress={() => {
+          openPaymentSheet();
+        }}
       />
     </AppSafeArea>
   );

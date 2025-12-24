@@ -247,3 +247,13 @@ export const getContactName = async (
 export const clearContactNameCache = (): void => {
   Object.keys(contactNameCache).forEach((key) => delete contactNameCache[key]);
 };
+
+import { AppState } from "react-native";
+
+let currentAppState = AppState.currentState;
+
+AppState.addEventListener("change", (nextState) => {
+  currentAppState = nextState;
+});
+
+export const getAppState = () => currentAppState;

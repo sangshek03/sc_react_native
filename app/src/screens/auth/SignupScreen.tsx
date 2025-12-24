@@ -26,7 +26,7 @@ import { RouteNames } from "../../../res/navigation/routenames";
 import auth from "@react-native-firebase/auth";
 import NetworkManager from "../../../res/Network/NetworkManager";
 import { CHECKUSER } from "../../../res/Network/URL";
-import { addQueryParamsToUrl } from "../../utils/Utility";
+import Utility, { addQueryParamsToUrl } from "../../utils/Utility";
 interface FormData {
   phoneNumber: string;
 }
@@ -38,6 +38,7 @@ const SignUpScreen = ({ navigation }: any) => {
 
   // Handle sending OTP
   const sendOTP = async (phoneNumber: string) => {
+    Utility.sharedInstance.HOC.showHideProgressBar(true);
     try {
       const formattedPhoneNumber = `+91${phoneNumber}`; // Assuming Indian numbers, adjust country code as needed
 
@@ -45,14 +46,18 @@ const SignUpScreen = ({ navigation }: any) => {
       const confirmation = await auth().signInWithPhoneNumber(
         formattedPhoneNumber
       );
-
-      // Navigate to OTP verification screen with the confirmation
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
+      Logger.log("confirmation", confirmation);
+      //Navigate to OTP verification screen with the confirmation
       navigation.navigate(RouteNames.otp, {
         confirmation,
-        phoneNumber: formattedPhoneNumber,
+        phoneNumber: phoneNumber,
       });
     } catch (error: any) {
-      console.error("Error sending OTP:", error);
+      Logger.log("error", error);
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
+      Utility.sharedInstance.showToast(error?.message);
+      //console.error("Error sending OTP:", error);
     }
   };
 
@@ -73,10 +78,10 @@ const SignUpScreen = ({ navigation }: any) => {
         if (res?.userExists) {
           Alert.alert("Already an account exists with this number");
         } else {
-          navigation.navigate(RouteNames.otp, {
-            phoneNumber: data.phoneNumber,
-          });
-          //sendOTP(data.phoneNumber);
+          // navigation.navigate(RouteNames.otp, {
+          //   phoneNumber: data.phoneNumber,
+          // });
+          sendOTP(data.phoneNumber);
         }
       }
     } catch (error) {

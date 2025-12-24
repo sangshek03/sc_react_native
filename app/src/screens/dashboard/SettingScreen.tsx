@@ -36,12 +36,12 @@ import ON from "../../../res/assets/svg/on.svg";
 import useStore from "../../zustand/store";
 import { disconnectSocket, getSocket } from "../../utils/socket";
 const menuItems = [
-  {
-    id: 1,
-    title: "Invite a Friend",
-    lefticon: <InviteFriend />,
-    icon: <Polygon />,
-  },
+  // {
+  //   id: 1,
+  //   title: "Invite a Friend",
+  //   lefticon: <InviteFriend />,
+  //   icon: <Polygon />,
+  // },
   {
     id: 2,
     title: "Privacy Policy",
@@ -162,9 +162,9 @@ const SettingScreen = () => {
             onPress={() => {
               if (item.id == 1) {
               } else if (item.id == 2) {
-                Linking.openURL("http://13.204.67.134:3001/static/v1/privacy");
+                Linking.openURL("https://sirenchat.net/privacy-policy/");
               } else if (item.id == 3) {
-                Linking.openURL("http://13.204.67.134:3001/static/v1/terms");
+                Linking.openURL("https://sirenchat.net/terms-conditions/");
               }
             }}
             style={styles.menuContainer}

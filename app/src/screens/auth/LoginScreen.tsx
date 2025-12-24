@@ -6,6 +6,9 @@ import {
   StyleSheet,
   TouchableOpacity,
   ImageBackground,
+  Alert,
+  Linking,
+  Platform,
 } from "react-native";
 import {
   AppBackgroundImage,
@@ -111,6 +114,52 @@ const LoginScreen: React.FC<
           //   roomId: res?.data?._id,
           // };
           //socket.emit("join_global_room", data);
+          if (res?.data?.version?.isandroidVersion_status_normal) {
+            Alert.alert(
+              "New version available",
+              "Please update your app to the latest version",
+              [
+                {
+                  text: "Update",
+                  onPress: () => {
+                    const storeUrl = Platform.select({
+                      ios: "https://apps.apple.com/app/",
+                      android:
+                        "https://play.google.com/store/apps/details?id=com.hiastro",
+                    });
+                    Linking.openURL(storeUrl!);
+                  },
+                },
+                {
+                  text: "Cancel",
+                  onPress: () => {},
+                },
+              ]
+            );
+          }
+          if (res?.data?.version?.isiosVersion_status_normal) {
+            Alert.alert(
+              "New version available",
+              "Please update your app to the latest version",
+              [
+                {
+                  text: "Update",
+                  onPress: () => {
+                    const storeUrl = Platform.select({
+                      ios: "https://apps.apple.com/app/",
+                      android:
+                        "https://play.google.com/store/apps/details?id=com.hiastro",
+                    });
+                    Linking.openURL(storeUrl!);
+                  },
+                },
+                {
+                  text: "Cancel",
+                  onPress: () => {},
+                },
+              ]
+            );
+          }
           if (res?.data?.loginKey && res?.data?.loginKey == 2) {
             try {
               // Safely clear all Realm data while instance is open
@@ -214,7 +263,7 @@ const LoginScreen: React.FC<
           secureTextEntry={isSecureTextEntry}
           label={t("password")}
           keyboardType="number-pad"
-          sublefticon={<Info />}
+          //sublefticon={<Info />}
           rightIcon={
             <TouchableOpacity
               onPress={() => setIsSecureTextEntry(!isSecureTextEntry)}

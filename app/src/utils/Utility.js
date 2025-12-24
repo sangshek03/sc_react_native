@@ -260,11 +260,11 @@ export default class Utility {
     const sdkVersion = parseInt(Platform.Version);
 
     const baseDir = Platform.select({
-      ios: `${RNFS.DocumentDirectoryPath}/HiSiren`,
+      ios: `${RNFS.DocumentDirectoryPath}/.HiSiren`,
       android:
         sdkVersion >= 33
-          ? `${RNFS.ExternalDirectoryPath}/HiSiren`
-          : `${RNFS.ExternalStorageDirectoryPath}/HiSiren`,
+          ? `${RNFS.ExternalDirectoryPath}/.HiSiren`
+          : `${RNFS.ExternalStorageDirectoryPath}/.HiSiren`,
     });
     const subDir = `${baseDir}/${"HiSiren " + messageType.toLowerCase()}s`; // images, videos...
     Logger.log("subDir", subDir);
@@ -359,66 +359,66 @@ export const requestAllPermissions = async () => {
   try {
     const sdkVersion = Platform.Version;
 
-    if (sdkVersion >= 33) {
-      // For Android 13 and above
-      const granted = await PermissionsAndroid.requestMultiple([
-        PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
-        PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO,
-      ]);
+    // if (sdkVersion >= 33) {
+    //   // For Android 13 and above
+    //   const granted = await PermissionsAndroid.requestMultiple([
+    //     PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
+    //     PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO,
+    //   ]);
 
-      if (
-        granted["android.permission.READ_MEDIA_IMAGES"] !==
-          PermissionsAndroid.RESULTS.GRANTED ||
-        granted["android.permission.READ_MEDIA_VIDEO"] !==
-          PermissionsAndroid.RESULTS.GRANTED
-      ) {
-        Utility.sharedInstance.showToast(
-          "Media permission denied. Please grant media permissions in settings."
-        );
-        return false;
-      }
+    //   if (
+    //     granted["android.permission.READ_MEDIA_IMAGES"] !==
+    //       PermissionsAndroid.RESULTS.GRANTED ||
+    //     granted["android.permission.READ_MEDIA_VIDEO"] !==
+    //       PermissionsAndroid.RESULTS.GRANTED
+    //   ) {
+    //     Utility.sharedInstance.showToast(
+    //       "Media permission denied. Please grant media permissions in settings."
+    //     );
+    //     return false;
+    //   }
 
-      console.log("Media permissions granted");
-    } else {
-      // For Android 12 and below
-      const granted = await PermissionsAndroid.requestMultiple([
-        PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE,
-        PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE, // Still required on older devices
-      ]);
+    //   console.log("Media permissions granted");
+    // } else {
+    //   // For Android 12 and below
+    //   const granted = await PermissionsAndroid.requestMultiple([
+    //     PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE,
+    //     PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE, // Still required on older devices
+    //   ]);
 
-      if (
-        granted[PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE] !==
-        PermissionsAndroid.RESULTS.GRANTED
-      ) {
-        Utility.sharedInstance.showToast(
-          "Storage permission denied. Please grant storage permissions in settings."
-        );
-        return false;
-      }
-    }
+    //   if (
+    //     granted[PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE] !==
+    //     PermissionsAndroid.RESULTS.GRANTED
+    //   ) {
+    //     Utility.sharedInstance.showToast(
+    //       "Storage permission denied. Please grant storage permissions in settings."
+    //     );
+    //     return false;
+    //   }
+    // }
 
-    // ✅ Now check MANAGE_EXTERNAL_STORAGE (only for SDK >= 30)
-    if (sdkVersion >= 30) {
-      const hasAllAccess = await AllFilesPermission.isPermissionGranted();
-      if (!hasAllAccess) {
-        Alert.alert(
-          "All Files Access Required",
-          "To manage media folders properly, please enable 'All Files Access' permission in settings.",
-          [
-            {
-              text: "Cancel",
-              style: "cancel",
-              onPress: () => {},
-            },
-            {
-              text: "Open Settings",
-              onPress: () => AllFilesPermission.openPermissionSettings(),
-            },
-          ]
-        );
-        return false;
-      }
-    }
+    // Now check MANAGE_EXTERNAL_STORAGE (only for SDK >= 30)
+    // if (sdkVersion >= 30) {
+    //   const hasAllAccess = await AllFilesPermission.isPermissionGranted();
+    //   if (!hasAllAccess) {
+    //     Alert.alert(
+    //       "All Files Access Required",
+    //       "To manage media folders properly, please enable 'All Files Access' permission in settings.",
+    //       [
+    //         {
+    //           text: "Cancel",
+    //           style: "cancel",
+    //           onPress: () => {},
+    //         },
+    //         {
+    //           text: "Open Settings",
+    //           onPress: () => AllFilesPermission.openPermissionSettings(),
+    //         },
+    //       ]
+    //     );
+    //     return false;
+    //   }
+    // }
 
     return true; // All required permissions granted
   } catch (err) {

@@ -174,6 +174,9 @@ const SignUpDetails = ({ navigation, route }: any) => {
       <AppView style={{ flex: 1 }}>
         <AuthHeader
           title={t("enteryourdetails")}
+          onBackPress={() => {
+            navigation.replace(RouteNames.signup);
+          }}
           children={
             <TouchableOpacity
               onPress={() => setIsImagePickerVisible(true)}

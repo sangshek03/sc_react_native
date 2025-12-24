@@ -1,6 +1,6 @@
 import PushNotification from "react-native-push-notification";
 import { Platform } from "react-native";
-import { getContactName, Logger } from "../Helper";
+import { getAppState, getContactName, Logger } from "../Helper";
 import { getData } from "../../src/utils/storage";
 import { MasterDecrypt } from "../../src/utils/Utility";
 import { _navigationOnTap } from "../navigation/rootNavigation";
@@ -132,7 +132,12 @@ class NotificationService {
   ) {
     const notificationId = Date.now();
     console.log("Generated notification ID:", notificationId);
+    const appState = getAppState();
 
+    if (appState !== "active") {
+      console.log("App is background/killed — skipping local notification");
+      return;
+    }
     try {
       // First try: Basic notification with default settings
       try {

@@ -38,7 +38,7 @@ const PasswordOTP = ({
         <AppText style={{ color: theme.color9B, marginLeft: 20 }}>
           {label}
         </AppText>
-        <AppView style={{ marginLeft: 10 }}>{<Info />}</AppView>
+        {/* <AppView style={{ marginLeft: 10 }}>{<Info />}</AppView> */}
       </AppView>
 
       <Controller

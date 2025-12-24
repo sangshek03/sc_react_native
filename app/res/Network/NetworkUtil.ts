@@ -1,4 +1,6 @@
-import {Platform} from 'react-native';
+import { Platform } from "react-native";
+import DeviceInfo from "react-native-device-info";
+
 interface IResponse {
   code: number;
   error: string;
@@ -8,13 +10,13 @@ interface IResponse {
 }
 
 const responseHandler = (response: IResponse, apiUrl: string) => {
-  console.log('error', response, apiUrl);
+  console.log("error", response, apiUrl);
 };
 
 const commonHeader = {
-  currentversion: '1.00',
-  devicetype: Platform.OS === 'android' ? 'android' : 'ios',
-  apptype: 'app',
+  currentversion: DeviceInfo.getVersion(),
+  devicetype: Platform.OS === "android" ? "android" : "ios",
+  apptype: "app",
 };
 
-export {responseHandler, commonHeader};
+export { responseHandler, commonHeader };

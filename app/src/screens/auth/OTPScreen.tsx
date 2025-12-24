@@ -1,5 +1,5 @@
 // screens/OTPScreen.tsx
-import React, { useContext, useRef } from "react";
+import React, { useContext, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -28,6 +28,8 @@ import {
 } from "../../../res/assets/fonts/fonts";
 import { RouteNames } from "../../../res/navigation/routenames";
 import CountdownTimer from "../../../res/components/OtpTimer";
+import Utility from "../../utils/Utility";
+import auth from "@react-native-firebase/auth";
 
 type FormValues = {
   digit1: string;
@@ -40,6 +42,7 @@ type FormValues = {
 
 export default function OTPScreen({ navigation, route }: any) {
   Logger.log("route", route);
+  const [confirmation, setConfirmation] = useState(route?.params?.confirmation);
   const { control, handleSubmit, setValue } = useForm<FormValues>({
     defaultValues: {
       digit1: "",
@@ -61,7 +64,8 @@ export default function OTPScreen({ navigation, route }: any) {
   const { t } = useTranslation();
   const theme = useContext(ThemeContext);
 
-  const onSubmit = (data: FormValues) => {
+  const onSubmit = async (data: FormValues) => {
+    Utility.sharedInstance.HOC.showHideProgressBar(true);
     const otp =
       data.digit1 +
       data.digit2 +
@@ -74,9 +78,18 @@ export default function OTPScreen({ navigation, route }: any) {
       Alert.alert("Please enter all 6 digits.");
       return;
     }
-    navigation.navigate(RouteNames.signupdetails, {
-      phoneNumber: route?.params?.phoneNumber,
-    });
+    try {
+      const result = await confirmation.confirm(otp);
+      Logger.log("User verified:", result.user);
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
+      navigation.navigate(RouteNames.signupdetails, {
+        phoneNumber: route?.params?.phoneNumber,
+      });
+    } catch (err: any) {
+      Logger.log("Invalid OTP:", err?.message);
+      Utility.sharedInstance.showToast(err?.message);
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
+    }
   };
 
   const handleChange = (
@@ -101,6 +114,27 @@ export default function OTPScreen({ navigation, route }: any) {
   ) => {
     if (e.nativeEvent.key === "Backspace" && !value && prevRef?.current) {
       prevRef.current.focus();
+    }
+  };
+
+  const _resendOTP = async () => {
+    Utility.sharedInstance.HOC.showHideProgressBar(true);
+    Logger.log("phoneNumber", route?.params?.phoneNumber);
+    try {
+      const formattedPhoneNumber = `+91${route?.params?.phoneNumber}`; // Assuming Indian numbers, adjust country code as needed
+
+      // Trigger the OTP verification
+      const confirmation = await auth().signInWithPhoneNumber(
+        formattedPhoneNumber
+      );
+      setConfirmation(confirmation);
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
+      Logger.log("confirmation", confirmation);
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
+      Utility.sharedInstance.showToast("OTP sent successfully");
+    } catch (error: any) {
+      Utility.sharedInstance.HOC.showHideProgressBar(false);
+      Utility.sharedInstance.showToast(error?.message);
     }
   };
 
@@ -228,7 +262,11 @@ export default function OTPScreen({ navigation, route }: any) {
           <AppText style={{ ...apptheme.h16_300, color: theme.color89 }}>
             {t("dontreceivetheotp")}
           </AppText>
-          <TouchableOpacity onPress={() => {}}>
+          <TouchableOpacity
+            onPress={() => {
+              _resendOTP();
+            }}
+          >
             <AppText style={{ ...apptheme.h16_500, color: theme.color89 }}>
               {t("resend").toUpperCase()}
             </AppText>

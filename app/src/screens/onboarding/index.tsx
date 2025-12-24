@@ -61,6 +61,7 @@ const OnboardingScreen: React.FC<
         style={{ width: phoneWidth, height: 493 }}
       />
       <ScrollView
+        scrollEnabled={false}
         style={{}}
         contentContainerStyle={{
           justifyContent: "center",
