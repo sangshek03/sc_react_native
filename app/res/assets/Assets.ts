@@ -15,3 +15,4 @@ export const galleryIcon = require("./png/Gallery.png");
 export const cameraIcon = require("./png/Camera.png");
 export const documentIcon = require("./png/Document.png");
 export const notSendingIcon = require("./png/circle.png");
+export const keyIcon = require("./png/key.png");

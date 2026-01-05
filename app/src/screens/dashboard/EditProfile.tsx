@@ -49,7 +49,7 @@ let imageUrl = "";
 
 const EditProfile = ({ navigation }: any) => {
   const { setUser, user, clearUser } = useStore();
-  const { name, email, phoneNumber, dob, image } = user || {};
+  const { name, email, phoneNumber, dob, image, countryCode } = user || {};
 
   const [backendDob, setBackendDob] = useState("");
   const [displayDob, setDisplayDob] = useState("");
@@ -161,9 +161,7 @@ const EditProfile = ({ navigation }: any) => {
                 imageUri={
                   profileImage
                     ? profileImage
-                    : image?.startsWith("/") ||
-                      image?.startsWith("file") ||
-                      image?.startsWith("/Users")
+                    : image?.startsWith("file") || image?.startsWith("/Users")
                     ? image
                     : ASSET_URL + `${image}`
                 }
@@ -211,8 +209,7 @@ const EditProfile = ({ navigation }: any) => {
           labelstyle={{ opacity: 0.4 }}
           name={"phoneNumber"}
           label={t("mobilenumber")}
-          maxLength={10}
-          defaultValue={phoneNumber}
+          defaultValue={countryCode + phoneNumber}
           keyboardType="phone-pad"
           textInputContainer={{
             opacity: 0.4,

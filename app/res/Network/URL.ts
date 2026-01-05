@@ -58,3 +58,5 @@ export const UTC_NOW = API_VERSION + "utc-now";
 export const GET_LOGOUT_SESSION_TIME = API_VERSION + "logout_session_time";
 export const GENERATE_SESSION_TOKEN =
   API_VERSION + AUTH_PATH + "generate_session_token";
+export const RESET_PASSWORD = API_VERSION + AUTH_PATH + "forgotPassword";
+export const CHANGE_PASSWORD = API_VERSION + AUTH_PATH + "changePassword";

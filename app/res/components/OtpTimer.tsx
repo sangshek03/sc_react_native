@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { View, Text } from "react-native";
 import { AppText } from "./commonComponents";
 
-export default function CountdownTimer({ onTimeLeftChange }: any) {
+export default function CountdownTimer({ onTimeLeftChange, startTimer }: any) {
   const [timeLeft, setTimeLeft] = useState(0);
 
   useEffect(() => {
@@ -29,7 +29,7 @@ export default function CountdownTimer({ onTimeLeftChange }: any) {
     }, 1000);
 
     return () => clearInterval(interval); // cleanup
-  }, []);
+  }, [startTimer]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);

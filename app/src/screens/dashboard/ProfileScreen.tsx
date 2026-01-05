@@ -43,7 +43,7 @@ const ProfileScreen = ({ navigation }: any) => {
   const { setUser, user, clearUser } = useStore();
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
-  const { name, email, phoneNumber, dob, image } = user || {};
+  const { name, email, phoneNumber, dob, image, countryCode } = user || {};
   const { showImagePreview } = useImagePreview();
   const _getUserDetails = async () => {
     try {
@@ -62,9 +62,7 @@ const ProfileScreen = ({ navigation }: any) => {
   };
   Logger.log("image", image);
   const profileImage =
-    image?.startsWith("/") ||
-    image?.startsWith("file") ||
-    image?.startsWith("/Users")
+    image?.startsWith("file") || image?.startsWith("/Users")
       ? image
       : image?.startsWith("/")
       ? ASSET_URL + image
@@ -108,8 +106,7 @@ const ProfileScreen = ({ navigation }: any) => {
           labelstyle={{ opacity: 0.4 }}
           name={"phoneNumber"}
           label={t("mobilenumber")}
-          maxLength={10}
-          defaultValue={phoneNumber}
+          defaultValue={countryCode + phoneNumber}
           keyboardType="phone-pad"
           textInputContainer={{
             opacity: 0.4,

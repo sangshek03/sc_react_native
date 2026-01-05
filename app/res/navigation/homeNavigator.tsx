@@ -6,6 +6,7 @@ import { RouteNames } from "./routenames";
 import ProfileScreen from "../../src/screens/dashboard/ProfileScreen";
 import useStore from "../../src/zustand/store";
 import EditProfile from "../../src/screens/dashboard/EditProfile";
+import ResetPassword from "../../src/screens/auth/ResetPassword";
 
 // Define the type for the stack navigator parameters
 export type HomeStackParamList = {
@@ -14,6 +15,7 @@ export type HomeStackParamList = {
   setting: undefined;
   profile: undefined;
   EditProfile: undefined;
+  resetpassword: undefined;
 };
 
 //   <Tab.Screen name="Home" component={HomeScreen} />
@@ -37,6 +39,7 @@ const HomeNavigator: React.FC = () => {
       <Stack.Screen name={RouteNames.setting} component={SettingScreen} />
       <Stack.Screen name={RouteNames.profile} component={ProfileScreen} />
       <Stack.Screen name={RouteNames.editprofile} component={EditProfile} />
+      <Stack.Screen name={RouteNames.resetpassword} component={ResetPassword} />
     </Stack.Navigator>
   );
 };

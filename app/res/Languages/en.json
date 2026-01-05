@@ -52,6 +52,22 @@
     "logout": "Logout",
     "myprofile": "My Profile",
     "editprofile": "Edit Profile",
-    "save": "Save"
+    "save": "Save",
+    "forgotpassword": "Forgot Password",
+    "forgotyourpassword": "Forgot your password",
+    "resetpassword": "Reset Password",
+    "newpassword": "New Password",
+    "newconfirmpassword": "Confirm New Password",
+    "newpasswordrequired": "New Password is required",
+    "newconfirmpasswordrequired": "Confirm New Password is required",
+    "newpasswordmatch": "Confirm New Password do not match",
+    "changepassword": "Change Password",
+    "changesecretcode": "Change Secret Code",
+    "newsecretcode": "New Secret Code",
+    "confirmnewsecretcode": "Confirm New Secret Code",
+    "newsecretcoderequired": "New Secret Code is required",
+    "confirmnewsecretcoderequired": "Confirm New Secret Code is required",
+    "newsecretcodematch": "Confirm New Secret Code do not match",
+    "phoneerror": "Please enter valid mobile number"
   }
 }

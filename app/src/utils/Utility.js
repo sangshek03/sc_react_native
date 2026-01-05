@@ -172,10 +172,7 @@ export default class Utility {
       }
       const hiSirenFolder = Platform.select({
         ios: `${RNFS.DocumentDirectoryPath}/.HiSiren`,
-        android:
-          sdkVersion >= 33
-            ? `${RNFS.ExternalDirectoryPath}/.HiSiren`
-            : `${RNFS.ExternalStorageDirectoryPath}/.HiSiren`,
+        android: `${RNFS.ExternalDirectoryPath}/.HiSiren`,
       });
       const getBasePath = (fileType) => {
         if (Platform.OS === "android") {
@@ -261,10 +258,7 @@ export default class Utility {
 
     const baseDir = Platform.select({
       ios: `${RNFS.DocumentDirectoryPath}/.HiSiren`,
-      android:
-        sdkVersion >= 33
-          ? `${RNFS.ExternalDirectoryPath}/.HiSiren`
-          : `${RNFS.ExternalStorageDirectoryPath}/.HiSiren`,
+      android: `${RNFS.ExternalDirectoryPath}/.HiSiren`,
     });
     const subDir = `${baseDir}/${"HiSiren " + messageType.toLowerCase()}s`; // images, videos...
     Logger.log("subDir", subDir);

@@ -25,4 +25,5 @@ export const RouteNames = {
   profile: "profile",
   home: "home",
   forwardmessage: "forwardmessage",
+  resetpassword: "resetpassword",
 } as const;

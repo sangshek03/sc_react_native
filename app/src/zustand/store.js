@@ -57,6 +57,8 @@ const useStore = create((set) => ({
   subscriptionList: [],
   setSubscriptionList: (subscriptionList) => set({ subscriptionList }),
   clearSubscriptionList: () => set({ subscriptionList: [] }),
+  userId: "",
+  setUserId: (userId) => set({ userId }),
 }));
 
 export default useStore;

@@ -10,6 +10,7 @@ import OnboardingScreen from "../../src/screens/onboarding";
 import ErrorScreen from "../Network/ErrorScreen";
 import useStore from "../../src/zustand/store";
 import { getData } from "../../src/utils/storage";
+import ResetPassword from "../../src/screens/auth/ResetPassword";
 
 // Define the type for the stack navigator parameters
 export type AuthStackParamList = {
@@ -20,6 +21,7 @@ export type AuthStackParamList = {
   bottomTab: undefined;
   SignupDetails: undefined;
   onboarding: undefined;
+  resetpassword: undefined;
   Error: undefined; // Changed from 'error' to 'Error' to match RouteNames
 };
 
@@ -53,6 +55,7 @@ const AuthNavigator: React.FC = () => {
       <Stack.Screen name={RouteNames.otp} component={OTPScreen} />
       <Stack.Screen name={RouteNames.signupdetails} component={SignUpDetails} />
       <Stack.Screen name={RouteNames.Error} component={ErrorScreen} />
+      <Stack.Screen name={RouteNames.resetpassword} component={ResetPassword} />
     </Stack.Navigator>
   );
 };

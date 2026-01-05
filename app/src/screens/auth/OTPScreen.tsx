@@ -43,6 +43,8 @@ type FormValues = {
 export default function OTPScreen({ navigation, route }: any) {
   Logger.log("route", route);
   const [confirmation, setConfirmation] = useState(route?.params?.confirmation);
+  const fromForgot = route?.params?.fromForgot;
+
   const { control, handleSubmit, setValue } = useForm<FormValues>({
     defaultValues: {
       digit1: "",
@@ -53,6 +55,8 @@ export default function OTPScreen({ navigation, route }: any) {
       digit6: "",
     },
   });
+  const [timeLeft, setTimeLeft] = useState<number>(300);
+  const [startTimer, setStartTimer] = useState(false);
 
   const digit1Ref = useRef<TextInput>(null);
   const digit2Ref = useRef<TextInput>(null);
@@ -82,12 +86,23 @@ export default function OTPScreen({ navigation, route }: any) {
       const result = await confirmation.confirm(otp);
       Logger.log("User verified:", result.user);
       Utility.sharedInstance.HOC.showHideProgressBar(false);
-      navigation.navigate(RouteNames.signupdetails, {
-        phoneNumber: route?.params?.phoneNumber,
-      });
+      fromForgot
+        ? navigation.navigate(RouteNames.resetpassword, {
+            phoneNumber: route?.params?.phoneNumber,
+          })
+        : navigation.navigate(RouteNames.signupdetails, {
+            phoneNumber: route?.params?.phoneNumber?.replace(/\D/g, ""),
+            callingCode: route?.params?.callingCode,
+          });
     } catch (err: any) {
+      setValue("digit1", "");
+      setValue("digit2", "");
+      setValue("digit3", "");
+      setValue("digit4", "");
+      setValue("digit5", "");
+      setValue("digit6", "");
       Logger.log("Invalid OTP:", err?.message);
-      Utility.sharedInstance.showToast(err?.message);
+      Utility.sharedInstance.showToast("Invalid OTP");
       Utility.sharedInstance.HOC.showHideProgressBar(false);
     }
   };
@@ -118,10 +133,17 @@ export default function OTPScreen({ navigation, route }: any) {
   };
 
   const _resendOTP = async () => {
+    setStartTimer(!startTimer);
+    setValue("digit1", "");
+    setValue("digit2", "");
+    setValue("digit3", "");
+    setValue("digit4", "");
+    setValue("digit5", "");
+    setValue("digit6", "");
     Utility.sharedInstance.HOC.showHideProgressBar(true);
     Logger.log("phoneNumber", route?.params?.phoneNumber);
     try {
-      const formattedPhoneNumber = `+91${route?.params?.phoneNumber}`; // Assuming Indian numbers, adjust country code as needed
+      const formattedPhoneNumber = `${route?.params?.callingCode}${route?.params?.phoneNumber}`; // Assuming Indian numbers, adjust country code as needed
 
       // Trigger the OTP verification
       const confirmation = await auth().signInWithPhoneNumber(
@@ -253,25 +275,28 @@ export default function OTPScreen({ navigation, route }: any) {
           )}
         </View>
         <CountdownTimer
-          onTimeLeftChange={(time: number) => console.log(time)}
+          onTimeLeftChange={(time: number) => setTimeLeft(time)}
+          startTimer={startTimer}
         />
-        <AppView
-          isRow
-          style={{ marginTop: phoneWidth * 0.06, alignSelf: "center" }}
-        >
-          <AppText style={{ ...apptheme.h16_300, color: theme.color89 }}>
-            {t("dontreceivetheotp")}
-          </AppText>
-          <TouchableOpacity
-            onPress={() => {
-              _resendOTP();
-            }}
+        {timeLeft == 0 && (
+          <AppView
+            isRow
+            style={{ marginTop: phoneWidth * 0.06, alignSelf: "center" }}
           >
-            <AppText style={{ ...apptheme.h16_500, color: theme.color89 }}>
-              {t("resend").toUpperCase()}
+            <AppText style={{ ...apptheme.h16_300, color: theme.color89 }}>
+              {t("dontreceivetheotp")}
             </AppText>
-          </TouchableOpacity>
-        </AppView>
+            <TouchableOpacity
+              onPress={() => {
+                _resendOTP();
+              }}
+            >
+              <AppText style={{ ...apptheme.h16_500, color: theme.color89 }}>
+                {t("resend").toUpperCase()}
+              </AppText>
+            </TouchableOpacity>
+          </AppView>
+        )}
         <AppButton
           style={{ marginTop: 40 }}
           onPress={handleSubmit(onSubmit)}

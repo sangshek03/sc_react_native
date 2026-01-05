@@ -7,6 +7,16 @@ const { AllFilesPermission } = NativeModules;
 
 export async function requestAudioPermission() {
   if (Platform.OS === "android") {
+    // Check if permission is already granted first
+    const alreadyGranted = await PermissionsAndroid.check(
+      PermissionsAndroid.PERMISSIONS.RECORD_AUDIO
+    );
+    
+    if (alreadyGranted) {
+      Logger.log("Audio permission already granted");
+      return true;
+    }
+
     // Request RECORD_AUDIO permission
     const audioGranted = await PermissionsAndroid.request(
       PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
@@ -17,37 +27,19 @@ export async function requestAudioPermission() {
       }
     );
 
-    // // Request READ_PHONE_STATE permission
-    // const phoneStateGranted = await PermissionsAndroid.request(
-    //   PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
-    //   {
-    //     title: "Phone State Permission",
-    //     message:
-    //       "We need access to phone state to detect ongoing calls during recording",
-    //     buttonPositive: "OK",
-    //   }
-    // );
-
-    return audioGranted === PermissionsAndroid.RESULTS.GRANTED;
-    const hasAllAccess = await AllFilesPermission.isPermissionGranted();
-    Logger.log("hasAllAccess", hasAllAccess);
-    if (!hasAllAccess) {
-      Alert.alert(
-        "All Files Access Required",
-        "To manage media folders properly, please enable 'All Files Access' permission in settings.",
-        [
-          {
-            text: "Cancel",
-            style: "cancel",
-            onPress: () => {},
-          },
-          {
-            text: "Open Settings",
-            onPress: () => AllFilesPermission.openPermissionSettings(),
-          },
-        ]
-      );
+    const isGranted = audioGranted === PermissionsAndroid.RESULTS.GRANTED;
+    
+    if (isGranted) {
+      Logger.log("Audio permission granted");
+      // Add a small delay to ensure permission is fully processed by the system
+      await new Promise(resolve => setTimeout(resolve, 100));
     } else {
+      Logger.log("Audio permission denied:", audioGranted);
     }
+
+    return isGranted;
   }
+  
+  // iOS - permissions are handled differently
+  return true;
 }

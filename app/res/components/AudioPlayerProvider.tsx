@@ -68,6 +68,7 @@ export const AudioPlayerProvider = ({
         if (!e) return;
         if (!isMountedRef.current) return;
         Logger.log("checking2");
+
         const now = Date.now();
         // Throttle state updates to avoid render storms/loops
         if (now - lastUpdateRef.current < 100) {
@@ -75,6 +76,7 @@ export const AudioPlayerProvider = ({
         }
         lastUpdateRef.current = now;
 
+        // Update duration/position while playing
         setDurations((prev) => {
           if (prev[id] === e.duration) return prev;
           return { ...prev, [id]: e.duration };
@@ -84,20 +86,32 @@ export const AudioPlayerProvider = ({
           return { ...prev, [id]: e.currentPosition };
         });
 
-        // Auto stop when audio finishes
-        if (e.currentPosition >= e.duration && e.duration > 0) {
+        // Detect when audio has effectively finished.
+        // Some devices never report currentPosition === duration exactly,
+        // so allow a small threshold.
+        const finished =
+          e.duration > 0 &&
+          (e.currentPosition >= e.duration ||
+            e.duration - e.currentPosition <= 200); // 200ms tolerance
+
+        if (finished) {
           (async () => {
             try {
               await AudioRecorderPlayer.stopPlayer();
             } catch {}
-            AudioRecorderPlayer.removePlayBackListener();
+            try {
+              AudioRecorderPlayer.removePlayBackListener();
+            } catch {}
+
             if (!isMountedRef.current) return;
+
+            // Fully reset player state so UI shows play icon
             setIsPlaying(false);
+            setIsPaused(false);
             setCurrentId(null);
             setPositions((prev) => ({ ...prev, [id]: 0 }));
             lastUpdateRef.current = 0;
           })();
-          return;
         }
       });
     } catch (error) {

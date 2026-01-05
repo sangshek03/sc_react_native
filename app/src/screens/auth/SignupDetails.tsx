@@ -119,7 +119,10 @@ const SignUpDetails = ({ navigation, route }: any) => {
     formData.append("name", data.name);
     formData.append("email", data.email);
     formData.append("dob", backendDob);
-    formData.append("countryCode", "91");
+    formData.append(
+      "countryCode",
+      route?.params?.callingCode?.replace("+", "")
+    );
     formData.append("phoneNumber", route?.params?.phoneNumber);
     formData.append("password1", data.password1);
     formData.append("password2", data.password2);

@@ -428,7 +428,7 @@ const ChatTextInput = (props: any) => {
       if (!res) {
         Alert.alert(
           "Permission Needed",
-          "Please enable microphone and phone state permissions in Settings to continue.",
+          "Please enable microphone permissions in Settings to continue.",
           [
             {
               text: "Cancel",
@@ -442,33 +442,35 @@ const ChatTextInput = (props: any) => {
         );
         return;
       } else {
-        const hasAllAccess = await AllFilesPermission.isPermissionGranted();
-        Logger.log("hasAllAccess", hasAllAccess);
-        if (!hasAllAccess) {
-          Alert.alert(
-            "All Files Access Required",
-            "To manage media folders properly, please enable 'All Files Access' permission in settings.",
-            [
-              {
-                text: "Cancel",
-                style: "cancel",
-                onPress: () => {},
-              },
-              {
-                text: "Open Settings",
-                onPress: () => AllFilesPermission.openPermissionSettings(),
-              },
-            ]
-          );
-          return;
-        }
+        setTimeout(() => {
+          _startRecording();
+        }, 500);
+        // const hasAllAccess = await AllFilesPermission.isPermissionGranted();
+        // Logger.log("hasAllAccess", hasAllAccess);
+        // if (!hasAllAccess) {
+        //   Alert.alert(
+        //     "All Files Access Required",
+        //     "To manage media folders properly, please enable 'All Files Access' permission in settings.",
+        //     [
+        //       {
+        //         text: "Cancel",
+        //         style: "cancel",
+        //         onPress: () => {},
+        //       },
+        //       {
+        //         text: "Open Settings",
+        //         onPress: () => AllFilesPermission.openPermissionSettings(),
+        //       },
+        //     ]
+        //   );
+        //   return;
+        // }
       }
 
       // Only start recording if permissions are granted
       if (res) {
-        _startRecording();
+        // _startRecording();
         // );
-
         // Start long press timer - increase delay to ensure it's a proper long press
         // longPressTimer.current = setTimeout(() => {
         //   isLongPressActive.current = true;

@@ -17,6 +17,7 @@ import {
 import Skeleton from "react-native-reanimated-skeleton";
 import {
   AppBackgroundImage,
+  AppPopUp,
   AppSafeArea,
   AppText,
   AppView,
@@ -99,6 +100,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
   const [unreadNotificationCount, setUnreadNotificationCount] =
     React.useState(0);
   const appState = useRef(AppState.currentState);
+  const [showLogoutPopUp, setShowLogoutPopUp] = useState(false);
 
   useEffect(() => {
     const checkPermission = async () => {
@@ -361,10 +363,10 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
                 <AppText style={{ marginLeft: 10 }}>Create New Group</AppText>
               </TouchableOpacity>
             )}
-            {user?.loginKey == 2 ? null : (
+            {/* {user?.loginKey == 2 ? null : (
               <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
-            )}
-            {user?.loginKey == 2 ? null : (
+            )} */}
+            {/* {user?.loginKey == 2 ? null : (
               <TouchableOpacity
                 style={{ width: 160 }}
                 onPress={() => {
@@ -376,7 +378,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
                   Plan
                 </AppText>
               </TouchableOpacity>
-            )}
+            )} */}
             {user?.loginKey == 2 ? null : (
               <Line width={160} style={{ alignSelf: "center", marginTop: 5 }} />
             )}
@@ -412,7 +414,7 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
               style={{ width: 160 }}
               onPress={() => {
                 setMenuPopUp(false);
-                _logout();
+                setShowLogoutPopUp(true);
               }}
             >
               <AppText style={{ marginLeft: 10, marginTop: 10 }}>
@@ -478,6 +480,16 @@ const HomeScreen: React.FC = ({ navigation }: any) => {
           }
         />
       </ImageBackground>
+      <AppPopUp
+        title="Logout"
+        onConfirm={() => {
+          setShowLogoutPopUp(false);
+          _logout();
+        }}
+        message="Are you sure you want to logout?"
+        visible={showLogoutPopUp}
+        onClose={() => setShowLogoutPopUp(false)}
+      />
     </TouchableOpacity>
   );
 };

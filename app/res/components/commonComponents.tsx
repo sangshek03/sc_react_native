@@ -659,9 +659,10 @@ export const AppPopUp: React.FC<AppPopUpProps> = ({
   message = "",
   onClose,
   onConfirm,
-  confirmText = "OK",
+  confirmText = "Yes",
   cancelText = "Cancel",
 }) => {
+  const theme = useContext(ThemeContext);
   return (
     <Modal
       animationType="fade"
@@ -675,20 +676,20 @@ export const AppPopUp: React.FC<AppPopUpProps> = ({
           <Text style={styles.message}>{message}</Text>
 
           <View style={styles.buttons}>
-            {onConfirm && (
-              <TouchableOpacity
-                style={[styles.button, styles.confirm]}
-                onPress={onConfirm}
-              >
-                <Text style={styles.buttonText}>{confirmText}</Text>
-              </TouchableOpacity>
-            )}
             <TouchableOpacity
               style={[styles.button, styles.cancel]}
               onPress={onClose}
             >
               <Text style={styles.buttonText}>{cancelText}</Text>
             </TouchableOpacity>
+            {onConfirm && (
+              <TouchableOpacity
+                style={[styles.button, { backgroundColor: theme.themeColor }]}
+                onPress={onConfirm}
+              >
+                <Text style={styles.buttonText}>{confirmText}</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </View>
@@ -1178,6 +1179,7 @@ const styles = StyleSheet.create({
   },
   title: {
     marginBottom: 10,
+    ...apptheme.h16_600,
   },
   message: {
     fontSize: 15,

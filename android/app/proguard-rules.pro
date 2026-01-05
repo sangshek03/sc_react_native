@@ -8,3 +8,11 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+-keep class io.realm.react.**
+# Stripe Push Provisioning (optional feature)
+-dontwarn com.stripe.android.pushProvisioning.**
+-keep class com.stripe.android.pushProvisioning.** { *; }
+
+# Stripe React Native bridge
+-keep class com.reactnativestripesdk.pushprovisioning.** { *; }
+-dontwarn com.reactnativestripesdk.pushprovisioning.**

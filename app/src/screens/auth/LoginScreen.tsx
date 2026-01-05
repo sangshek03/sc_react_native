@@ -46,26 +46,32 @@ import useStore from "../../zustand/store";
 import { useRealm } from "@realm/react";
 import { initSocket } from "../../utils/socket";
 import { Socket } from "socket.io-client";
+import AppPhoneInput from "../../../res/components/AppPhoneInput";
+import {
+  getCountryByCca2,
+  isValidPhoneNumber,
+} from "react-native-international-phone-number";
 
 type FormData = {
-  phoneNumber: string;
+  phonenumber: {
+    phoneNumber: string;
+    callingCode?: string;
+    countryCode?: string;
+  };
   password: string;
 };
 
-const LoginScreen: React.FC<
-  NativeStackScreenProps<AuthStackParamList, "Login">
-> = ({ navigation }) => {
+const LoginScreen = ({ navigation }: any) => {
   const { control, handleSubmit, setValue } = useForm<FormData>({
-    defaultValues: {
-      phoneNumber: "",
-      password: "",
-    },
+    defaultValues: {},
   });
   const { setUser } = useStore();
   const { t } = useTranslation();
   const theme = useContext(ThemeContext);
   const [isSecureTextEntry, setIsSecureTextEntry] = useState(true);
   const [storePhoneNumber, setStorePhoneNumber] = useState("");
+  const [storeCountryCode, setStoreCountryCode] = useState("");
+
   const [isOnboardingCompleted, setIsOnboardingCompleted] = useState(false);
   const realm = useRealm();
   const socketRef = useRef<Socket | null>(null);
@@ -73,10 +79,22 @@ const LoginScreen: React.FC<
   useEffect(() => {
     getData("phonenumber").then((res) => {
       if (res) {
-        setStorePhoneNumber(res);
-        setValue("phoneNumber", res, { shouldValidate: false });
+        setStorePhoneNumber(res?.phoneNumber);
+        setStoreCountryCode(res?.countryCode);
+        setValue(
+          "phonenumber",
+          {
+            phoneNumber: res?.phoneNumber,
+            callingCode: res?.countryCode,
+            countryCode: res?.countryCode,
+          },
+          {
+            shouldValidate: false,
+          }
+        );
       }
     });
+
     getData("isOnboardingCompleted").then((res) => {
       if (res) {
         setIsOnboardingCompleted(true);
@@ -86,8 +104,12 @@ const LoginScreen: React.FC<
 
   const onSubmit = async (data: FormData): Promise<void> => {
     const params = {
-      countryCode: "+91",
-      phoneNumber: storePhoneNumber ? storePhoneNumber : data.phoneNumber,
+      countryCode: storeCountryCode
+        ? storeCountryCode
+        : data?.phonenumber?.callingCode,
+      phoneNumber: storePhoneNumber
+        ? storePhoneNumber
+        : data.phonenumber.phoneNumber.replace(/\D/g, ""),
       password: data.password,
     };
     try {
@@ -183,7 +205,12 @@ const LoginScreen: React.FC<
             res?.data?.refreshToken,
             encryptionKey
           );
-          saveData("phonenumber", res?.data?.phoneNumber);
+          const data = {
+            phoneNumber: res?.data?.phoneNumber,
+            countryCode: res?.data?.countryCode,
+          };
+          saveData("phonenumber", data);
+
           saveData("userData", res?.data);
           reset(RouteNames.bottomTab);
         } else {
@@ -232,8 +259,54 @@ const LoginScreen: React.FC<
             </AppView>
           }
         />
+        <AppPhoneInput
+          editable={storePhoneNumber ? false : true}
+          style={{ marginTop: phoneWidth * 0.06 }}
+          name="phonenumber"
+          label={t("mobilenumber")}
+          control={control}
+          rules={{
+            required: t("phonenorequired"),
+            validate: (v: {
+              phoneNumber?: string;
+              callingCode?: string;
+              countryCode?: string;
+            }) => {
+              Logger.log("v", v);
+              if (!v?.phoneNumber) return t("phonenorequired");
 
-        <AppInput
+              // Clean up spaces, dashes, etc.
+              const cleanNumber = v.phoneNumber.replace(/\D/g, "");
+
+              // Try to find country object using the country code
+              const country = v?.countryCode
+                ? getCountryByCca2(v.countryCode)
+                : undefined;
+
+              // Combine calling code + cleaned number for validation
+              const formattedNumber = v.callingCode
+                ? `${v.callingCode}${cleanNumber}`
+                : cleanNumber;
+              Logger.log("formattedNumber", formattedNumber, country);
+              if (country) {
+                return (
+                  isValidPhoneNumber(cleanNumber, country) || t("phoneerror")
+                );
+              }
+
+              // fallback if no country found
+              return cleanNumber.length >= 7 || t("phoneerror");
+            },
+          }}
+          placeholder={t("enterphonenumber")}
+          valueMode="object"
+          phoneInputStyles={{
+            container: {
+              opacity: storePhoneNumber ? 0.4 : 1,
+            },
+          }}
+        />
+        {/* <AppInput
           style={{ marginTop: phoneWidth * 0.06 }}
           control={control}
           textInputContainer={{
@@ -251,7 +324,7 @@ const LoginScreen: React.FC<
           rules={{
             required: t("phonenorequired"),
           }}
-        />
+        /> */}
 
         <AppInput
           style={{ marginTop: phoneWidth * 0.06 }}
@@ -275,6 +348,26 @@ const LoginScreen: React.FC<
             required: t("passwordrequired"),
           }}
         />
+        <TouchableOpacity
+          onPress={() =>
+            navigation.navigate(RouteNames.signup, { fromForgot: true })
+          }
+          style={{
+            marginTop: phoneWidth * 0.03,
+            alignSelf: "flex-end",
+            marginRight: 20,
+          }}
+        >
+          <AppText
+            style={{
+              ...apptheme.h14_600,
+              color: theme.themeColor,
+              textDecorationLine: "underline",
+            }}
+          >
+            {`${t("forgotyourpassword")} ?`}
+          </AppText>
+        </TouchableOpacity>
 
         <AppButton
           style={{ marginTop: 40 }}

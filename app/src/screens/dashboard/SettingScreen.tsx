@@ -8,6 +8,8 @@ import {
 } from "react-native";
 import React, { useContext, useState } from "react";
 import {
+  AppIcon,
+  AppPopUp,
   AppSafeArea,
   AppText,
   AppView,
@@ -18,7 +20,11 @@ import { useTranslation } from "react-i18next";
 import { apptheme } from "../../../res/Theme/theme";
 import { Logger, phoneWidth } from "../../../res/Helper";
 import NetworkManager from "../../../res/Network/NetworkManager";
-import { ENABLE_DISABLE_NOTIFICATION, LOGOUT } from "../../../res/Network/URL";
+import {
+  BASE_URL,
+  ENABLE_DISABLE_NOTIFICATION,
+  LOGOUT,
+} from "../../../res/Network/URL";
 import { removeData } from "../../utils/storage";
 import { asyncStorageKey } from "../../utils/constant";
 import { RouteNames } from "../../../res/navigation/routenames";
@@ -35,6 +41,7 @@ import OFF from "../../../res/assets/svg/off.svg";
 import ON from "../../../res/assets/svg/on.svg";
 import useStore from "../../zustand/store";
 import { disconnectSocket, getSocket } from "../../utils/socket";
+import { keyIcon } from "../../../res/assets/Assets";
 const menuItems = [
   // {
   //   id: 1,
@@ -42,6 +49,18 @@ const menuItems = [
   //   lefticon: <InviteFriend />,
   //   icon: <Polygon />,
   // },
+  {
+    id: 4,
+    title: "Change Password",
+    lefticon: <PrivacyPolicy />,
+    icon: <Polygon />,
+  },
+  {
+    id: 5,
+    title: "Change Secret Code",
+    lefticon: <PrivacyPolicy />,
+    icon: <Polygon />,
+  },
   {
     id: 2,
     title: "Privacy Policy",
@@ -55,14 +74,70 @@ const menuItems = [
     icon: <Polygon />,
   },
 ];
-const SettingScreen = () => {
+const SettingScreen = ({ navigation }: any) => {
   const theme = useContext(ThemeContext);
   const { t } = useTranslation();
   const { setInitialRouteName, clearUser } = useStore();
   const { setUser, user } = useStore();
+  const normalMenuItems = [
+    // {
+    //   id: 1,
+    //   title: "Invite a Friend",
+    //   lefticon: <InviteFriend />,
+    //   icon: <Polygon />,
+    // },
+    {
+      id: 4,
+      title: "Change Password",
+      lefticon: keyIcon,
+      icon: <Polygon />,
+    },
+    {
+      id: 5,
+      title: "Change Secret Code",
+      lefticon: keyIcon,
+      icon: <Polygon />,
+    },
+    {
+      id: 2,
+      title: "Privacy Policy",
+      lefticon: <PrivacyPolicy />,
+      icon: <Polygon />,
+    },
+    {
+      id: 3,
+      title: "Terms of Service",
+      lefticon: <TermsOfService />,
+      icon: <Polygon />,
+    },
+  ];
+
+  const secretCodeMenuItems = [
+    // {
+    //   id: 1,
+    //   title: "Invite a Friend",
+    //   lefticon: <InviteFriend />,
+    //   icon: <Polygon />,
+    // },
+
+    {
+      id: 2,
+      title: "Privacy Policy",
+      lefticon: <PrivacyPolicy />,
+      icon: <Polygon />,
+    },
+    {
+      id: 3,
+      title: "Terms of Service",
+      lefticon: <TermsOfService />,
+      icon: <Polygon />,
+    },
+  ];
+  const menuItems = user?.loginKey == 2 ? secretCodeMenuItems : normalMenuItems;
   const { isNotification } = user || {};
   const [showNotificationEnableDisable, setNotificationEnableDisable] =
     useState(isNotification);
+  const [showLogoutPopUp, setShowLogoutPopUp] = useState(false);
   Logger.log("uu", user);
   const _logout = async () => {
     try {
@@ -162,15 +237,45 @@ const SettingScreen = () => {
             onPress={() => {
               if (item.id == 1) {
               } else if (item.id == 2) {
-                Linking.openURL("https://sirenchat.net/privacy-policy/");
+                Linking.openURL(`${BASE_URL}/privacy-policy/`);
               } else if (item.id == 3) {
-                Linking.openURL("https://sirenchat.net/terms-conditions/");
+                Linking.openURL(`${BASE_URL}/terms-conditions/`);
+              } else if (item.id == 4) {
+                navigation.navigate(RouteNames.resetpassword, {
+                  fromSetting: true,
+                  changePassword: true,
+                  changeSecretCode: false,
+                });
+              } else if (item.id == 5) {
+                navigation.navigate(RouteNames.resetpassword, {
+                  fromSetting: true,
+                  changeSecretCode: true,
+                  changePassword: false,
+                });
               }
             }}
             style={styles.menuContainer}
           >
             <AppView isRow style={{ alignItems: "center" }}>
-              {item.icon}
+              {item.id == 4 || item.id == 5 ? (
+                <AppView
+                  style={{
+                    ...styles.keyIconContainer,
+                    backgroundColor: "#F6F1FF",
+                  }}
+                >
+                  <AppIcon
+                    iconstyle={{
+                      tintColor: theme.themeColor,
+                      width: 24,
+                      height: 24,
+                    }}
+                    source={keyIcon}
+                  />
+                </AppView>
+              ) : (
+                item.icon
+              )}
               <AppView
                 style={{
                   position: "absolute",
@@ -200,7 +305,9 @@ const SettingScreen = () => {
       ))}
       <TouchableOpacity
         activeOpacity={0.5}
-        onPress={() => _logout()}
+        onPress={() => {
+          setShowLogoutPopUp(true);
+        }}
         style={{
           ...styles.logoutContainer,
           backgroundColor: theme.colorBFF,
@@ -232,6 +339,16 @@ const SettingScreen = () => {
           {t("logout")}
         </AppText>
       </TouchableOpacity>
+      <AppPopUp
+        title="Logout"
+        onConfirm={() => {
+          setShowLogoutPopUp(false);
+          _logout();
+        }}
+        message="Are you sure you want to logout?"
+        visible={showLogoutPopUp}
+        onClose={() => setShowLogoutPopUp(false)}
+      />
     </AppSafeArea>
   );
 };
@@ -273,5 +390,13 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
     borderRadius: 0,
     padding: 0,
+  },
+  keyIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 100,
+
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
