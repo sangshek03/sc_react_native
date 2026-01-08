@@ -3,24 +3,11 @@ import { requestAudioPermission } from "./permissionHandler";
 import { Logger } from "../../res/Helper";
 
 export async function startRecording(onProgress?: (pos: number) => void) {
-  try {
-    Logger.log("Starting audio recorder...");
-    const result = await AudioRecorderPlayer.startRecorder();
-    Logger.log("Audio recorder started, result:", result);
-    
-    if (!result) {
-      throw new Error("Audio recorder failed to start - no path returned");
-    }
-    
-    AudioRecorderPlayer.addRecordBackListener((e) => {
-      onProgress?.(e.currentPosition);
-    });
-    
-    return result;
-  } catch (error) {
-    Logger.log("Error in startRecording:", error);
-    throw error;
-  }
+  const result = await AudioRecorderPlayer.startRecorder();
+  AudioRecorderPlayer.addRecordBackListener((e) => {
+    onProgress?.(e.currentPosition);
+  });
+  return result;
 }
 
 export async function stopRecording() {

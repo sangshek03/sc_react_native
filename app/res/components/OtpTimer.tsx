@@ -7,7 +7,7 @@ export default function CountdownTimer({ onTimeLeftChange, startTimer }: any) {
 
   useEffect(() => {
     const currentTime = Math.floor(Date.now() / 1000); // current timestamp in seconds
-    const initialTimeLeft = 300;
+    const initialTimeLeft = 600;
 
     if (initialTimeLeft > 0) {
       setTimeLeft(initialTimeLeft);

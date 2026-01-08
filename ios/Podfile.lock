@@ -1889,6 +1889,35 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
+  - react-native-device-country (2.0.1):
+    - boost
+    - DoubleConversion
+    - fast_float
+    - fmt
+    - glog
+    - hermes-engine
+    - RCT-Folly
+    - RCT-Folly/Fabric
+    - RCTRequired
+    - RCTTypeSafety
+    - React-Core
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-hermes
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/bridging
+    - ReactCommon/turbomodule/core
+    - SocketRocket
+    - Yoga
   - react-native-document-picker (10.1.7):
     - boost
     - DoubleConversion
@@ -2966,6 +2995,35 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
+  - RNLocalize (3.6.1):
+    - boost
+    - DoubleConversion
+    - fast_float
+    - fmt
+    - glog
+    - hermes-engine
+    - RCT-Folly
+    - RCT-Folly/Fabric
+    - RCTRequired
+    - RCTTypeSafety
+    - React-Core
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-hermes
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/bridging
+    - ReactCommon/turbomodule/core
+    - SocketRocket
+    - Yoga
   - RNNotifee (9.1.8):
     - React-Core
     - RNNotifee/NotifeeCore (= 9.1.8)
@@ -3483,6 +3541,7 @@ DEPENDENCIES:
   - react-native-blob-util (from `../node_modules/react-native-blob-util`)
   - react-native-contacts (from `../node_modules/react-native-contacts`)
   - react-native-date-picker (from `../node_modules/react-native-date-picker`)
+  - react-native-device-country (from `../node_modules/react-native-device-country`)
   - "react-native-document-picker (from `../node_modules/@react-native-documents/picker`)"
   - "react-native-document-viewer (from `../node_modules/@react-native-documents/viewer`)"
   - react-native-get-random-values (from `../node_modules/react-native-get-random-values`)
@@ -3539,6 +3598,7 @@ DEPENDENCIES:
   - RNGestureHandler (from `../node_modules/react-native-gesture-handler`)
   - RNImageCropPicker (from `../node_modules/react-native-image-crop-picker`)
   - RNKeychain (from `../node_modules/react-native-keychain`)
+  - RNLocalize (from `../node_modules/react-native-localize`)
   - "RNNotifee (from `../node_modules/@notifee/react-native`)"
   - RNPermissions (from `../node_modules/react-native-permissions`)
   - RNReanimated (from `../node_modules/react-native-reanimated`)
@@ -3678,6 +3738,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-contacts"
   react-native-date-picker:
     :path: "../node_modules/react-native-date-picker"
+  react-native-device-country:
+    :path: "../node_modules/react-native-device-country"
   react-native-document-picker:
     :path: "../node_modules/@react-native-documents/picker"
   react-native-document-viewer:
@@ -3790,6 +3852,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-image-crop-picker"
   RNKeychain:
     :path: "../node_modules/react-native-keychain"
+  RNLocalize:
+    :path: "../node_modules/react-native-localize"
   RNNotifee:
     :path: "../node_modules/@notifee/react-native"
   RNPermissions:
@@ -3872,6 +3936,7 @@ SPEC CHECKSUMS:
   react-native-blob-util: a511afccff6511544ebf56928e6afdf837b037a7
   react-native-contacts: 990f04c0809eab3f3f052fa5f94cf9f25c93d469
   react-native-date-picker: 64b7a370be3e19342da910759b79a63dbb981430
+  react-native-device-country: 457ddc14a43bfdd26c304217a3c4fd55ea338b44
   react-native-document-picker: 96aed29fdd6fc8833011ef64be48e4c68eb346cd
   react-native-document-viewer: 0c69e52e23689ea233c37e1458bc8a17ffd31f4b
   react-native-get-random-values: d16467cf726c618e9c7a8c3c39c31faa2244bbba
@@ -3929,6 +3994,7 @@ SPEC CHECKSUMS:
   RNGestureHandler: a52292df4f8fc7daab354ad2c37be401d4c3bed8
   RNImageCropPicker: c83c85012d3d860e1fb40f21bd185e7c95a03506
   RNKeychain: e2dde9548dd1fc98c48130d243af5f7b02ab71d0
+  RNLocalize: 97092b15c7d2a791af11ba6e0a8a67571b747129
   RNNotifee: 5e3b271e8ea7456a36eec994085543c9adca9168
   RNPermissions: b3421a1d46fa509515c77f5ea2dfa17b0649d2f6
   RNReanimated: bc82cd1f0652bc06277b1ba46d48a77312346149

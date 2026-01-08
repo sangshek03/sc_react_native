@@ -83,7 +83,9 @@ const Feed = ({ navigation }: any) => {
               color: "#555",
             }}
           >
-            {item.messageList[item.messageList.length - 1].message}
+            {item.uniqueId == "ASTRO_AdFEMDYCUQPS0"
+              ? item.messageList[item.messageList.length - 1].message
+              : item?.lastMessage?.title}
           </AppText>
         </AppView>
         <AppText

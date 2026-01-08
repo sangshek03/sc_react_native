@@ -25,7 +25,7 @@ import Mobile from "../../../res/assets/svg/mobile.svg";
 import { RouteNames } from "../../../res/navigation/routenames";
 import auth from "@react-native-firebase/auth";
 import NetworkManager from "../../../res/Network/NetworkManager";
-import { CHECKUSER } from "../../../res/Network/URL";
+import { CHECKUSER, SEND_OTP } from "../../../res/Network/URL";
 import Utility, { addQueryParamsToUrl } from "../../utils/Utility";
 import useStore from "../../zustand/store";
 import AppPhoneInput from "../../../res/components/AppPhoneInput";
@@ -50,32 +50,54 @@ const SignUpScreen = ({ navigation, route }: any) => {
 
   // Handle sending OTP
   const sendOTP = async (phoneNumber: string, callingCode: any) => {
-    Utility.sharedInstance.HOC.showHideProgressBar(true);
+    Logger.log("sendOTP", phoneNumber, callingCode);
     try {
-      const formattedPhoneNumber = `${callingCode}${phoneNumber.replace(
-        /\D/g,
-        ""
-      )}`; // Assuming Indian numbers, adjust country code as needed
-      Logger.log("formattedPhoneNumber", formattedPhoneNumber);
-      // Trigger the OTP verification
-      const confirmation = await auth().signInWithPhoneNumber(
-        formattedPhoneNumber
+      const res = await NetworkManager.networkManagerInstance?.post(
+        `${SEND_OTP}?phoneNumber=${callingCode.replace(
+          "+",
+          ""
+        )}${phoneNumber.replace(/\D/g, "")}`,
+        undefined,
+        true
       );
-      Utility.sharedInstance.HOC.showHideProgressBar(false);
-      Logger.log("confirmation", confirmation);
-      //Navigate to OTP verification screen with the confirmation
-      navigation.navigate(RouteNames.otp, {
-        confirmation,
-        phoneNumber: phoneNumber,
-        callingCode: callingCode,
-        fromForgot: fromForgot,
-      });
-    } catch (error: any) {
+      Logger.log("sendOTP res", res);
+      if (res?.code == 200) {
+        Utility.sharedInstance.showToast(res?.message);
+        navigation.navigate(RouteNames.otp, {
+          phoneNumber: phoneNumber,
+          callingCode: callingCode,
+          fromForgot: fromForgot,
+        });
+      }
+    } catch (error) {
       Logger.log("error", error);
-      Utility.sharedInstance.HOC.showHideProgressBar(false);
-      Utility.sharedInstance.showToast(error?.message);
-      //console.error("Error sending OTP:", error);
     }
+    // Utility.sharedInstance.HOC.showHideProgressBar(true);
+    // try {
+    //   const formattedPhoneNumber = `${callingCode}${phoneNumber.replace(
+    //     /\D/g,
+    //     ""
+    //   )}`; // Assuming Indian numbers, adjust country code as needed
+    //   Logger.log("formattedPhoneNumber", formattedPhoneNumber);
+    //   // Trigger the OTP verification
+    //   const confirmation = await auth().signInWithPhoneNumber(
+    //     formattedPhoneNumber
+    //   );
+    //   Utility.sharedInstance.HOC.showHideProgressBar(false);
+    //   Logger.log("confirmation", confirmation);
+    //   //Navigate to OTP verification screen with the confirmation
+    //   navigation.navigate(RouteNames.otp, {
+    //     confirmation,
+    //     phoneNumber: phoneNumber,
+    //     callingCode: callingCode,
+    //     fromForgot: fromForgot,
+    //   });
+    // } catch (error: any) {
+    //   Logger.log("error", error);
+    //   Utility.sharedInstance.HOC.showHideProgressBar(false);
+    //   Utility.sharedInstance.showToast(error?.message);
+    //   //console.error("Error sending OTP:", error);
+    // }
   };
 
   const onSubmit = async (data: FormData) => {

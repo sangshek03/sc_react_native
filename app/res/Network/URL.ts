@@ -60,3 +60,5 @@ export const GENERATE_SESSION_TOKEN =
   API_VERSION + AUTH_PATH + "generate_session_token";
 export const RESET_PASSWORD = API_VERSION + AUTH_PATH + "forgotPassword";
 export const CHANGE_PASSWORD = API_VERSION + AUTH_PATH + "changePassword";
+export const SEND_OTP = API_VERSION + AUTH_PATH + "sendOtp";
+export const VERIFY_OTP = API_VERSION + AUTH_PATH + "verifyOtp";

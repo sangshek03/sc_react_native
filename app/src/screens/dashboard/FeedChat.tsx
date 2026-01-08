@@ -8,6 +8,7 @@ import {
   Alert,
   ImageBackground,
   FlatList,
+  Linking,
 } from "react-native";
 import {
   AppList,
@@ -68,22 +69,35 @@ import { useChatUpload } from "../../../res/hooks/useChatUpload";
 import useNetworkStatus from "../../../res/hooks/useNetworkStatus";
 import { useFocusEffect } from "@react-navigation/native";
 import Preview from "../../../res/components/Preview";
+import RenderHtml from "react-native-render-html";
 
 const FeedChat = ({ route, navigation }: any) => {
   Logger.log("route", route?.params);
-  const { name, image, messageList } = route?.params?.feed;
+  const { name, image, messageList, uniqueId, lastMessage } =
+    route?.params?.feed;
+  const source = {
+    html: lastMessage?.content,
+  };
   const theme = useContext(ThemeContext);
   const flatListRef = useRef<FlatList>(null);
   // Keep right padding minimal for long texts; rely on minWidth for short texts
   const textRightPadding = 12;
   const textMinWidth = 64; // ensure room for time (+ticks for sent)
-
+  const readableDate = new Date(lastMessage?.pubDate).toLocaleString("en-IN", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
   const renderMessage = (item: any) => {
     const { sender, message, timestamp } = item.item;
     const isLikelySingleLine =
       typeof message === "string" &&
       message.indexOf("\n") === -1 &&
       message.length <= 12;
+
     return (
       <AppView>
         <AppText style={{}}>{sender}</AppText>
@@ -188,14 +202,53 @@ const FeedChat = ({ route, navigation }: any) => {
         />
 
         <AppView style={styles.messagesContainer}>
-          <AppList
-            data={messageList}
-            ref={flatListRef}
-            ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}
-            contentContainerStyle={styles.contentContainer}
-            renderItem={renderMessage}
-            //inverted
-          />
+          {uniqueId == "ASTRO_AdFEMDYCUQPS0" ? (
+            <AppList
+              data={messageList}
+              ref={flatListRef}
+              ItemSeparatorComponent={() => <AppView style={{ height: 10 }} />}
+              contentContainerStyle={styles.contentContainer}
+              renderItem={renderMessage}
+              //inverted
+            />
+          ) : (
+            <AppView
+              style={{
+                ...styles.messageContainer,
+                ...styles.receivedMessage,
+                padding: 10,
+              }}
+            >
+              <RenderHtml
+                contentWidth={phoneWidth}
+                source={source}
+                tagsStyles={{
+                  a: {
+                    color: "#1a73e8",
+                    textDecorationLine: "underline",
+                    fontSize: 16,
+                  },
+                  font: {
+                    fontSize: 14,
+                    color: "#6f6f6f",
+                  },
+                }}
+              />
+              <AppText style={{ ...apptheme.h15, color: theme.primaryBlack }}>
+                {lastMessage?.title}
+              </AppText>
+              <TouchableOpacity
+                onPress={() => Linking.openURL(lastMessage?.link)}
+              >
+                <AppText style={{ ...apptheme.h15, color: "blue" }}>
+                  {lastMessage?.link}
+                </AppText>
+              </TouchableOpacity>
+              <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
+                {readableDate}
+              </AppText>
+            </AppView>
+          )}
         </AppView>
       </ImageBackground>
     </AppSafeArea>
