@@ -73,6 +73,11 @@ const ResetPassword = ({ navigation, route }: any) => {
     <AppBackgroundImage>
       <AppView style={{ flex: 1 }}>
         <AuthHeader
+          onBackPress={() =>
+            fromSetting
+              ? navigation.goBack()
+              : navigation.replace(RouteNames.signup)
+          }
           title={
             fromSetting
               ? changePassword

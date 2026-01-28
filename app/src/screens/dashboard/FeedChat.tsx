@@ -237,13 +237,7 @@ const FeedChat = ({ route, navigation }: any) => {
               <AppText style={{ ...apptheme.h15, color: theme.primaryBlack }}>
                 {lastMessage?.title}
               </AppText>
-              <TouchableOpacity
-                onPress={() => Linking.openURL(lastMessage?.link)}
-              >
-                <AppText style={{ ...apptheme.h15, color: "blue" }}>
-                  {lastMessage?.link}
-                </AppText>
-              </TouchableOpacity>
+
               <AppText style={{ ...apptheme.h14, color: theme.color89 }}>
                 {readableDate}
               </AppText>
