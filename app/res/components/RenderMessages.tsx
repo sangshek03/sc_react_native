@@ -66,6 +66,7 @@ interface Message {
   isDownloaded?: boolean;
   isForwarded?: boolean;
   media_duration?: string;
+  selectedIds?: string[];
 }
 
 // interface RenderMessagesProps {
@@ -80,6 +81,7 @@ interface RenderMessagesProps {
   serverTime: number;
   onLongPress?: () => void;
   displayName?: string;
+  selectedIds?: string[];
 }
 
 export const formatChatDate = (dateStr: string): string => {
@@ -101,12 +103,13 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
   serverTime,
   onLongPress,
   displayName,
+  selectedIds,
 }) => {
   const theme = useContext(ThemeContext);
   const realm = useRealm();
   const { user, hasContactsPermission } = useStore();
   const [downloadedMessages, setDownloadedMessages] = useState<Set<string>>(
-    new Set()
+    new Set(),
   );
   const [videoStates, setVideoStates] = useState<{
     [key: string]: {
@@ -222,7 +225,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
       : message
       ? decrypt(message?.message ?? item.message, chatKey)
       : "";
-
+  Logger.log(chatMessage);
   const mediaPath = message?.isDownloaded
     ? `file://${chatMessage}`
     : `${ASSET_URL}${chatMessage}`;
@@ -301,7 +304,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
           <TouchableOpacity
             onPress={() => {
               Utility.sharedInstance.showToast(
-                "This file is larger than our 25 MB limit and can’t be sent. Try reducing its size."
+                "This file is larger than our 25 MB limit and can’t be sent. Try reducing its size.",
               );
             }}
           >
@@ -380,7 +383,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
           <TouchableOpacity
             onPress={() => {
               Utility.sharedInstance.showToast(
-                "This file is larger than our 25 MB limit and can’t be sent. Try reducing its size."
+                "This file is larger than our 25 MB limit and can’t be sent. Try reducing its size.",
               );
             }}
           >
@@ -447,7 +450,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
           <TouchableOpacity
             onPress={() => {
               Utility.sharedInstance.showToast(
-                "This file is larger than our 25 MB limit and can’t be sent. Try reducing its size."
+                "This file is larger than our 25 MB limit and can’t be sent. Try reducing its size.",
               );
             }}
           >
@@ -588,10 +591,10 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
 
   const renderLinkifiedText = (
     text: string,
-    baseStyle: any
+    baseStyle: any,
   ): React.ReactNode => {
     const parts = text.split(
-      /(https?:\/\/[\w.-]+(?:\/[\w\-._~:?#\[\]@!$&'()*+,;=%]*)?|www\.[\w.-]+(?:\/[\w\-._~:?#\[\]@!$&'()*+,;=%]*)?|\+?\d[\d\s\-()]{6,}\d|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/gi
+      /(https?:\/\/[\w.-]+(?:\/[\w\-._~:?#\[\]@!$&'()*+,;=%]*)?|www\.[\w.-]+(?:\/[\w\-._~:?#\[\]@!$&'()*+,;=%]*)?|\+?\d[\d\s\-()]{6,}\d|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/gi,
     );
     return (
       <AppText style={{ ...baseStyle }}>
@@ -677,6 +680,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             </AppText>
           )}
           <TouchableOpacity
+            disabled={selectedIds?.length != 0}
             onLongPress={message.isDownloaded ? onLongPress : () => {}}
             onPress={() => onPressMedia!(mediaPath.toString(), fileType)}
             style={{
@@ -732,7 +736,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                     try {
                       const localPath = await Utility.sharedInstance.download(
                         message,
-                        chatMessage
+                        chatMessage,
                       );
                       if (localPath == undefined) {
                         return;
@@ -741,16 +745,16 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                       // Encrypt local path with same chatKey and persist
                       const encryptedLocal = encrypt(
                         localPath,
-                        String(chatKey)
+                        String(chatKey),
                       );
                       markMessageDownloaded(
                         realm as any,
                         String(message.localId || ""),
-                        encryptedLocal
+                        encryptedLocal,
                       );
                       // Update local state to hide download icon immediately
                       setDownloadedMessages((prev) =>
-                        new Set(prev).add(message.localId || "")
+                        new Set(prev).add(message.localId || ""),
                       );
                       Logger.log("encryptedLocal", encryptedLocal);
                     } catch (e) {
@@ -789,6 +793,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
             </AppText>
           )}
           <TouchableOpacity
+            disabled={selectedIds?.length != 0}
             style={{
               ...styles.mediaContainer,
               alignSelf: senderId == user?._id ? "flex-end" : "flex-start",
@@ -833,7 +838,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   try {
                     const localPath = await Utility.sharedInstance.download(
                       message,
-                      chatMessage
+                      chatMessage,
                     );
                     if (localPath == undefined) {
                       return;
@@ -844,11 +849,11 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                     markMessageDownloaded(
                       realm as any,
                       String(message.localId || ""),
-                      encryptedLocal
+                      encryptedLocal,
                     );
                     // Update local state to hide download icon immediately
                     setDownloadedMessages((prev) =>
-                      new Set(prev).add(message.localId || "")
+                      new Set(prev).add(message.localId || ""),
                     );
                     Logger.log("encryptedLocal", encryptedLocal);
                   } catch (e) {
@@ -863,6 +868,8 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
               />
             ) : (
               <TouchableOpacity
+                disabled={selectedIds?.length != 0}
+                onLongPress={message.isDownloaded ? onLongPress : () => {}}
                 onPress={() => {
                   Logger.log("mmm", mediaPath);
                   const messageId = message.localId || "";
@@ -974,7 +981,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                     try {
                       const localPath = await Utility.sharedInstance.download(
                         message,
-                        chatMessage
+                        chatMessage,
                       );
                       Logger.log("localPath", localPath);
                       if (localPath == undefined) {
@@ -983,16 +990,16 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                       // Encrypt local path with same chatKey and persist
                       const encryptedLocal = encrypt(
                         localPath,
-                        String(chatKey)
+                        String(chatKey),
                       );
                       markMessageDownloaded(
                         realm as any,
                         String(message.localId || ""),
-                        encryptedLocal
+                        encryptedLocal,
                       );
                       // Update local state to hide download icon immediately
                       setDownloadedMessages((prev) =>
-                        new Set(prev).add(message.localId || "")
+                        new Set(prev).add(message.localId || ""),
                       );
                       Logger.log("encryptedLocal", encryptedLocal);
                     } catch (e) {
@@ -1007,6 +1014,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                 />
               )}
             <DocumentMessage
+              disabled={selectedIds?.length != 0}
               onLongPress={message.isDownloaded ? onLongPress : () => {}}
               uri={mediaPath.toString()}
               name={message.media_name}
@@ -1067,7 +1075,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                 try {
                   const localPath = await Utility.sharedInstance.download(
                     message,
-                    chatMessage
+                    chatMessage,
                   );
                   if (localPath == undefined) {
                     return;
@@ -1078,11 +1086,11 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
                   markMessageDownloaded(
                     realm as any,
                     String(message.localId || ""),
-                    encryptedLocal
+                    encryptedLocal,
                   );
                   // Update local state to hide download icon immediately
                   setDownloadedMessages((prev) =>
-                    new Set(prev).add(message.localId || "")
+                    new Set(prev).add(message.localId || ""),
                   );
                   Logger.log("encryptedLocal", encryptedLocal);
                 } catch (e) {

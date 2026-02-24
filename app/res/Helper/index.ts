@@ -85,21 +85,21 @@ export function getBestNumber(phoneNumbers: any[], defaultCountryCode = "91") {
 
   // dedupe
   const unique = normalized.filter(
-    (v, i, arr) => arr.findIndex((t) => t.number === v.number) === i
+    (v, i, arr) => arr.findIndex((t) => t.number === v.number) === i,
   );
 
   // prefer mobile
   const mobile = unique.find(
-    (p) => p.label.includes("mobile") || p.label.includes("other")
+    (p) => p.label.includes("mobile") || p.label.includes("other"),
   );
   if (mobile) return mobile.number;
 
   return unique[0].number;
 }
 
-export function sendInvite(number: string, name: string) {
+export function sendInvite(number?: string, name?: string) {
   Share.share({
-    message: `Hey ${name}, join me on Siren app! Download here: https://play.google.com/store/apps/details?id=com.siren`,
+    message: `Hey, join me on Siren chat app! Download here: https://sirenchat.net/`,
   });
 }
 
@@ -208,7 +208,7 @@ const contactNameCache: Record<string, string> = {};
  */
 export const getContactName = async (
   phoneNumber: string,
-  getData: (key: string) => Promise<string | null>
+  getData: (key: string) => Promise<string | null>,
 ): Promise<string> => {
   if (!phoneNumber) return phoneNumber;
 

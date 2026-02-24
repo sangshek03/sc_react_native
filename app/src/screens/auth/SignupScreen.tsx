@@ -46,19 +46,23 @@ const SignUpScreen = ({ navigation, route }: any) => {
   const { control, handleSubmit, reset } = useForm<FormData>();
   const { t } = useTranslation();
   const theme = useContext(ThemeContext);
-  const { setUserId } = useStore();
+  const { setUserId, userId } = useStore();
 
   // Handle sending OTP
-  const sendOTP = async (phoneNumber: string, callingCode: any) => {
+  const sendOTP = async (
+    phoneNumber: string,
+    callingCode: any,
+    userId: string,
+  ) => {
     Logger.log("sendOTP", phoneNumber, callingCode);
     try {
       const res = await NetworkManager.networkManagerInstance?.post(
-        `${SEND_OTP}?phoneNumber=${callingCode.replace(
-          "+",
-          ""
-        )}${phoneNumber.replace(/\D/g, "")}`,
+        `${SEND_OTP}?phoneNumber=${phoneNumber.replace(
+          /\D/g,
+          "",
+        )}&userId=${userId}`,
         undefined,
-        true
+        true,
       );
       Logger.log("sendOTP res", res);
       if (res?.code == 200) {
@@ -67,6 +71,7 @@ const SignUpScreen = ({ navigation, route }: any) => {
           phoneNumber: phoneNumber,
           callingCode: callingCode,
           fromForgot: fromForgot,
+          userId: userId,
         });
       }
     } catch (error) {
@@ -110,7 +115,7 @@ const SignUpScreen = ({ navigation, route }: any) => {
       const res = await NetworkManager.networkManagerInstance?.get(
         addQueryParamsToUrl(CHECKUSER, params),
         undefined,
-        true
+        true,
       );
       Logger.log("check user res", res);
       if (res != undefined) {
@@ -119,7 +124,8 @@ const SignUpScreen = ({ navigation, route }: any) => {
           fromForgot
             ? sendOTP(
                 data.phonenumber.phoneNumber,
-                data.phonenumber.callingCode
+                data.phonenumber.callingCode,
+                res?.userDetails?._id,
               )
             : Alert.alert("Already an account exists with this number");
         } else {
@@ -130,7 +136,8 @@ const SignUpScreen = ({ navigation, route }: any) => {
             ? Utility.sharedInstance.showToast("Account not found")
             : sendOTP(
                 data.phonenumber.phoneNumber,
-                data.phonenumber.callingCode
+                data.phonenumber.callingCode,
+                res?.userDetails?._id,
               );
         }
       }

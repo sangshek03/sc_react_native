@@ -1,6 +1,7 @@
 import {
   Alert,
   Linking,
+  Share,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -18,12 +19,13 @@ import {
 import { ThemeContext } from "../../../res/Theme/ThemeContext";
 import { useTranslation } from "react-i18next";
 import { apptheme } from "../../../res/Theme/theme";
-import { Logger, phoneWidth } from "../../../res/Helper";
+import { Logger, phoneWidth, sendInvite } from "../../../res/Helper";
 import NetworkManager from "../../../res/Network/NetworkManager";
 import {
   BASE_URL,
   ENABLE_DISABLE_NOTIFICATION,
   LOGOUT,
+  policyUrl,
 } from "../../../res/Network/URL";
 import { removeData } from "../../utils/storage";
 import { asyncStorageKey } from "../../utils/constant";
@@ -80,12 +82,12 @@ const SettingScreen = ({ navigation }: any) => {
   const { setInitialRouteName, clearUser } = useStore();
   const { setUser, user } = useStore();
   const normalMenuItems = [
-    // {
-    //   id: 1,
-    //   title: "Invite a Friend",
-    //   lefticon: <InviteFriend />,
-    //   icon: <Polygon />,
-    // },
+    {
+      id: 1,
+      title: "Invite a Friend",
+      lefticon: <InviteFriend />,
+      icon: <Polygon />,
+    },
     {
       id: 4,
       title: "Change Password",
@@ -113,12 +115,12 @@ const SettingScreen = ({ navigation }: any) => {
   ];
 
   const secretCodeMenuItems = [
-    // {
-    //   id: 1,
-    //   title: "Invite a Friend",
-    //   lefticon: <InviteFriend />,
-    //   icon: <Polygon />,
-    // },
+    {
+      id: 1,
+      title: "Invite a Friend",
+      lefticon: <InviteFriend />,
+      icon: <Polygon />,
+    },
 
     {
       id: 2,
@@ -144,7 +146,7 @@ const SettingScreen = ({ navigation }: any) => {
       const res = await NetworkManager.networkManagerInstance?.get(
         LOGOUT,
         undefined,
-        true
+        true,
       );
       Logger.log("logout res", res);
       if (res != undefined) {
@@ -178,7 +180,7 @@ const SettingScreen = ({ navigation }: any) => {
       const resp = await NetworkManager.networkManagerInstance?.patch(
         `${ENABLE_DISABLE_NOTIFICATION}`,
         param,
-        false
+        false,
       );
       Logger.log("Enable Notfication Response", resp);
       if (resp !== undefined && resp.code === 200) {
@@ -195,10 +197,7 @@ const SettingScreen = ({ navigation }: any) => {
 
   return (
     <AppSafeArea style={{ flex: 1, backgroundColor: theme.white }}>
-      <CommonHeader
-        title={"setting"}
-        isRightButtonVisible={false}
-      ></CommonHeader>
+      <CommonHeader title={"Settings"} isRightButtonVisible={false} />
 
       <AppView
         isRow
@@ -234,12 +233,18 @@ const SettingScreen = ({ navigation }: any) => {
       {menuItems.map((item, index) => (
         <AppView key={index}>
           <TouchableOpacity
-            onPress={() => {
+            onPress={async () => {
               if (item.id == 1) {
+                const url = "https://sirenchat.net/";
+                try {
+                  sendInvite(url);
+                } catch (error) {
+                  console.error("Share failed:", error);
+                }
               } else if (item.id == 2) {
-                Linking.openURL(`${BASE_URL}/privacy-policy/`);
+                Linking.openURL(`${policyUrl}/privacy-policy/`);
               } else if (item.id == 3) {
-                Linking.openURL(`${BASE_URL}/terms-conditions/`);
+                Linking.openURL(`${policyUrl}/terms-conditions/`);
               } else if (item.id == 4) {
                 navigation.navigate(RouteNames.resetpassword, {
                   fromSetting: true,
@@ -295,7 +300,7 @@ const SettingScreen = ({ navigation }: any) => {
                   color: theme.primaryBlack,
                 }}
               >
-                {t(item.title)}
+                {item.title}
               </AppText>
             </AppView>
             <ArrowRight />

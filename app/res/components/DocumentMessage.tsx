@@ -28,9 +28,15 @@ type Props = {
   uri: string; // file path (file://...) OR remote URL (https://...)
   name?: string;
   onLongPress?: () => void;
+  disabled?: boolean;
 };
 
-const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
+const DocumentPreview: React.FC<Props> = ({
+  uri,
+  name,
+  onLongPress,
+  disabled,
+}) => {
   const theme = useContext(ThemeContext);
   const [thumbnail, setThumbnail] = useState<string | null>(null);
   const isPdf = name?.toLowerCase().endsWith(".pdf");
@@ -149,13 +155,14 @@ const DocumentPreview: React.FC<Props> = ({ uri, name, onLongPress }) => {
       Logger.log("errr", error);
       Alert.alert(
         "No App Found",
-        "You don't have an app installed to open this file type."
+        "You don't have an app installed to open this file type.",
       );
     });
   };
 
   return (
     <TouchableOpacity
+      disabled={disabled}
       style={{}}
       onLongPress={onLongPress}
       onPress={() => {

@@ -6,7 +6,7 @@ import axios, { AxiosRequestConfig } from "axios";
 import axios1 from "axios";
 
 import { BASE_URL } from "./URL";
-import { isIOS, Logger } from "../Helper";
+import { isIOS, Logger, sendInvite } from "../Helper";
 import { removeData } from "../../src/utils/storage";
 import { asyncStorageKey } from "../../src/utils/constant";
 import { RouteNames } from "../navigation/routenames";
@@ -71,7 +71,7 @@ export default class NetworkManager {
     body?: any,
     showProgressBar: boolean = false,
     islogout?: boolean,
-    config?: AxiosRequestConfig
+    config?: AxiosRequestConfig,
   ): Promise<any> {
     Logger.log("showProgressBar", showProgressBar);
     try {
@@ -109,7 +109,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean = false,
-    config?: AxiosRequestConfig
+    config?: AxiosRequestConfig,
   ): Promise<any> {
     Logger.log("Post", BASE_URL, url, body);
     try {
@@ -141,7 +141,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean = false,
-    config?: AxiosRequestConfig
+    config?: AxiosRequestConfig,
   ): Promise<any> {
     Logger.log("multipartPost", BASE_URL, url, body);
     try {
@@ -173,7 +173,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean = false,
-    config?: AxiosRequestConfig
+    config?: AxiosRequestConfig,
   ): Promise<any> {
     Logger.log("multipartPost", BASE_URL, url, body);
     try {
@@ -205,7 +205,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean = false,
-    config?: AxiosRequestConfig
+    config?: AxiosRequestConfig,
   ): Promise<any> {
     try {
       if (showProgressBar) {
@@ -237,7 +237,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean,
-    config?: AxiosRequestConfig
+    config?: AxiosRequestConfig,
   ): Promise<any> {
     try {
       if (showProgressBar) {
@@ -257,7 +257,7 @@ export default class NetworkManager {
       const response = await NetworkManager.axios.patch(
         url,
         body,
-        latestConfig
+        latestConfig,
       );
       if (response) {
         this.progressBarRequest(false);
@@ -274,7 +274,7 @@ export default class NetworkManager {
     url: string,
     body: any,
     showProgressBar: boolean,
-    config?: AxiosRequestConfig
+    config?: AxiosRequestConfig,
   ): Promise<any> {
     try {
       if (showProgressBar) {
@@ -344,15 +344,16 @@ export default class NetworkManager {
             {
               text: "Update",
               onPress: () => {
-                const storeUrl = Platform.select({
-                  ios: "https://apps.apple.com/app/",
-                  android:
-                    "https://play.google.com/store/apps/details?id=com.hiastro",
-                });
-                Linking.openURL(storeUrl!);
+                Linking.openURL("https://sirenchat.net/");
+                // const storeUrl = Platform.select({
+                //   ios: "https://apps.apple.com/app/",
+                //   android:
+                //     "https://play.google.com/store/apps/details?id=com.hiastro",
+                // });
+                // Linking.openURL(storeUrl!);
               },
             },
-          ]
+          ],
         );
       } else if (error.response.data.code === 404) {
         // Handle 404
@@ -373,9 +374,9 @@ export default class NetworkManager {
         ? Alert.alert(errorMessage)
         : Utility.sharedInstance.showToast(errorMessage);
     } else {
-      error.message === "Network Error" || error.code === "ERR_NETWORK"
-        ? Alert.alert("Network Error") //navigateToScreen(RouteNames.Error)
-        : Alert.alert("Something Went Wrong");
+      // error.message === "Network Error" || error.code === "ERR_NETWORK"
+      //   ? Alert.alert("Network Error") //navigateToScreen(RouteNames.Error)
+      //   : Alert.alert("Something Went Wrong");
     }
   }
 }

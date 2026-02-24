@@ -46,7 +46,7 @@ export default function OTPScreen({ navigation, route }: any) {
   Logger.log("route", route);
   const [confirmation, setConfirmation] = useState(route?.params?.confirmation);
   const fromForgot = route?.params?.fromForgot;
-
+  const userId = route?.params?.userId;
   const { control, handleSubmit, setValue } = useForm<FormValues>({
     defaultValues: {
       digit1: "",
@@ -85,12 +85,12 @@ export default function OTPScreen({ navigation, route }: any) {
     }
     try {
       const res = await NetworkManager.networkManagerInstance?.post(
-        `${VERIFY_OTP}?phoneNumber=${route?.params?.callingCode?.replace(
-          "+",
-          ""
-        )}${route?.params?.phoneNumber?.replace(/\D/g, "")}&code=${otp}`,
+        `${VERIFY_OTP}?phoneNumber=${route?.params?.phoneNumber?.replace(
+          /\D/g,
+          "",
+        )}&code=${otp}&userId=${userId}`,
         undefined,
-        true
+        true,
       );
       Logger.log("verify otp res", res);
       if (res?.code == 200) {
@@ -122,7 +122,7 @@ export default function OTPScreen({ navigation, route }: any) {
     value: string,
     nextRef: React.RefObject<TextInput | null> | null,
     prevRef: React.RefObject<TextInput | null> | null,
-    isBackspace = false
+    isBackspace = false,
   ) => {
     setValue(name, value);
 
@@ -135,7 +135,7 @@ export default function OTPScreen({ navigation, route }: any) {
     e: any,
     name: keyof FormValues,
     value: string,
-    prevRef: React.RefObject<TextInput | null> | null
+    prevRef: React.RefObject<TextInput | null> | null,
   ) => {
     if (e.nativeEvent.key === "Backspace" && !value && prevRef?.current) {
       prevRef.current.focus();
@@ -153,12 +153,12 @@ export default function OTPScreen({ navigation, route }: any) {
     Logger.log("phoneNumber", route?.params?.phoneNumber);
     try {
       const res = await NetworkManager.networkManagerInstance?.post(
-        `${SEND_OTP}?phoneNumber=${route?.params?.callingCode.replace(
-          "+",
-          ""
-        )}${route?.params?.phoneNumber.replace(/\D/g, "")}`,
+        `${SEND_OTP}?phoneNumber=${route?.params?.phoneNumber.replace(
+          /\D/g,
+          "",
+        )}&userId=${userId}`,
         undefined,
-        true
+        true,
       );
       Logger.log("resendOTP res", res);
       if (res?.code == 200) {
@@ -267,7 +267,7 @@ export default function OTPScreen({ navigation, route }: any) {
                             text,
                             nextRef,
                             prevRef,
-                            false
+                            false,
                           )
                         }
                         onKeyPress={(e) =>
@@ -275,7 +275,7 @@ export default function OTPScreen({ navigation, route }: any) {
                             e,
                             field as keyof FormValues,
                             value,
-                            prevRef
+                            prevRef,
                           )
                         }
                       />
@@ -296,7 +296,7 @@ export default function OTPScreen({ navigation, route }: any) {
                   )}
                 />
               );
-            }
+            },
           )}
         </View>
         <CountdownTimer

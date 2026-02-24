@@ -50,6 +50,7 @@ import useStore from "../../src/zustand/store";
 import { init } from "i18next";
 import { useAppVisibility } from "../hooks/useAppVisibility";
 import { useFocusEffect } from "@react-navigation/native";
+import CameraSelectionModal from "./CameraSelectionModal";
 const { CallState } = NativeModules;
 
 const ChatTextInput = (props: any) => {
@@ -79,7 +80,7 @@ const ChatTextInput = (props: any) => {
     if (isKeyboardOpen) {
       // KeyboardAvoidingView handles positioning when keyboard is open
       console.log(
-        "Keyboard open, using zero spacing - KeyboardAvoidingView handles positioning"
+        "Keyboard open, using zero spacing - KeyboardAvoidingView handles positioning",
       );
       return 0;
     }
@@ -93,15 +94,6 @@ const ChatTextInput = (props: any) => {
     const screenData = Dimensions.get("screen");
     const hasGestureArea = screenData.height - screenHeight > 0;
 
-    console.log(
-      "Screen dimensions - Window height:",
-      screenHeight,
-      "Screen height:",
-      screenData.height,
-      "Has gesture area:",
-      hasGestureArea
-    );
-
     // Combine both detection methods for better accuracy
     const isGestureNavigation = isLikelyGestureNavigation || hasGestureArea;
 
@@ -112,7 +104,7 @@ const ChatTextInput = (props: any) => {
       const spacing = Math.max(safeAreaBottom, baseSpacing);
       console.log(
         `Android 15+ detected, gesture nav: ${isGestureNavigation}, using spacing:`,
-        spacing
+        spacing,
       );
       return spacing;
     }
@@ -123,7 +115,7 @@ const ChatTextInput = (props: any) => {
     const spacing = Math.max(safeAreaBottom, baseSpacing);
     console.log(
       `Other Android version, gesture nav: ${isGestureNavigation}, using spacing:`,
-      spacing
+      spacing,
     );
     return spacing;
   };
@@ -147,7 +139,8 @@ const ChatTextInput = (props: any) => {
   const cancelOpacity = useRef(new Animated.Value(0)).current;
   const { width: screenWidth } = Dimensions.get("window");
   const [recordingDisabled, setRecordingDisabled] = useState(false);
-
+  const [showCameraSelectionModal, setShowCameraSelectionModal] =
+    useState(false);
   // Touch tracking
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
@@ -159,7 +152,7 @@ const ChatTextInput = (props: any) => {
   useFocusEffect(
     useCallback(() => {
       initCall();
-    }, [])
+    }, []),
   );
 
   // Listen for app state changes to detect when user returns from settings
@@ -177,7 +170,7 @@ const ChatTextInput = (props: any) => {
 
     const subscription = AppState.addEventListener(
       "change",
-      handleAppStateChange
+      handleAppStateChange,
     );
     return () => subscription?.remove();
   }, []);
@@ -186,7 +179,7 @@ const ChatTextInput = (props: any) => {
     if (Platform.OS === "android") {
       // Check if permission is already granted
       let granted = await PermissionsAndroid.check(
-        PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE
+        PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
       );
       // if (!granted) {
       //   const res = await PermissionsAndroid.request(
@@ -217,12 +210,12 @@ const ChatTextInput = (props: any) => {
           "CallStatusChanged",
           (state) => {
             Logger.log("callstate changed", state);
-            if (["Offhook", "Ringing", "Voip"].includes(state)) {
+            if (["Offhook", "Ringing"].includes(state)) {
               setRecordingDisabled(true);
             } else if (state === "Idle") {
               setRecordingDisabled(false);
             }
-          }
+          },
         );
 
         return () => {
@@ -238,7 +231,21 @@ const ChatTextInput = (props: any) => {
     setInputText("");
   };
 
+  const handleCameraSelection = (type: string) => {
+    setShowCameraSelectionModal(false);
+    if (type === "photo") {
+      openCamera();
+    } else if (type === "video") {
+      openVideo();
+    }
+  };
+
   const handleCamera = async () => {
+    setShowCameraSelectionModal(true);
+    onPressAttachment();
+  };
+
+  const openCamera = async () => {
     if (isAndroid) {
       const isPermissionGranted = await requestAllPermissions();
       if (!isPermissionGranted) {
@@ -265,7 +272,40 @@ const ChatTextInput = (props: any) => {
           [
             { text: "Cancel", style: "cancel" },
             { text: "Open Settings", onPress: () => Linking.openSettings() },
-          ]
+          ],
+        );
+      }
+    }
+  };
+
+  const openVideo = async () => {
+    if (isAndroid) {
+      const isPermissionGranted = await requestAllPermissions();
+      if (!isPermissionGranted) {
+        return;
+      }
+    }
+    try {
+      const result = await ImageCropPicker.openCamera({
+        mediaType: "video",
+        //cropping: true,
+        width: 400,
+        height: 400,
+      });
+      if (result) {
+        Logger.log("result", result);
+        handleImagePicked?.(result);
+      }
+    } catch (error) {
+      const message = error;
+      if (message?.toString().includes("User did not grant camera")) {
+        Alert.alert(
+          "Permission Needed",
+          "Please enable camera permission in Settings to continue.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Open Settings", onPress: () => Linking.openSettings() },
+          ],
         );
       }
     }
@@ -438,7 +478,7 @@ const ChatTextInput = (props: any) => {
               text: "Open Settings",
               onPress: () => Linking.openSettings(),
             },
-          ]
+          ],
         );
         return;
       } else {
@@ -591,14 +631,14 @@ const ChatTextInput = (props: any) => {
       () => {
         setIsKeyboardOpen(true);
         // Don't auto-hide attachment picker when keyboard opens
-      }
+      },
     );
 
     const keyboardDidHideListener = Keyboard.addListener(
       "keyboardDidHide",
       () => {
         setIsKeyboardOpen(false);
-      }
+      },
     );
 
     return () => {
@@ -625,7 +665,7 @@ const ChatTextInput = (props: any) => {
 
     const subscription = AppState.addEventListener(
       "change",
-      handleAppStateChange
+      handleAppStateChange,
     );
     return () => subscription?.remove();
   }, [isRecording]);
@@ -635,7 +675,7 @@ const ChatTextInput = (props: any) => {
       // Use AudioPlayerProvider's stop function with reset=true to reset positions
       await stopAudioPlayer(true);
       Logger.log(
-        "Stopped any ongoing audio playback and reset UI state due to app state change"
+        "Stopped any ongoing audio playback and reset UI state due to app state change",
       );
     } catch (error) {
       Logger.log("Error stopping audio playback:", error);
@@ -786,6 +826,7 @@ const ChatTextInput = (props: any) => {
           <MediaBottomSheet
             type="chat"
             isDocument
+            onPressCamera={handleCamera}
             visible={showAttachmentPicker}
             onClose={onPressAttachment}
             isKeyboardOpen={isKeyboardOpen}
@@ -796,6 +837,11 @@ const ChatTextInput = (props: any) => {
           />
         </KeyboardAvoidingView>
       )}
+      <CameraSelectionModal
+        visible={showCameraSelectionModal}
+        onClose={() => setShowCameraSelectionModal(false)}
+        onSelect={handleCameraSelection}
+      />
     </SafeAreaView>
   );
 };

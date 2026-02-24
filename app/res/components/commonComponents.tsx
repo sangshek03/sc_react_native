@@ -265,7 +265,7 @@ interface AppListProps {
   initialScrollIndex?: number;
   getItemLayout?: (
     data: any,
-    index: any
+    index: any,
   ) => { length: number; offset: number; index: number };
   horizontal?: boolean;
 }
@@ -303,14 +303,14 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
       horizontal,
       ...props
     },
-    ref
+    ref,
   ) => {
     const _keyExtractor = (item: any, index: number) => index.toString();
 
     const ITEM_HEIGHT = 65;
     const getSectionItemLayout = (
       sectionData: SectionListData<any, DefaultSectionT>[] | null,
-      index: number
+      index: number,
     ) => {
       return {
         length: ITEM_HEIGHT,
@@ -375,7 +375,7 @@ export const AppList = React.forwardRef<AppListRef, AppListProps>(
     return (
       <FlatList ref={ref as React.RefObject<FlatList>} {...flatListProps} />
     );
-  }
+  },
 );
 
 AppList.displayName = "AppList";
@@ -736,7 +736,7 @@ export const ImagePickerBottomSheet: React.FC<ImagePickerBottomSheetProps> = ({
           [
             { text: "Cancel", style: "cancel" },
             { text: "Open Settings", onPress: () => Linking.openSettings() },
-          ]
+          ],
         );
       }
     }
@@ -969,7 +969,7 @@ export const CommonHeader: React.FC<CommonHeaderProps> = ({
           // marginLeft:15
         }}
       >
-        {t(title)}
+        {title}
       </AppText>
       <AppView style={{ flex: isRightButtonVisible ? 0.3 : 0.5 }} />
       {isRightButtonVisible ? (

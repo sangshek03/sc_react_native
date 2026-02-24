@@ -26,6 +26,7 @@ interface MediaPickerBottomSheetProps {
   onImagePickedVideo?: (result: DocumentPickerResponse[]) => void;
   onDocumentPicked?: (result: DocumentPickerResponse[]) => void;
   bottomHeight: number;
+  onPressCamera: () => void;
 }
 
 const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
@@ -38,6 +39,7 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
   onImagePickedVideo,
   onDocumentPicked,
   bottomHeight,
+  onPressCamera,
 }) => {
   const slideAnim = useRef(new Animated.Value(0)).current;
 
@@ -63,36 +65,37 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
   });
   const { setIsPickingMedia } = useStore();
   const handleCamera = async () => {
-    if (isAndroid) {
-      const isPermissionGranted = await requestAllPermissions();
-      if (!isPermissionGranted) {
-        return;
-      }
-    }
-    try {
-      const result = await ImageCropPicker.openCamera({
-        mediaType: "photo",
-        cropping: true,
-        width: 400,
-        height: 400,
-      });
-      onImagePicked?.(result);
-    } catch (error) {
-      Logger.log("err", error);
-      const message = error;
-      if (message?.toString().includes("User did not grant camera")) {
-        Alert.alert(
-          "Permission Needed",
-          "Please enable camera permission in Settings to continue.",
-          [
-            { text: "Cancel", style: "cancel" },
-            { text: "Open Settings", onPress: () => Linking.openSettings() },
-          ]
-        );
-      }
-      // Handle cancellation or error
-    }
-    onClose();
+    onPressCamera();
+    // if (isAndroid) {
+    //   const isPermissionGranted = await requestAllPermissions();
+    //   if (!isPermissionGranted) {
+    //     return;
+    //   }
+    // }
+    // try {
+    //   const result = await ImageCropPicker.openCamera({
+    //     mediaType: "photo",
+    //     cropping: true,
+    //     width: 400,
+    //     height: 400,
+    //   });
+    //   onImagePicked?.(result);
+    // } catch (error) {
+    //   Logger.log("err", error);
+    //   const message = error;
+    //   if (message?.toString().includes("User did not grant camera")) {
+    //     Alert.alert(
+    //       "Permission Needed",
+    //       "Please enable camera permission in Settings to continue.",
+    //       [
+    //         { text: "Cancel", style: "cancel" },
+    //         { text: "Open Settings", onPress: () => Linking.openSettings() },
+    //       ]
+    //     );
+    //   }
+    //   // Handle cancellation or error
+    // }
+    // onClose();
   };
 
   const pickImageVideo = async () => {

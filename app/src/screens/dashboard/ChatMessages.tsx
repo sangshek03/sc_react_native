@@ -196,7 +196,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         "Manual query for roomId:",
         currentRoomId,
         "Count:",
-        messageArray.length
+        messageArray.length,
       );
       setRealmMessages(messageArray);
     } catch (error) {
@@ -220,7 +220,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         "Realm listener triggered for roomId:",
         currentRoomId,
         "Count:",
-        messageArray.length
+        messageArray.length,
       );
       setRealmMessages(messageArray);
     };
@@ -260,7 +260,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       "Realm messages updated for roomId:",
       currentRoomId,
       "Count:",
-      realmMessages.length
+      realmMessages.length,
     );
   }, [realmMessages, currentRoomId]);
 
@@ -281,13 +281,13 @@ const ChatMessages = ({ route, navigation }: any) => {
   const [fileName, setFileName] = React.useState<string | null>(null);
   const [groupDetails, setGroupDetails] = useState<any>();
   const [isGroup, setIsGroup] = useState(
-    route?.params?.participantDetails?.isGroup ? true : false
+    route?.params?.participantDetails?.isGroup ? true : false,
   );
   const [groupName, setGroupName] = useState(
-    route?.params?.roomDetails?.groupName || ""
+    route?.params?.roomDetails?.groupName || "",
   );
   const [groupImage, setGroupImage] = useState(
-    route?.params?.roomDetails?.image || ""
+    route?.params?.roomDetails?.image || "",
   );
   const [showSendButton, setShowSendButton] = useState(false);
   const [userOnlineStatus, setUserOnlineStatus] = useState(onlineStatus);
@@ -322,7 +322,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       const d = new Date(ts);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
         2,
-        "0"
+        "0",
       )}-${String(d.getDate()).padStart(2, "0")}`;
       if (!groups[key]) groups[key] = [] as any;
       groups[key].push(m as Message);
@@ -334,7 +334,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       flattened.push({ type: "date", _id: dateKey });
       // sort messages within a day ascending by time
       const dayMsgs = groups[dateKey].sort(
-        (x: any, y: any) => Number(x.send_timeStamp) - Number(y.send_timeStamp)
+        (x: any, y: any) => Number(x.send_timeStamp) - Number(y.send_timeStamp),
       );
       dayMsgs.forEach((msg: any) => {
         flattened.push({ type: "message", message: msg });
@@ -369,7 +369,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       "chatKey:",
       !!chatKey,
       "refreshKey:",
-      refreshKey
+      refreshKey,
     );
     if (!chatKey || !currentRoomId) return []; // Don't render messages until chatKey and roomId are available
 
@@ -379,7 +379,7 @@ const ChatMessages = ({ route, navigation }: any) => {
 
     const paginatedMessages = allMessages.slice(
       0,
-      Math.max(currentOffset, MESSAGES_PER_PAGE)
+      Math.max(currentOffset, MESSAGES_PER_PAGE),
     );
     const result = _buildDateGroupedList(paginatedMessages);
     Logger.log("Final messages count:", result.length);
@@ -420,7 +420,7 @@ const ChatMessages = ({ route, navigation }: any) => {
             const ackTimeout = setTimeout(() => {
               Logger.log(
                 "No ACK received for resent message:",
-                msg.message.localId
+                msg.message.localId,
               );
               // Keep message in pending if no ACK
             }, 10000);
@@ -433,7 +433,7 @@ const ChatMessages = ({ route, navigation }: any) => {
               try {
                 const message = realm.objectForPrimaryKey(
                   "Message",
-                  msg.message.localId
+                  msg.message.localId,
                 );
                 if (message) {
                   realm.write(() => {
@@ -446,7 +446,7 @@ const ChatMessages = ({ route, navigation }: any) => {
                             ? "un_delivered"
                             : detail.status,
                         ack_status: true,
-                      })
+                      }),
                     );
                     message.seen_details = updatedSeenDetails as any;
                   });
@@ -454,7 +454,7 @@ const ChatMessages = ({ route, navigation }: any) => {
               } catch (error) {
                 Logger.log(
                   "Error updating resent message status after ACK:",
-                  error
+                  error,
                 );
               }
             });
@@ -471,7 +471,7 @@ const ChatMessages = ({ route, navigation }: any) => {
   const getContactName = async () => {
     if (isAndroid) {
       const status = await PermissionsAndroid.check(
-        PermissionsAndroid.PERMISSIONS.READ_CONTACTS
+        PermissionsAndroid.PERMISSIONS.READ_CONTACTS,
       );
       Logger.log("getContactNamestatus", status);
       if (status) {
@@ -530,7 +530,7 @@ const ChatMessages = ({ route, navigation }: any) => {
 
   // Function to get contact name for a message sender
   const getContactNameForSender = async (
-    phoneNumber: string
+    phoneNumber: string,
   ): Promise<string> => {
     if (!phoneNumber) return "";
 
@@ -630,7 +630,7 @@ const ChatMessages = ({ route, navigation }: any) => {
             try {
               const realmMessage = realm.objectForPrimaryKey(
                 "Message",
-                message.localId
+                message.localId,
               );
               if (realmMessage) {
                 realm.write(() => {
@@ -649,7 +649,7 @@ const ChatMessages = ({ route, navigation }: any) => {
             } catch (error) {
               Logger.log(
                 "Error updating resent message status after ACK:",
-                error
+                error,
               );
             }
           });
@@ -737,7 +737,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         _stopAllAudio();
         removeData("isPickingMedia");
       };
-    }, [currentRoomId])
+    }, [currentRoomId]),
   );
 
   // Heavy operations moved to useEffect for better navigation performance
@@ -786,7 +786,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       const res = await NetworkManager?.networkManagerInstance?.get(
         UTC_NOW,
         undefined,
-        false
+        false,
       );
       Logger.log("utc now", res);
       if (res?.utc && !isNaN(Number(res.utc))) {
@@ -849,11 +849,11 @@ const ChatMessages = ({ route, navigation }: any) => {
     try {
       const existing = realm.objectForPrimaryKey(
         "Message",
-        String(data?.localId)
+        String(data?.localId),
       );
       if (existing) return;
       const senderContactName = await _getSenderContactName(
-        data?.sender_phoneNumber
+        data?.sender_phoneNumber,
       );
       const updatedData = {
         ...data,
@@ -985,7 +985,7 @@ const ChatMessages = ({ route, navigation }: any) => {
                 Logger.log("delete chatroom error", e);
               }
               Utility.sharedInstance.showToast(
-                "You have been removed by group admin"
+                "You have been removed by group admin",
               );
               navigation.goBack();
             }
@@ -1012,14 +1012,14 @@ const ChatMessages = ({ route, navigation }: any) => {
               data.messageType == "removed"
             ) {
               const contactName = await _getContactName(
-                data?.receiverPhoneNumber
+                data?.receiverPhoneNumber,
               );
               const senderContactName = await _getSenderContactName(
-                data?.sender_phoneNumber ?? data?.receiverPhoneNumber
+                data?.sender_phoneNumber ?? data?.receiverPhoneNumber,
               );
               const existing = realm.objectForPrimaryKey(
                 "Message",
-                String(data?.localId)
+                String(data?.localId),
               );
               Logger.log("existing checking", existing);
               if (!existing) {
@@ -1223,7 +1223,7 @@ const ChatMessages = ({ route, navigation }: any) => {
           route?.params?.participantDetails?.isGroup ? "" : _id
         }`,
         undefined,
-        false
+        false,
       );
       Logger.log("group details response", res);
       if (res?.code == 200) {
@@ -1253,7 +1253,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       const res = await NetworkManager.networkManagerInstance?.get(
         `${PARTICIPANT_LIST}/${roomId}`,
         undefined,
-        false
+        false,
       );
       Logger.log("participant list response", res);
       if (res != undefined) {
@@ -1305,7 +1305,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         loadMoreMessages();
       }
     },
-    [hasMoreMessages, isLoadingMore, loadMoreMessages]
+    [hasMoreMessages, isLoadingMore, loadMoreMessages],
   );
 
   // Reset pagination when screen regains focus (set by focus effect)
@@ -1329,7 +1329,7 @@ const ChatMessages = ({ route, navigation }: any) => {
   }, [realmMessages, currentOffset]);
 
   const handleImagePickedVideo = async (
-    pickerResult: DocumentPickerResponse[]
+    pickerResult: DocumentPickerResponse[],
   ) => {
     const type = pickerResult?.[0].type?.includes("image") ? "image" : "video";
     Logger.log("pickerResult", pickerResult);
@@ -1338,7 +1338,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       Alert.alert(
         "",
         "You can select up to 10 files at once. Please reduce the number of files and try again.",
-        [{ text: "OK" }]
+        [{ text: "OK" }],
       );
       return;
     }
@@ -1403,7 +1403,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       Alert.alert(
         "Validation Error",
         "There was an error validating your files. Please try again.",
-        [{ text: "OK" }]
+        [{ text: "OK" }],
       );
     }
   };
@@ -1413,7 +1413,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       const res = await NetworkManager?.networkManagerInstance?.get(
         UTC_NOW,
         undefined,
-        false
+        false,
       );
       const serverTime = res?.utc;
       saveData("serverTime", serverTime);
@@ -1428,7 +1428,7 @@ const ChatMessages = ({ route, navigation }: any) => {
             ? "video"
             : file.type.startsWith("audio")
             ? "voice"
-            : "doc"
+            : "doc",
         );
 
         if (savedPath) {
@@ -1528,7 +1528,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       Alert.alert(
         "",
         "You can select up to 10 files at once. Please reduce the number of files and try again.",
-        [{ text: "OK" }]
+        [{ text: "OK" }],
       );
       return;
     }
@@ -1594,7 +1594,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       // Reset audio player state to clear UI
       await _resetAudioPlayerState();
       Logger.log(
-        "Stopped all audio (recording and playback) and reset UI state due to navigation"
+        "Stopped all audio (recording and playback) and reset UI state due to navigation",
       );
     } catch (error) {
       Logger.log("Error stopping all audio:", error);
@@ -1651,7 +1651,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         realm,
         participantDetails,
         roomId,
-        chat_encryptedId
+        chat_encryptedId,
       );
       Logger.log("room result:", room);
 
@@ -1681,7 +1681,7 @@ const ChatMessages = ({ route, navigation }: any) => {
         const res = await NetworkManager?.networkManagerInstance?.get(
           UTC_NOW,
           undefined,
-          false
+          false,
         );
 
         Logger.log("utc now", res);
@@ -1739,7 +1739,7 @@ const ChatMessages = ({ route, navigation }: any) => {
           "Sending message with roomId:",
           currentRoomId,
           "Message:",
-          newMessage
+          newMessage,
         );
         const socketMessage: any = {
           chatkeyId: route?.params?.chat_encryptedId,
@@ -1859,14 +1859,14 @@ const ChatMessages = ({ route, navigation }: any) => {
   let isUploading = false;
 
   const addToChatAndQueue = async (
-    files: { uri: string; name: string; type: string; duration?: number }[]
+    files: { uri: string; name: string; type: string; duration?: number }[],
   ) => {
     Logger.log("files", files);
 
     const res = await NetworkManager?.networkManagerInstance?.get(
       UTC_NOW,
       undefined,
-      false
+      false,
     );
     Logger.log("utc now", res);
     setServerTime(res?.utc);
@@ -1922,7 +1922,7 @@ const ChatMessages = ({ route, navigation }: any) => {
 
     // Add to upload queue
     uploadQueue.push(
-      ...newMessages.map((m: any, i: number) => ({ ...m, file: files[i] }))
+      ...newMessages.map((m: any, i: number) => ({ ...m, file: files[i] })),
     );
 
     // Start uploader if not running
@@ -1959,7 +1959,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     const savedPath = await Utility.sharedInstance.saveToHiSiren(
       item.file.uri,
       item.file.name,
-      item.messageType
+      item.messageType,
     );
     Logger.log("savedPath", savedPath);
     if (savedPath == undefined) {
@@ -2050,7 +2050,7 @@ const ChatMessages = ({ route, navigation }: any) => {
             try {
               const message = realm.objectForPrimaryKey(
                 "Message",
-                item.localId
+                item.localId,
               );
               if (message) {
                 realm.write(() => {
@@ -2070,10 +2070,10 @@ const ChatMessages = ({ route, navigation }: any) => {
             } catch (error) {
               Logger.log(
                 "Error updating media message status after ACK:",
-                error
+                error,
               );
             }
-          }
+          },
         );
       } else {
         // If not connected, add to pending messages for later retry
@@ -2129,7 +2129,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       const savedPath = await Utility.sharedInstance.saveToHiSiren(
         item.file.uri,
         item.file.name,
-        item.messageType
+        item.messageType,
       );
       if (!savedPath) return;
 
@@ -2206,7 +2206,7 @@ const ChatMessages = ({ route, navigation }: any) => {
                     status:
                       det.status === "pending" ? "un_delivered" : det.status,
                     ack_status: true,
-                  })
+                  }),
                 );
               });
             }
@@ -2263,7 +2263,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       const res = await NetworkManager.networkManagerInstance?.get(
         `${addQueryParamsToUrl(BLOCK_UNBLOCK, queryparams)}`,
         undefined,
-        false
+        false,
       );
       Logger.log("block user response", res);
       updateParticipantDetails(realm, roomId, _id, {
@@ -2286,7 +2286,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       let updatedSelected;
       if (prevSelected.includes(message.message)) {
         updatedSelected = prevSelected.filter(
-          (msgId) => msgId !== message.message
+          (msgId) => msgId !== message.message,
         );
       } else {
         updatedSelected = [...prevSelected, message.message];
@@ -2301,7 +2301,7 @@ const ChatMessages = ({ route, navigation }: any) => {
     });
     if (selectedMessages.length > 0) {
       const updatedSelectedMessages = selectedMessages.some(
-        (m) => m.localId === message.localId
+        (m) => m.localId === message.localId,
       )
         ? selectedMessages.filter((m) => m.localId !== message.localId)
         : [...selectedMessages, message];
@@ -2310,7 +2310,7 @@ const ChatMessages = ({ route, navigation }: any) => {
 
       // Hide forward icon if ANY selected message has isDownloaded = false
       setCheckSelectMessageDownloaded(
-        updatedSelectedMessages.every((m) => m.isDownloaded == true)
+        updatedSelectedMessages.every((m) => m.isDownloaded == true),
       );
     } else {
       console.log("Open message:", message.localId);
@@ -2343,8 +2343,8 @@ const ChatMessages = ({ route, navigation }: any) => {
       updatedSelected.includes(
         m.type === "message" && m.message.messageType === "text"
           ? m.message.message
-          : ""
-      )
+          : "",
+      ),
     );
     setSelectedMessageAreText(textMessage.length === updatedSelected.length);
   };
@@ -2378,7 +2378,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       const res = await NetworkManager?.networkManagerInstance?.put(
         DELETE_MESSAGE,
         deletedMessages,
-        false
+        false,
       );
 
       Logger.log("delete messages res", res);
@@ -2390,7 +2390,7 @@ const ChatMessages = ({ route, navigation }: any) => {
   const copySelectedMessage = () => {
     if (!checkSelectMessageAreText) {
       Utility.sharedInstance.showToast(
-        "Multiple message type can't be copied!"
+        "Multiple message type can't be copied!",
       );
       return;
     }
@@ -2398,12 +2398,12 @@ const ChatMessages = ({ route, navigation }: any) => {
       selectedIds.includes(
         m.type === "message" && m.message.messageType === "text"
           ? m.message.message
-          : ""
-      )
+          : "",
+      ),
     );
     const message = textMessage
       .map((msg) =>
-        msg.type === "message" ? decrypt(msg.message.message, chatKey) : ""
+        msg.type === "message" ? decrypt(msg.message.message, chatKey) : "",
       )
       .join("\n\n");
     copyToClipboard(message);
@@ -2419,8 +2419,8 @@ const ChatMessages = ({ route, navigation }: any) => {
       selectedIds.includes(
         m.type === "message" && m.message.messageType === "text"
           ? m.message.message
-          : ""
-      )
+          : "",
+      ),
     );
     clearSelection();
     setChatSelectionHeader(false);
@@ -2468,16 +2468,18 @@ const ChatMessages = ({ route, navigation }: any) => {
           )
             return;
           //  Alert.alert('okay');
-          setChatSelectionHeader(true);
-          handleLongPress(
-            item.type === "message" && item.message ? item.message : ""
-          );
+          if (item.type === "message" && item.message.isDownloaded) {
+            setChatSelectionHeader(true);
+            handleLongPress(
+              item.type === "message" && item.message ? item.message : "",
+            );
+          }
           // setChatSelectionHeader(true)
         }}
         onPress={() => {
           if (selectedIds.length !== 0) {
             toggleSelect(
-              item.type === "message" && item.message ? item.message : ""
+              item.type === "message" && item.message ? item.message : "",
             );
           } else {
             setChatSelectionHeader(false);
@@ -2490,13 +2492,14 @@ const ChatMessages = ({ route, navigation }: any) => {
             selectedIds.includes(
               item.type === "message" && item.message.message
                 ? item.message.message
-                : ""
+                : "",
             )
               ? "#F4EFFF"
               : "transparent",
         }}
       >
         <RenderMessages
+          selectedIds={selectedIds}
           isGroup={isGroup}
           item={item}
           onLongPress={() => {
@@ -2511,14 +2514,20 @@ const ChatMessages = ({ route, navigation }: any) => {
             item.type === "message" &&
               item.message.isDownloaded &&
               handleLongPress(
-                item.type === "message" && item.message ? item.message : ""
+                item.type === "message" && item.message ? item.message : "",
               );
             // setChatSelectionHeader(true)
           }}
           serverTime={serverTime}
           chatKey={chatKey}
           isConnected={isConnected}
-          onPressMedia={onPressMedia}
+          onPressMedia={
+            selectedIds.length !== 0
+              ? () => {
+                  setChatSelectionHeader(true);
+                }
+              : onPressMedia
+          }
           displayName={
             item.type === "message" && (item.message as any).sender_phoneNumber
               ? contactNames[
@@ -2540,7 +2549,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       handleLongPress,
       toggleSelect,
       setChatSelectionHeader,
-    ]
+    ],
   );
 
   // Memoized message list component for better performance
@@ -2581,7 +2590,7 @@ const ChatMessages = ({ route, navigation }: any) => {
       isLoadingMore,
       theme.themeColor,
       currentRoomId,
-    ]
+    ],
   );
   let typingTimeout: any = null;
   const emitTyping = () => {
