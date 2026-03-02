@@ -225,7 +225,7 @@ const RenderMessages: React.FC<RenderMessagesProps> = ({
       : message
       ? decrypt(message?.message ?? item.message, chatKey)
       : "";
-  Logger.log(chatMessage);
+
   const mediaPath = message?.isDownloaded
     ? `file://${chatMessage}`
     : `${ASSET_URL}${chatMessage}`;

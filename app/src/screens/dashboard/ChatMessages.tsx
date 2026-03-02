@@ -674,14 +674,6 @@ const ChatMessages = ({ route, navigation }: any) => {
     const newRoomId = route?.params?.roomId;
     const newUserId = route?.params?.userId;
 
-    Logger.log("Route params effect triggered", {
-      newRoomId,
-      currentRoomId,
-      newUserId,
-      currentUserId,
-      isDifferent: newRoomId !== currentRoomId || newUserId !== currentUserId,
-    });
-
     if (
       newRoomId &&
       (newRoomId !== currentRoomId || newUserId !== currentUserId)
@@ -1495,6 +1487,9 @@ const ChatMessages = ({ route, navigation }: any) => {
   };
 
   const _handleSend = async () => {
+    setTimeout(() => {
+      _socketConnect(isGroup);
+    }, 1000);
     setPreviewVisible(false);
     addToChatAndQueue([
       {

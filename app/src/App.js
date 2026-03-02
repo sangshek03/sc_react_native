@@ -195,18 +195,11 @@ const App = () => {
       setTimeout(() => {
         Utility.sharedInstance._checkPermission();
       }, 3000);
-      console.log("BootSplash has been hidden successfully");
     });
 
     getToken();
     notificationListner();
     notificationService.initialize();
-
-    //Test notification after 3 seconds
-    // setInterval(() => {
-    //   console.log("Testing local notification...");
-    //   notificationService.testNotification();
-    // }, 9000);
 
     return () => {};
   }, []);
@@ -238,7 +231,7 @@ const App = () => {
     if (isSocketInstanceChanged && currentSocket && currentSocket.connected) {
       Logger.log(
         "Setting up App.js socket events for socket:",
-        currentSocket.id
+        currentSocket.id,
       );
 
       currentSocket.on("connect", async () => {
@@ -470,7 +463,7 @@ const App = () => {
           const currentSocket = getSocket();
           if (!currentSocket || !currentSocket.connected) {
             Logger.log(
-              "Socket disconnected - reinitializing socket connection"
+              "Socket disconnected - reinitializing socket connection",
             );
             try {
               currentSocket?.off();
@@ -508,7 +501,7 @@ const App = () => {
       const res = await NetworkManager.networkManagerInstance?.get(
         GET_LOGOUT_SESSION_TIME,
         undefined,
-        false
+        false,
       );
       Logger.log("GET_LOGOUT_SESSION_TIME res", res);
       let adminMinutes = res?.session_time;
@@ -534,7 +527,7 @@ const App = () => {
       const res = await NetworkManager.networkManagerInstance?.get(
         LOGOUT,
         undefined,
-        true
+        true,
       );
       Logger.log("logout res", res);
       if (res != undefined) {
@@ -628,11 +621,11 @@ const App = () => {
 
       if (checkMessageType.includes(messageType)) {
         const contactName = await _getContactName(
-          receiverPhoneNumber ?? sender_phoneNumber
+          receiverPhoneNumber ?? sender_phoneNumber,
         );
 
         const senderContactName = await _getSenderContactName(
-          sender_phoneNumber ?? receiverPhoneNumber
+          sender_phoneNumber ?? receiverPhoneNumber,
         );
         const newMessage = {
           localId: localId ?? "",
@@ -759,7 +752,7 @@ const App = () => {
         data?.chatkeyId || "",
         data?.send_timeStamp,
         data?.userId,
-        ""
+        "",
       );
 
       Logger.log("room created:", room?._id);
@@ -829,7 +822,7 @@ const App = () => {
         receiverPhoneNumber,
       } = item;
       const contactName = await _getContactName(
-        receiverPhoneNumber ?? sender_phoneNumber
+        receiverPhoneNumber ?? sender_phoneNumber,
       );
       const senderContactName = await _getSenderContactName(sender_phoneNumber);
 
@@ -895,7 +888,7 @@ const App = () => {
             groupImage || "",
             chatkeyId || "",
             send_timeStamp,
-            senderId
+            senderId,
           );
           Logger.log("room created", room);
         } else {
@@ -916,7 +909,7 @@ const App = () => {
               groupImage || "",
               chatkeyId || "",
               send_timeStamp,
-              senderId
+              senderId,
             );
             Logger.log("room created", room);
           }
@@ -989,7 +982,7 @@ const App = () => {
     const res = await NetworkManager?.networkManagerInstance?.get(
       DELIVERED_MSG,
       undefined,
-      false
+      false,
     );
     Logger.log("_updateDBDeliveredMsg ress", res);
   };
@@ -1001,7 +994,7 @@ const App = () => {
     const res = await NetworkManager.networkManagerInstance.get(
       addQueryParamsToUrl(UPDATE_DB_DELIVERED_MSG, queryParams),
       undefined,
-      false
+      false,
     );
     Logger.log("_updateDBDeliveredMsg ress", res);
   };
@@ -1014,7 +1007,7 @@ const App = () => {
     const res = await NetworkManager.networkManagerInstance.get(
       addQueryParamsToUrl(UPDATE_DB_SEEN_MSG, queryParams),
       undefined,
-      false
+      false,
     );
     Logger.log("_updateDBSeenMsg ress", res);
   };
@@ -1052,7 +1045,7 @@ const App = () => {
         } else {
           //setIsLoading(false);
         }
-      }
+      },
     );
   };
 
@@ -1071,14 +1064,14 @@ const App = () => {
             "text",
             asyncStorageKey.access_token,
             refresh_token,
-            encryptionKey
+            encryptionKey,
           );
           NetworkManager.networkManagerInstance.token = refresh_token;
           try {
             const res = await NetworkManager.networkManagerInstance?.get(
               `${REGENERATE_ACCESS_TOKEN}`,
               undefined,
-              false
+              false,
             );
             Logger.log("regenerate acess token res", res);
             if (res != undefined) {
@@ -1086,7 +1079,7 @@ const App = () => {
                 "text",
                 asyncStorageKey.access_token,
                 res?.accessToken,
-                encryptionKey
+                encryptionKey,
               );
               NetworkManager.networkManagerInstance.token = res?.accessToken;
               //_initializeSocket(userData?._id);
@@ -1099,7 +1092,7 @@ const App = () => {
         } else {
           return null;
         }
-      }
+      },
     );
   };
 
@@ -1108,7 +1101,7 @@ const App = () => {
       const res = await NetworkManager.networkManagerInstance?.get(
         `${GENERATE_SESSION_TOKEN}/${id}`,
         undefined,
-        false
+        false,
       );
       Logger.log("re_regenerate acess token res", res);
       if (res != undefined) {
@@ -1116,13 +1109,13 @@ const App = () => {
           "text",
           asyncStorageKey.access_token,
           res?.data?.accessToken,
-          encryptionKey
+          encryptionKey,
         );
         _storeData(
           "text",
           asyncStorageKey.refresh_token,
           res?.data?.refreshToken,
-          encryptionKey
+          encryptionKey,
         );
         keys.fcmtoken = res?.data?.deviceToken;
         NetworkManager.networkManagerInstance.token = res?.data?.accessToken;
@@ -1165,7 +1158,7 @@ const App = () => {
       created_by,
     } = message?.data;
     const contactName = await _getContactName(
-      receiverPhoneNumber ?? sender_phoneNumber
+      receiverPhoneNumber ?? sender_phoneNumber,
     );
     const senderContactName = await _getSenderContactName(sender_phoneNumber);
     const receivedMessage = {
@@ -1196,7 +1189,7 @@ const App = () => {
       Logger.log("existingRoom", existingRoom, user?._id);
       if (!existingRoom) {
         Logger.log(
-          "Room not found locally, creating room for recipient via notification"
+          "Room not found locally, creating room for recipient via notification",
         );
 
         const participants = [
@@ -1225,14 +1218,14 @@ const App = () => {
           image || "",
           chatkeyId || "",
           Number(send_timeStamp),
-          created_by ?? ""
+          created_by ?? "",
         );
       }
 
       // Skip only if this is my own message echo AND it's already stored locally
       const existing = realm.objectForPrimaryKey(
         "Message",
-        String(receivedMessage.localId)
+        String(receivedMessage.localId),
       );
       if (!existing) {
         saveIncomingMessage(realm, receivedMessage);
@@ -1252,7 +1245,7 @@ const App = () => {
               ? sender_name
               : senderContactName == ""
               ? sender_phoneNumber
-              : senderContactName
+              : senderContactName,
           ),
           actionName: "",
         });
@@ -1286,7 +1279,7 @@ const App = () => {
           messagePreview,
           message?.data,
           isGroup === "true",
-          roomName
+          roomName,
         );
         console.log("showNotificationWithSenderName completed");
       } else {
@@ -1306,7 +1299,7 @@ const App = () => {
     messaging().onNotificationOpenedApp((remoteMessage) => {
       Logger.log(
         "Notification caused app to open from background state:",
-        remoteMessage
+        remoteMessage,
       );
       if (remoteMessage?.data?.roomId) {
         _saveNotificationMessage(remoteMessage);
@@ -1325,7 +1318,7 @@ const App = () => {
           }
           Logger.log(
             "Notification caused app to open from quit state:",
-            remoteMessage
+            remoteMessage,
           );
           setTimeout(() => {
             _navigationOnTap(remoteMessage);
@@ -1346,7 +1339,7 @@ const App = () => {
     messaging().setBackgroundMessageHandler(async (remoteMessage) => {
       Logger.log(
         "Background message received (app in background):",
-        remoteMessage
+        remoteMessage,
       );
 
       if (remoteMessage?.data?.roomId) {

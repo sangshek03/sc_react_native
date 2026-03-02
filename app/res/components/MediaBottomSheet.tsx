@@ -95,7 +95,7 @@ const MediaBottomSheet: React.FC<MediaPickerBottomSheetProps> = ({
     //   }
     //   // Handle cancellation or error
     // }
-    // onClose();
+    onClose();
   };
 
   const pickImageVideo = async () => {

@@ -149,11 +149,67 @@ const ChatTextInput = (props: any) => {
   const { isForeground } = useAppVisibility();
   const appState = useRef(AppState.currentState);
 
+  const { CallState } = NativeModules;
+
   useFocusEffect(
     useCallback(() => {
+      let subscription: any;
+
+      const initCall = async () => {
+        if (Platform.OS !== "android") return;
+
+        const granted = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
+        );
+
+        if (!granted) {
+          console.log("READ_PHONE_STATE permission denied");
+          return;
+        }
+
+        // Initial state check
+        const onCall = await CallState.isAnyCallActive();
+        setRecordingDisabled(onCall);
+
+        CallState.startListening();
+
+        const eventEmitter = new NativeEventEmitter(CallState);
+
+        subscription = eventEmitter.addListener(
+          "CallStatusChanged",
+          (state) => {
+            console.log("Call state:", state);
+
+            if (state === "Offhook" || state === "Ringing") {
+              setRecordingDisabled(true);
+            } else {
+              setRecordingDisabled(false);
+            }
+          },
+        );
+      };
+
       initCall();
+
+      return () => {
+        if (subscription) subscription.remove();
+        CallState?.stopListening();
+      };
     }, []),
   );
+
+  const checkCurrentCallState = async () => {
+    if (Platform.OS !== "android") return;
+
+    const granted = await PermissionsAndroid.check(
+      PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
+    );
+
+    if (!granted) return;
+
+    const onCall = await CallState.isAnyCallActive();
+    setRecordingDisabled(onCall);
+  };
 
   // Listen for app state changes to detect when user returns from settings
   useEffect(() => {
@@ -163,7 +219,8 @@ const ChatTextInput = (props: any) => {
         nextAppState === "active"
       ) {
         // App has come to the foreground, check call state
-        initCall();
+        //initCall();
+        checkCurrentCallState();
       }
       appState.current = nextAppState;
     };
@@ -175,56 +232,56 @@ const ChatTextInput = (props: any) => {
     return () => subscription?.remove();
   }, []);
 
-  const initCall = async () => {
-    if (Platform.OS === "android") {
-      // Check if permission is already granted
-      let granted = await PermissionsAndroid.check(
-        PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
-      );
-      // if (!granted) {
-      //   const res = await PermissionsAndroid.request(
-      //     PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE
-      //   );
-      //   granted = res === PermissionsAndroid.RESULTS.GRANTED;
-      // }
+  // const initCall = async () => {
+  //   if (Platform.OS === "android") {
+  //     // Check if permission is already granted
+  //     let granted = await PermissionsAndroid.check(
+  //       PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
+  //     );
+  //     // if (!granted) {
+  //     //   const res = await PermissionsAndroid.request(
+  //     //     PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE
+  //     //   );
+  //     //   granted = res === PermissionsAndroid.RESULTS.GRANTED;
+  //     // }
 
-      if (!granted) {
-        Logger.log("READ_PHONE_STATE permission denied");
-        return;
-      }
-      if (granted) {
-        // Initial check
-        Logger.log("READ_PHONE_STATE permission already granted");
-        Logger.log("CallState", CallState);
+  //     if (!granted) {
+  //       Logger.log("READ_PHONE_STATE permission denied");
+  //       return;
+  //     }
+  //     if (granted) {
+  //       // Initial check
+  //       Logger.log("READ_PHONE_STATE permission already granted");
+  //       Logger.log("CallState", CallState);
 
-        const onCall = await CallState.isAnyCallActive();
-        Logger.log("onCall", onCall);
-        setRecordingDisabled(onCall);
+  //       const onCall = await CallState.isAnyCallActive();
+  //       Logger.log("onCall", onCall);
+  //       setRecordingDisabled(onCall);
 
-        //await new Promise((resolve) => setTimeout(resolve, 300));
-        // Start listening for updates
-        CallState.startListening();
+  //       //await new Promise((resolve) => setTimeout(resolve, 300));
+  //       // Start listening for updates
+  //       CallState.startListening();
 
-        const eventEmitter = new NativeEventEmitter(CallState);
-        const subscription = eventEmitter.addListener(
-          "CallStatusChanged",
-          (state) => {
-            Logger.log("callstate changed", state);
-            if (["Offhook", "Ringing"].includes(state)) {
-              setRecordingDisabled(true);
-            } else if (state === "Idle") {
-              setRecordingDisabled(false);
-            }
-          },
-        );
+  //       const eventEmitter = new NativeEventEmitter(CallState);
+  //       const subscription = eventEmitter.addListener(
+  //         "CallStatusChanged",
+  //         (state) => {
+  //           Logger.log("callstate changed", state);
+  //           if (["Offhook", "Ringing"].includes(state)) {
+  //             setRecordingDisabled(true);
+  //           } else if (state === "Idle") {
+  //             setRecordingDisabled(false);
+  //           }
+  //         },
+  //       );
 
-        return () => {
-          subscription.remove();
-          CallState.stopListening();
-        };
-      }
-    }
-  };
+  //       return () => {
+  //         subscription.remove();
+  //         CallState.stopListening();
+  //       };
+  //     }
+  //   }
+  // };
 
   const sendMe = () => {
     sendMessage(inputText);
@@ -242,7 +299,7 @@ const ChatTextInput = (props: any) => {
 
   const handleCamera = async () => {
     setShowCameraSelectionModal(true);
-    onPressAttachment();
+    //onPressAttachment();
   };
 
   const openCamera = async () => {
